@@ -10,9 +10,8 @@ import pytest
 import eq36
 from eq36 import Eq3Error, Eq6Error, Eq36Error, EqptError, eq3nr, eq6, eqpt
 from eq36.paths import MAX_FILEPATH_BYTES, get_execpath
-
-from .ansi import ANSI_UNENCODABLE, ansi_encodable
-from .runs import NON_ASCII_STEMS, RUNS, TOO_LONG, Run, copy_inputs
+from tests.ansi import ANSI_UNENCODABLE, ansi_encodable
+from tests.runs import NON_ASCII_STEMS, RUNS, TOO_LONG, Run, copy_inputs
 
 if TYPE_CHECKING:
     from collections.abc import Callable

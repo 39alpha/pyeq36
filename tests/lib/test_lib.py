@@ -1,6 +1,6 @@
 # ruff: noqa: SLF001
 """
-Test the thin wrapper around libpyeq36 in `eq36.libpyeq36`.
+Test the thin wrapper around libpyeq36 in `eq36.lib`.
 
 The native subroutines are replaced with mocks so that the error handling and
 cleanup of `read_data1` can be tested without a data1 file.
@@ -18,10 +18,9 @@ from typing import TYPE_CHECKING, Protocol, cast
 
 import pytest
 
-from eq36 import libpyeq36
-from eq36.libpyeq36 import Data1Error, read_data1
-
-from .ansi import NON_ASCII, ansi_encodable, requires_non_ascii
+from eq36 import lib
+from eq36.lib import Data1Error, read_data1
+from tests.ansi import NON_ASCII, ansi_encodable, requires_non_ascii
 
 if TYPE_CHECKING:
     from ctypes import c_int
@@ -99,7 +98,7 @@ def header_side_effect(*args: object) -> None:
 
 @dataclass
 class Natives:
-    """The mocked native subroutines of `eq36.libpyeq36`."""
+    """The mocked native subroutines of `eq36.lib`."""
 
     ## The mock of `_open_data1`
     open_data1: MagicMock
@@ -114,7 +113,7 @@ class Natives:
 @pytest.fixture
 def natives(mocker: MockerFixture) -> Natives:
     """
-    Replace the native subroutines of `eq36.libpyeq36` with mocks.
+    Replace the native subroutines of `eq36.lib` with mocks.
 
     By default, the mocks successfully open `UNIT`, read `HEADER_SIZES` and
     read the body (leaving the arrays zeroed). Tests override the side effects
@@ -125,10 +124,10 @@ def natives(mocker: MockerFixture) -> Natives:
     @return The mocks
     """
     return Natives(
-        open_data1=mocker.patch.object(libpyeq36, "_open_data1", side_effect=open_side_effect),
-        read_header=mocker.patch.object(libpyeq36, "_read_header", side_effect=header_side_effect),
-        read_body=mocker.patch.object(libpyeq36, "_read_body"),
-        close_data1=mocker.patch.object(libpyeq36, "_close_data1"),
+        open_data1=mocker.patch.object(lib, "_open_data1", side_effect=open_side_effect),
+        read_header=mocker.patch.object(lib, "_read_header", side_effect=header_side_effect),
+        read_body=mocker.patch.object(lib, "_read_body"),
+        close_data1=mocker.patch.object(lib, "_close_data1"),
     )
 
 

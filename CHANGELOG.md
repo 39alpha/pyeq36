@@ -11,11 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`check_filepath_compatibility` and `MAX_FILEPATH_BYTES`** in `eq36.paths`,
   to check that a file path can be passed to the EQ3/6 binaries.
-- **`Polynomial` and `PiecewisePolynomial`** in `eq36.curves`: a polynomial on a
-  domain, and a continuous piecewise polynomial built from them.
+- **`Polynomial` and `PiecewisePolynomial`** in `eq36.polynomials`: a polynomial
+  on a domain, and a continuous piecewise polynomial built from them.
 
 ### Changed
 
+- **`eq36.curves`** renamed to `eq36.polynomials`.
+- **`eq36.libpyeq36`** renamed to `eq36.lib`.
+- **`eq36.data1`** moved to `eq36.parsers.data1`.
 - **`eqpt`, `eq3nr`, `eq6` and their shims** reject filenames that the Windows
   ANSI code page cannot represent, rather than letting Windows silently
   substitute a different filename.

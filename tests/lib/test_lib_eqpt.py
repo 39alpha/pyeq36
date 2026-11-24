@@ -1,5 +1,5 @@
 """
-Test `eq36.libpyeq36.read_data1` against the `eqpt` test data.
+Test `eq36.lib.read_data1` against the `eqpt` test data.
 
 Each data1 file is read and the raw arrays are compared with the reference
 values in the corresponding `.d1f` file. Indices in the arrays are 1-based.
@@ -14,10 +14,9 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-from eq36.libpyeq36 import Data, read_data1
-
-from .ansi import NON_ASCII, requires_non_ascii
-from .eqpt_reference import D1F, DATA_DIR, NAME_WIDTH, REL_10SF, TOL_3DP, TOL_5DP, Species
+from eq36.lib import Data, read_data1
+from tests.ansi import NON_ASCII, requires_non_ascii
+from tests.eqpt_reference import D1F, DATA_DIR, NAME_WIDTH, REL_10SF, TOL_3DP, TOL_5DP, Species
 
 if TYPE_CHECKING:
     from pathlib import Path

@@ -1,4 +1,4 @@
-"""Test the polynomial types `eq36.curves.Polynomial` and `eq36.curves.PiecewisePolynomial`."""
+"""Test the polynomial types `eq36.polynomials.Polynomial` and `eq36.polynomials.PiecewisePolynomial`."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from numpy.polynomial import polynomial
 
-from eq36.curves import PiecewisePolynomial, Polynomial, _format_interval
+from eq36.polynomials import PiecewisePolynomial, Polynomial, _format_interval
 
 if TYPE_CHECKING:
     from random import Random

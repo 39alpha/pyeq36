@@ -7,8 +7,8 @@ this module is imported. The Fortran subroutines are called through `ctypes`
 using their gfortran-mangled module symbol names.
 
 If the library cannot be found or loaded, or lacks one of the subroutines,
-importing this module (or `eq36.data1`) raises an `ImportError` caused by the
-original error.
+importing this module (or `eq36.parsers.data1`) raises an `ImportError` caused
+by the original error.
 """
 
 from __future__ import annotations

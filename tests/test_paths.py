@@ -17,9 +17,8 @@ from eq36.paths import (
     get_libpath,
     remove_exe,
 )
-
-from .ansi import ANSI_UNENCODABLE, NON_ASCII, ansi_encodable, requires_non_ascii
-from .runs import TOO_LONG
+from tests.ansi import ANSI_UNENCODABLE, NON_ASCII, ansi_encodable, requires_non_ascii
+from tests.runs import TOO_LONG
 
 
 def test_get_bin() -> None:

@@ -1,4 +1,4 @@
-"""Test the species and solid-solution types in `eq36.data1`."""
+"""Test the species and solid-solution types in `eq36.parsers.data1`."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from eq36.data1 import AqueousSpecies, BasisSpecies, SolidSolution
+from eq36.parsers.data1 import AqueousSpecies, BasisSpecies, SolidSolution
 
 
 @pytest.mark.parametrize(

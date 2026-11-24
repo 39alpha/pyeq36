@@ -1,7 +1,7 @@
 """
-Test that importing `eq36.libpyeq36` fails with an `ImportError` if the library cannot be loaded.
+Test that importing `eq36.lib` fails with an `ImportError` if the library cannot be loaded.
 
-Each test removes `eq36.libpyeq36` (and `eq36.data1`) from `sys.modules`, so
+Each test removes `eq36.lib` (and `eq36.parsers.data1`) from `sys.modules`, so
 that it is imported afresh while its dependencies are patched. The original
 modules are restored afterwards.
 """
@@ -128,11 +128,11 @@ def missing_symbol(monkeypatch: pytest.MonkeyPatch) -> BaseException:
 @pytest.fixture
 def fresh_import(monkeypatch: pytest.MonkeyPatch) -> None:
     """
-    Remove `eq36.libpyeq36` and `eq36.data1` from `sys.modules` until the test ends.
+    Remove `eq36.lib` and `eq36.parsers.data1` from `sys.modules` until the test ends.
 
     @param monkeypatch The pytest monkeypatch fixture
     """
-    for name in ["eq36.libpyeq36", "eq36.data1"]:
+    for name in ["eq36.lib", "eq36.parsers.data1"]:
         monkeypatch.delitem(sys.modules, name, raising=False)
 
 
@@ -142,7 +142,7 @@ def fresh_import(monkeypatch: pytest.MonkeyPatch) -> None:
     [missing_library, unloadable_library, missing_symbol],
     ids=["missing", "unloadable", "missing-symbol"],
 )
-@pytest.mark.parametrize("module", ["eq36.libpyeq36", "eq36.data1"])
+@pytest.mark.parametrize("module", ["eq36.lib", "eq36.parsers.data1"])
 def test_import_raises_import_error(
     monkeypatch: pytest.MonkeyPatch,
     failure: Callable[[pytest.MonkeyPatch], BaseException],

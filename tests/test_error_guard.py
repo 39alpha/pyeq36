@@ -7,8 +7,7 @@ from pathlib import Path
 import pytest
 
 from eq36.commands import Eq3Error, Eq6Error, Eq36Error, EqptError, RunCode, _error_guard
-
-from .runs import NON_ASCII_STEMS
+from tests.runs import NON_ASCII_STEMS
 
 ## The `stdout` of `eqpt` when run on a data0 file that does not exist
 MISSING_FILE_OUTPUT = b'\n * Error - (EQLIBU/openin) The file "nope.d0"\n       does not exist.\n'

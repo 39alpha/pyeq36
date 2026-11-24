@@ -1,8 +1,8 @@
 """
-Test the parsed data1 file representation `eq36.data1.Data1`.
+Test the parsed data1 file representation `eq36.parsers.data1.Data1`.
 
 `Data1.from_file` is tested against a small, hand-built `Data` payload rather
-than a data1 file by replacing `eq36.data1.read_data1`.
+than a data1 file by replacing `eq36.parsers.data1.read_data1`.
 """
 
 from __future__ import annotations
@@ -13,9 +13,9 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 import pytest
 
-from eq36 import data1
-from eq36.data1 import AqueousSpecies, BasisSpecies, Data1, Gas, Liquid, Mineral, Species
-from eq36.libpyeq36 import Data, Data1Error
+from eq36.lib import Data, Data1Error
+from eq36.parsers import data1
+from eq36.parsers.data1 import AqueousSpecies, BasisSpecies, Data1, Gas, Liquid, Mineral, Species
 
 if TYPE_CHECKING:
     from pytest_mock import MockerFixture
@@ -49,7 +49,7 @@ OTHER_WEIGHTS = [
 @pytest.fixture
 def payload(mocker: MockerFixture) -> Data:
     """
-    Construct a small `Data` payload and make `eq36.data1.read_data1` return it.
+    Construct a small `Data` payload and make `eq36.parsers.data1.read_data1` return it.
 
     The payload contains the basis (and aqueous) species `H+`, the minerals
     `Calcite`, `EM1` and `EM2`, the liquid `H2O(l)`, the gas `CO2(g)` and the

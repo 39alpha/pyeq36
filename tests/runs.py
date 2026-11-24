@@ -18,9 +18,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from eq36.paths import MAX_FILEPATH_BYTES
-
-from .ansi import NON_ASCII, ansi_encodable
-from .eqpt_reference import DATA_DIR
+from tests.ansi import NON_ASCII, ansi_encodable
+from tests.eqpt_reference import DATA_DIR
 
 if TYPE_CHECKING:
     from pathlib import Path

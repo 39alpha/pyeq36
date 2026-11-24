@@ -1,12 +1,12 @@
 """
 Provide the Data1 class to represent the parsed contents of a data1 file.
 
-Also provided are the species, solid solution and temperature-pressure curve
-types from which a `Data1` is built.
+Also provided are the species and solid solution types from which a `Data1` is
+built.
 
-@note Importing this module imports `eq36.libpyeq36`, which loads the
-      `libpyeq36` shared library, so it raises an `ImportError` if the library
-      cannot be loaded.
+@note Importing this module imports `eq36.lib`, which loads the `libpyeq36`
+      shared library, so it raises an `ImportError` if the library cannot be
+      loaded.
 """
 
 from __future__ import annotations
@@ -18,8 +18,8 @@ from typing import TYPE_CHECKING, TypeVar
 import numpy as np
 from typing_extensions import Self
 
-from eq36.curves import PiecewisePolynomial, Polynomial
-from eq36.libpyeq36 import Data, Data1Error, read_data1
+from eq36.lib import Data, Data1Error, read_data1
+from eq36.polynomials import PiecewisePolynomial, Polynomial
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -36,7 +36,7 @@ def _ascii_decode(raw: bytes, filename: Path) -> str:
 
     @return The decoded name
 
-    @throws eq36.libpyeq36.Data1Error if the name is not ASCII
+    @throws eq36.lib.Data1Error if the name is not ASCII
     """
     try:
         return str(raw.strip(), "ascii")
@@ -284,7 +284,7 @@ def _make_elements(data: Data, filename: Path) -> tuple[dict[str, np.float64], l
             in the order in which they appear in the file (which the
             composition element indices refer to)
 
-    @throws eq36.libpyeq36.Data1Error if an element name is not ASCII
+    @throws eq36.lib.Data1Error if an element name is not ASCII
     """
     element_names: list[str] = []
     elements: dict[str, np.float64] = {}
@@ -318,7 +318,7 @@ def _make_basis_species(data: Data, element_names: list[str], filename: Path) ->
 
     @return The basis species, keyed by name
 
-    @throws eq36.libpyeq36.Data1Error if a name is not ASCII
+    @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `BasisSpecies` rejects a species
     """
     basis_species: dict[str, BasisSpecies] = {}
@@ -374,7 +374,7 @@ def _make_species(
     @return The species, keyed by name; empty if `start` or `stop` is
             non-positive
 
-    @throws eq36.libpyeq36.Data1Error if a name is not ASCII
+    @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `factory` rejects a species
     """
     result: dict[str, SpeciesT] = {}
@@ -400,7 +400,7 @@ def _make_aqueous_species(data: Data, filename: Path) -> dict[str, AqueousSpecie
     @return The aqueous species, keyed by name; empty if either end of the aqueous
             index range is non-positive
 
-    @throws eq36.libpyeq36.Data1Error if a name is not ASCII
+    @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `AqueousSpecies` rejects a species
     """
     return _make_species(data, data.first_aqueous_index, data.last_aqueous_index, AqueousSpecies, filename)
@@ -418,7 +418,7 @@ def _make_mineral_species(data: Data, filename: Path) -> dict[str, Mineral]:
     @return The minerals, keyed by name; empty if either end of the mineral
             index range is non-positive
 
-    @throws eq36.libpyeq36.Data1Error if a name is not ASCII
+    @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `Mineral` rejects a species
     """
     return _make_species(data, data.first_mineral_index, data.last_mineral_index, Mineral, filename)
@@ -436,7 +436,7 @@ def _make_liquid_species(data: Data, filename: Path) -> dict[str, Liquid]:
     @return The liquids, keyed by name; empty if either end of the liquid
             index range is non-positive
 
-    @throws eq36.libpyeq36.Data1Error if a name is not ASCII
+    @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `Liquid` rejects a species
     """
     return _make_species(data, data.first_liquid_index, data.last_liquid_index, Liquid, filename)
@@ -454,7 +454,7 @@ def _make_gas_species(data: Data, filename: Path) -> dict[str, Gas]:
     @return The gases, keyed by name; empty if either end of the gas
             index range is non-positive
 
-    @throws eq36.libpyeq36.Data1Error if a name is not ASCII
+    @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `Gas` rejects a species
     """
     return _make_species(data, data.first_gas_index, data.last_gas_index, Gas, filename)
@@ -476,7 +476,7 @@ def _make_solid_solutions(data: Data, filename: Path) -> dict[str, SolidSolution
     @return The solid solutions, keyed by name; empty if either end of the
             solid-solution index range is non-positive
 
-    @throws eq36.libpyeq36.Data1Error if a name is not ASCII
+    @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `SolidSolution` rejects a solid solution
     """
     solid_solutions: dict[str, SolidSolution] = {}
@@ -641,14 +641,14 @@ class Data1:
                 `read_data1`)
         @throws OSError if `read_data1` cannot open the file (see `read_data1`
                 for the specific types)
-        @throws eq36.libpyeq36.Data1Error if `read_data1` finds that the file
-                is not a valid data1 file
-        @throws eq36.libpyeq36.Data1Error if any element, species or
-                solid-solution name is not ASCII
-        @throws eq36.libpyeq36.Data1Error if the constructed `tp_curve` (see
-                `eq36.curves.PiecewisePolynomial`), or any species or solid
-                solution, is invalid; the message is that of the underlying
-                `ValueError`, prefixed with the filename
+        @throws eq36.lib.Data1Error if `read_data1` finds that the file is not
+                a valid data1 file
+        @throws eq36.lib.Data1Error if any element, species or solid-solution
+                name is not ASCII
+        @throws eq36.lib.Data1Error if the constructed `tp_curve` (see
+                `eq36.polynomials.PiecewisePolynomial`), or any species or
+                solid solution, is invalid; the message is that of the
+                underlying `ValueError`, prefixed with the filename
         """
         filename = Path(filename)
         try:
