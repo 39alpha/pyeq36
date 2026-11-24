@@ -1,0 +1,144 @@
+* Title of previous run
+EQ3NR input file name= swv2sx.3i
+Description= "Sea water, with a Vanselow two-site Na-Ca ion exchanger"
+Version level= 8.0
+Revised 08/04/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Sea water, with a Vanselow two-site Na-Ca ion exchanger present. If a
+composition is specified for the exchange phase, it is ignored. This
+problem calculates the equilibrium composition for the case of a fixed
+aqueous solution composition. The concentration of the exchanger ligand
+(cgexpi) is specified in mol/kg.H2O. This does not affect either the
+calculated exchanger phase composition or the aqueous solution composition.
+It affects only the amount of exchanger substrate present in the system,
+which is of interest only to a subsequent EQ6 calculation.
+
+  To equilibrate an exchanger phase of specified composition with a given
+aqueous solution, first set up the solution in EQ3NR with say 1.e-12
+mol/kg.H2O (or other suitable trace amount) of exchanger substrate. Never
+mind that the exchanger phase will not likely have the desired composition.
+Then add the exchanger phase of desired composition as a reactant in a
+subsequent EQ6 run.
+
+  The seawater is modified from the swmaj.3i test case (based on Nordstrom et
+al., 1979) by fixing the redox state to correspond to the atmopsheric value
+of the oxygen fugacity, instead of using an Eh of 500mV.
+
+  Purpose: to test the ion exchange option.
+
+
+                            References
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   1
+     ugexp= Exchanger 1
+    mwtges=  1.00000E+02
+    ugexmo= Vanselow
+     tgexp=  2.50000E+01
+     jgext=   2
+     ugexj= Site A
+     cgexj=  1.00000E+00     zgexj= -1.00000E+00
+    ngexrt=   2
+     ugexr= Ca++ = __
+    xlkgex= -1.20000E+01     units= LogK/eq
+    xhfgex=  0.00000E+00     units= kcal/eq
+    xvfgex=  0.00000E+00     units= cm3/eq
+     ugexr= Na+ = __
+    xlkgex= -1.50000E+01     units= LogK/eq
+    xhfgex=  0.00000E+00     units= kcal/eq
+    xvfgex=  0.00000E+00     units= cm3/eq
+     ugexj= Site B
+     cgexj=  1.00000E+00     zgexj= -1.00000E+00
+    ngexrt=   2
+     ugexr= Ca++ = __
+    xlkgex= -1.20000E+01     units= LogK/eq
+    xhfgex=  0.00000E+00     units= kcal/eq
+    xvfgex=  0.00000E+00     units= cm3/eq
+     ugexr= Na+ = __
+    xlkgex= -1.05000E+01     units= LogK/eq
+    xhfgex=  0.00000E+00     units= kcal/eq
+    xvfgex=  0.00000E+00     units= cm3/eq
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  9                 kbt= 14                 kmt= 14
+       kxt= 14                kdim= 14                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+   __ Site A               Exchanger 1                 0
+   __ Site B               Exchanger 1                 0
+* Mass balance totals (ES and aqueous solution)
+       5.550843221088839E+01       5.550843221088839E+01
+       5.464292353888527E-02       1.028743998078866E-02
+       5.458822859493881E-01       5.458822859493881E-01
+      -1.356453436552332E-04      -1.356453436552332E-04
+       2.021999999867038E-03       2.021999999867038E-03
+       1.020760541895794E-02       1.020760541895794E-02
+       5.314956022332919E-02       5.314956022332919E-02
+       5.796712959722096E-01       4.683822635601267E-01
+       2.823129809916532E-02       2.823129809916532E-02
+       3.941235371587419E-18       3.941235371587419E-18
+       4.178650490307402E-45       4.178650490307402E-45
+       2.177706838036225E-04       2.177706838036225E-04
+       9.999999952103607E-02       0.000000000000000E+00
+       1.000000000072400E-01       0.000000000000000E+00
+         Electrical imbalance=     9.613418960793263E-04
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+   Ca++ Site A             Exchanger 1
+   Ca++ Site B             Exchanger 1
+* Values of matrix variables
+    1.744358983526984E+00
+   -2.041368441749527E+00
+   -2.802827330418920E-01
+   -8.059729620371277E+00
+   -2.872926726560492E+00
+   -2.000670499645966E+00
+   -1.342222797159384E+00
+   -3.525295679546744E-01
+   -1.773467480995163E+00
+   -7.000000000000000E-01
+   -4.437896395249329E+01
+   -3.662000585182896E+00
+   -8.712944114950384E+00
+   -1.353052700729060E+00

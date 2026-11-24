@@ -1,0 +1,159 @@
+EQ3NR input file name= j13w.3i
+Description= "J-13 well water"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Water from well J-13 at the Nevada Test Site. The values used here are
+mostly mean values reported by Harrar et al. (1990) and taken from their
+Tables 4.1, 4.2, and 5.1. Water from this well is commonly used to represent
+the groundwater at the proposed high-level nuclear waste repository at Yucca
+Mountain, Nevada.
+
+  The solution contains NO3-, but not other forms of nitrogen. The strict
+basis species on the input file is presumed to be NH3(aq). A special basis
+switch is made to make NO3- the strict basis species for nitrogen. The basis
+species NH3(aq), N2(aq), and N3- (azide) are then suppressed. All organic
+species are suppressed by suppression of the master organic basis species,
+Acetic_acid(aq).
+
+  Notes:
+
+    The 60.970 mg/L SiO2(aq) was calculated from the reported
+    28.5 mg/L Si.
+
+    The 0.766 mg/L  B(OH)3(aq) was calculated from the reported
+    0.134 mg/L B.
+
+    The 128.9 mg/L HCO3- is actually the reported alkalinity,
+    which is something of a problem as the pH (7.41) lies
+    reasonably close to the first pKa of carbonic acid (close to
+    6.3. There should thus be a small but significant amount
+    of CO2(aq), which is not measured by alkalinity but which
+    should be counted in the total HCO3- that the code expects
+    as input. A calculation assuming 128.9 mg/L total HCO3- was
+    first done using the EQ3NR test case input file J13WU.3I.
+    This showed that the HCO3- mass balance was distributed as:
+
+      HCO3-      91.84%
+      CO2(aq)    7.43
+      other      0.73
+
+
+    This revised total HCO3- was calculated by assuming that the
+    above proportions are insensitive to the putative value in
+    the range considered. Thus, the new value for total HCO3-
+    (used here) is 128.9 mg/L divided by .9184 = 140.4 mg/L.
+
+    The values for Al, Mn, Fe, Sr, and PO4--- used here are not
+    mean values, but values chosen from among the ones reported
+    in Table 4.2 of Harrar et al. (1990). The stoichiometric
+    correction of data for PO4--- to HPO4-- was ignored as it
+    is small and insignificant compared to the differences in
+    reported values.
+
+  Purpose: to initialize the EQ6 test case input file j13wtitr.6i, in which
+this water is used in an alkalinity titration to check the calculation about
+HCO3- noted above.
+
+
+                            References
+
+Harrar, J.E., Carley, J.F., Isherwood, W.F., and Raber, E., 1990, Report of
+  the Committee to Review the Use of J-13 Well Water in Nevada Nuclear Waste
+  Storage Investigations: UCID-21867, Lawrence Livermore National Laboratory,
+  Livermore, California.
+
+endit.
+* Special basis switches
+    nsbswt=   1
+species= NH3(aq)
+  switch with= NO3-
+* General
+     tempc=  2.50000E+01
+    jpres3=   0
+     press=  0.00000E+00
+       rho=  1.00000E+00
+    itdsf3=   0
+    tdspkg=  0.00000E+00     tdspl=  0.00000E+00
+    iebal3=   0
+     uebal= None
+    irdxc3=  -1
+    fo2lgi=  0.00000E+00       ehi=  3.40000E-01
+       pei=  0.00000E+00    uredox= None
+* Aqueous basis species
+species= Na+
+   jflgi=  2    covali=   45.800    
+species= SiO2(aq)
+   jflgi=  2    covali=   60.970    
+species= Ca++
+   jflgi=  2    covali=   13.000    
+species= K+
+   jflgi=  2    covali=   5.0400    
+species= Mg++
+   jflgi=  2    covali=   2.0100    
+species= Li+
+   jflgi=  2    covali=  4.80000E-02
+species= H+
+   jflgi= 20    covali=   7.4100    
+species= HCO3-
+   jflgi=  2    covali=   140.40    
+species= Acetic_acid(aq)
+   jflgi= -1    covali=   0.0000    
+species= O2(aq)
+   jflgi=  2    covali=   5.6000    
+species= F-
+   jflgi=  2    covali=   2.1800    
+species= Cl-
+   jflgi=  2    covali=   7.1400    
+species= NO3-
+   jflgi=  2    covali=   8.7800    
+species= NH3(aq)
+   jflgi= -1    covali=   0.0000    
+species= N2(aq)
+   jflgi= -1    covali=   0.0000    
+species= N3-
+   jflgi= -1    covali=   0.0000    
+species= SO4--
+   jflgi=  2    covali=   18.400    
+species= B(OH)3(aq)
+   jflgi=  2    covali=  0.76600    
+species= Al+++
+   jflgi=  2    covali=  8.00000E-03
+species= Mn++
+   jflgi=  2    covali=  1.20000E-02
+species= Fe++
+   jflgi=  2    covali=  4.00000E-02
+species= Sr++
+   jflgi=  2    covali=  4.00000E-02
+species= HPO4--
+   jflgi=  2    covali=  0.12000    
+endit.
+* Ion exchangers
+    qgexsh=        F
+       net=   0
+* Ion exchanger compositions
+      neti=   0
+* Solid solution compositions
+      nxti=   0
+* Alter/suppress options
+     nxmod=   0
+* Iopt, iopg, iopr, and iodb options
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+* Numerical parameters
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+* Ordinary basis switches
+    nobswt=   0
+* Saturation flag tolerance
+    tolspf=  0.00000E+00
+* Aqueous phase scale factor
+    scamas=  1.00000E+00

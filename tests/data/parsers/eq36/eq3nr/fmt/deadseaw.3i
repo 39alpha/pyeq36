@@ -1,0 +1,124 @@
+EQ3NR input file name= deadseaw.3i
+Description= "Dead Sea brine"
+Version level= 8.0
+Revised 08/28/09    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+  Dead Sea brine, after Marcus (1977). Because no pH data are available,
+the Pitzer pH and pmH were calculated from the assumption that the brine is
+in equilibrium with CO2 in the atmosphere (log fCO2 = -3.5). The Pitzer
+pH is 8.0303, which is used as an input here.
+
+  Relative to the original deadsea.3i test case, an additional change is
+that the 0.0602 m Br has been included because Br is in the FMT data
+base.  Br was not in the original Harvie-Moller-Weare model (Harvie et al.,
+1984) and thus was not represented on the data0.hmw data file that the
+deadsea.3i test case was intended to be run with. Consequently, Br had been
+omitted from that test case.
+
+  Also, the HCO3 concentration has been corrected from 0.00392 m to 0.0039 m,
+consistent with Marcus (1977, p. 1739).
+
+   The Cl molality has been adjusted very slightly from the original
+5.80980 value to 5.81028 to further minimize the charge imbalance. This was
+obtained using the preliminary run using the deadseat.3i input file. This
+minimization is necessary to mitigate issues with the way that FMT deals
+with charge balance. It forces adjustment in the mole total for elemental
+oxygen, and that tends to have undesired effects (e.g., the mass of solvent
+water is not exactly 1 kg.)
+
+  The switch iopg(2) is set to -1 so that the input pH is interpreted as
+the Pitzer pH. Reported ionic activities and activity coefficients are
+therefore also on the "Pitzer" scale.
+
+  The density and TDS inputs used here are from the "Dead Sea" worksheet of
+an example of the spreadsheet density calculator, specifically the file
+Conc_density_calcs_EV2008.xls. They are included here mainly for illustrative
+purposes. They do not affect the results, as none of the principal inputs
+have a volumetric basis. Note that EQ3/6 will compute the density and TDS
+for output using the WIPP brine density model (the model used in FMT).
+
+  ClO4-, O2(aq), and H2(aq) are suppressed in this problem. ClO4- is treated
+as a pseudo-element on the original FMT database, and thus cannot form from
+Cl and O in the FMT calculations. The original FMT database lacks O2(aq)
+and H2(aq).
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+
+Marcus, Y., 1977, The activities of potassium chloride and of water in Dead
+  Sea brine: Geochimica et Cosmochimica Acta, v. 41, p. 1739-1744.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* General
+     tempc=  2.50000E+01
+    jpres3=   0
+     press=  0.00000E+00
+       rho=  1.18149E+00
+    itdsf3=   1
+    tdspkg=  0.00000E+00     tdspl=  2.82093E+05
+    iebal3=   0
+     uebal= None
+    irdxc3=   0
+    fo2lgi= -7.00000E-01       ehi=  0.00000E+00
+       pei=  0.00000E+00    uredox= None
+* Aqueous basis species
+species= Na+
+   jflgi=  0    covali=   1.7519    
+species= K+
+   jflgi=  0    covali=  0.17390    
+species= Mg++
+   jflgi=  0    covali=   1.5552    
+species= Ca++
+   jflgi=  0    covali=  0.42740    
+species= Cl-
+   jflgi=  0    covali=   5.8103    
+species= HCO3-
+   jflgi=  0    covali=  3.90000E-03
+species= SO4--
+   jflgi=  0    covali=  6.30000E-03
+species= Br-
+   jflgi=  0    covali=  6.02000E-02
+species= H+
+   jflgi= 20    covali=   8.0303    
+endit.
+* Ion exchangers
+    qgexsh=        F
+       net=   0
+* Ion exchanger compositions
+      neti=   0
+* Solid solution compositions
+      nxti=   0
+* Alter/suppress options
+     nxmod=   3
+   species= ClO4-
+    option= -1              xlkmod=  0.00000E+00
+   species= O2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= H2(aq)
+    option= -1              xlkmod=  0.00000E+00
+* Iopt, iopg, iopr, and iodb options
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopg1-10=     1   -1    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    1    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+* Numerical parameters
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+* Ordinary basis switches
+    nobswt=   0
+* Saturation flag tolerance
+    tolspf=  0.00000E+00
+* Aqueous phase scale factor
+    scamas=  1.00000E+00

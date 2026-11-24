@@ -1,0 +1,95 @@
+* Title of previous run
+EQ3NR input file name= swpharag.3i
+Description= "Sea water, pH in equilibrium with aragonite"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Sea water, including only the major ions. The recipe is from Nordstrom et
+al. (1979, Table III). The analytical value for pH (8.22) is ignored and a
+value is to be computed assuming equilibrium with aragonite. This test case
+is otherwise identical to that in swmaj.3i.
+
+  Purpose: to test the option of computing pH by assuming equilibrium with
+a mineral.
+
+
+                            References
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  9                 kbt= 12                 kmt= 12
+       kxt= 12                kdim= 12                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550839915646141E+01       5.550839915646141E+01
+       1.028743998390705E-02       1.028743998390705E-02
+       5.458822859680488E-01       5.458822859680488E-01
+      -1.195384544727258E-05      -1.195384544727258E-05
+       2.022000000389173E-03       2.022000000389173E-03
+       1.020760541942536E-02       1.020760541942536E-02
+       5.314956025038683E-02       5.314956025038683E-02
+       4.683822635880370E-01       4.683822635880370E-01
+       2.823129813866411E-02       2.823129813866411E-02
+       5.700155142600005E-27       5.700155142600005E-27
+       3.454334478088964E-36       3.454334478088964E-36
+       3.219694779770689E-22       3.219694779770689E-22
+         Electrical imbalance=     1.085033384836565E-03
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -2.032143027173644E+00
+   -2.803770552680130E-01
+   -7.582972621986732E+00
+   -2.874868380752316E+00
+   -2.000815968085684E+00
+   -1.389765517899098E+00
+   -3.517681587630933E-01
+   -1.878922782475425E+00
+   -1.853166300300802E+01
+   -3.546163561264135E+01
+   -2.149218529654769E+01

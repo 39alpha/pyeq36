@@ -1,0 +1,194 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= evswgyha.6i
+Description= "Evaporate sea water, PHRQPITZ test problem 6"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Evaporate sea water by treating H2O as a reactant with a negative relative
+dissolution rate. The log pCO2 is fixed at the atmospheric value of -3.5 by
+means of an nffg option. Only dolomite, gypsum, and halite are allowed to
+precipitate. This is done by means of the nxopt subset-selection option
+"all", which suppresses all minerals, and by the nxopex option, which
+permits exceptions (here dolomite, gypsum, and halite) to be specified.
+
+  Purpose: to compare against results obtained from PHRQPITZ (Plummer et
+al., 1988, p. 124-139). The Harvie-Moller-Weare model (Harvie, Moller,
+and Weare, 1984) should be employed.
+
+  The print option switch iopr(9) is set to 1 to direct the code to write a
+table of mean ionic activity coefficients at each print point.
+
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+
+Plummer, L.N., Parkhurst, D.L., Fleming, G.W., and Dunkle, S.A., 1988,
+  A Computer Program Incorporating Pitzer's Equations for Calculation of
+  Geochemical Reactions in Brines: Water Resources Investigations Report
+  88-4153, U.S. Geological Survey, Reston, Virginia, 310 p.
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  1
+*-----------------------------------------------------------------------------
+  reactant= H2O
+     jcode=  3               jreac=  0
+      morr=  5.30000E+01      modr= -5.30000E+01
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1= -1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  5.30000E+01    ximaxi=  1.00000E+38
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          500
+    dlxprn=  1.00000E+01    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     1    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  1
+    option= All    
+    nxopex=  3
+ exception= Dolomite
+ exception= Gypsum
+ exception= Halite
+      nffg=  1
+   species= CO2(g)
+     moffg=  0.00000E+00    xlkffg= -3.50000E+00
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-08
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= evswgyha.6i
+Description= "Evaporate sea water, PHRQPITZ test problem 6"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Evaporate sea water by treating H2O as a reactant with a negative relative
+dissolution rate. The log pCO2 is fixed at the atmospheric value of -3.5 by
+means of an nffg option. Only dolomite, gypsum, and halite are allowed to
+precipitate. This is done by means of the nxopt subset-selection option
+"all", which suppresses all minerals, and by the nxopex option, which
+permits exceptions (here dolomite, gypsum, and halite) to be specified.
+
+  Purpose: to compare against results obtained from PHRQPITZ (Plummer et
+al., 1988, p. 124-139). The Harvie-Moller-Weare model (Harvie, Moller,
+and Weare, 1984) should be employed.
+
+  The print option switch iopr(9) is set to 1 to direct the code to write a
+table of mean ionic activity coefficients at each print point.
+
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+
+Plummer, L.N., Parkhurst, D.L., Fleming, G.W., and Dunkle, S.A., 1988,
+  A Computer Program Incorporating Pitzer's Equations for Calculation of
+  Geochemical Reactions in Brines: Water Resources Investigations Report
+  88-4153, U.S. Geological Survey, Reston, Virginia, 310 p.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  9                 kbt= 10                 kmt= 14
+       kxt= 14                kdim= 14                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       2.408429219854132E+00       2.490439450086647E+00
+       1.028743949298897E-02       2.859155945277355E-04
+       5.458822600253296E-01       2.691493468495298E-01
+       9.981186101538700E-02      -6.867083278750515E-06
+       1.020220000000011E-01       8.721970000481713E-06
+       1.020760493422988E-02       1.020760493422988E-02
+       5.314955770417686E-02       5.260092022084672E-02
+       4.683822413186388E-01       1.916493281428390E-01
+       2.823129676589259E-02       1.877841035010600E-02
+       0.000000000000000E+00       0.000000000000000E+00
+         Electrical imbalance=     9.088481054714270E-04
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+   Dolomite                Dolomite
+   Gypsum                  Gypsum
+   Halite                  Halite
+   fix_fCO2(g)             fix_fCO2(g)
+*   Values of matrix variables
+    3.962751980881062E-01
+   -3.543776193881078E+00
+   -5.700066697587123E-01
+   -9.110444321802555E+00
+   -5.203898518445053E+00
+   -1.991076146832567E+00
+   -1.279062797615006E+00
+   -7.174926988952492E-01
+   -1.726341231702180E+00
+   -1.643207831783142E+01
+   -3.260714524907544E+00
+   -2.024435560480799E+00
+   -5.579391850564808E-01
+   -9.960399587230039E-01

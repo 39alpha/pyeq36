@@ -1,0 +1,327 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= c4pgwb.6i
+Description= "React salts and Am, Th, and Np solids with GWB + organics"
+Version level= 8.0
+Revised 12/30/08    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+  Add 1.0 mole each of Am(OH)3(s), ThO2(am), and KNpO2CO3, 10.0 moles each
+of Anhydrite, Brucite, and Halite, and 1.0 mole of Hydromagnesite5424
+to GWB brine (with organics) containing trace amounts of Am, Th, and Np. A
+reaction path is calculated to accomplish this. This run is based on the FMT
+input file fmt_cra1bc_gwb_hmag_orgs_007.inguess (Run #7 of Brush, 2005).
+
+  Note that ClO4-, O2(aq), and H2(aq) are suppressed in the initializing
+EQ3NR run. That carries over into the present EQ6 run. This is done for
+consistency with the original FMT test problem. Here also iopt(15) is set
+to -1 to suppress all redox reactions. This is necessary to prevent the code
+from trying to calculate the redox state in the absence of any species
+needed to define it.
+
+  The following minerals are suppressed: Aragonite, Calcite, Gaylussite,
+Magnesite, Nesquehonite, Pirssonite, Dolomite, and Hydromagnesite4323.
+
+  A modification is required on the bottom half of this input file, which
+is a copy of the pickup (.3p) file from the initializing EQ3NR run. In the
+"Mass Balance Species" block, the string "Make non-basis" must be changed
+to "Moles" for the following species:
+
+     Acetate-
+     Citrate---
+     EDTA----
+     Oxalate--
+
+Otherwise, these would be treated as non-basis species, forcing them
+to equilibrate with the basis species to which they are linked by reactions
+on the data file. Those basis species are HCO3-, H+, H2O, and O2(g), and
+in the case of EDTA---, NO3-). Because redox is suppressed on this EQ6 input
+file, that equilibration cannot occur. However, without making the required
+changes, an error condition will be flagged.
+
+                            References
+
+Brush, L. 2005. Results of Calculations of Actinide Solubilities for the
+  WIPP Performance Assesment Baseline Calculuations. Analysis report,
+  May 18, 2005. Carlsbad, NM: Sandia National Laboraties. ERMS 539800.
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  7
+*-----------------------------------------------------------------------------
+  reactant= Am(OH)3(s)
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  3.70058E-02
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= ThO2(am)
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  1.88541E-03
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= KNpO2CO3
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  1.18993E-03
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Anhydrite
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  4.30804E-02
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Halite
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  1.52059E-01
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Brucite
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  1.84051E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Hydromagnesite5424
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  8.27436E-03
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  1.84051E+00    ximaxi=  1.00000E+01
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=         2500
+    dlxprn=  1.00000E+38    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=         2500
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    1    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    1   -1    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-08
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= c4pgwb.6i
+Description= "React salts and Am, Th, and Np solids with GWB + organics"
+Version level= 8.0
+Revised 12/30/08    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+  Add 1.0 mole each of Am(OH)3(s), ThO2(am), and KNpO2CO3, 10.0 moles each
+of Anhydrite, Brucite, and Halite, and 1.0 mole of Hydromagnesite5424
+to GWB brine (with organics) containing trace amounts of Am, Th, and Np. A
+reaction path is calculated to accomplish this. This run is based on the FMT
+input file fmt_cra1bc_gwb_hmag_orgs_007.inguess (Run #7 of Brush, 2005).
+
+  Note that ClO4-, O2(aq), and H2(aq) are suppressed in the initializing
+EQ3NR run. That carries over into the present EQ6 run. This is done for
+consistency with the original FMT test problem. Here also iopt(15) is set
+to -1 to suppress all redox reactions. This is necessary to prevent the code
+from trying to calculate the redox state in the absence of any species
+needed to define it.
+
+  The following minerals are suppressed: Aragonite, Calcite, Gaylussite,
+Magnesite, Nesquehonite, Pirssonite, Dolomite, and Hydromagnesite4323.
+
+  A modification is required on the bottom half of this input file, which
+is a copy of the pickup (.3p) file from the initializing EQ3NR run. In the
+"Mass Balance Species" block, the string "Make non-basis" must be changed
+to "Moles" for the following species:
+
+     Acetate-
+     Citrate---
+     EDTA----
+     Oxalate--
+
+Otherwise, these would be treated as non-basis species, forcing them
+to equilibrate with the basis species to which they are linked by reactions
+on the data file. Those basis species are HCO3-, H+, H2O, and O2(g), and
+in the case of EDTA---, NO3-). Because redox is suppressed on this EQ6 input
+file, that equilibration cannot occur. However, without making the required
+changes, an error condition will be flagged.
+
+                            References
+
+Brush, L. 2005. Results of Calculations of Actinide Solubilities for the
+  WIPP Performance Assesment Baseline Calculuations. Analysis report,
+  May 18, 2005. Carlsbad, NM: Sandia National Laboraties. ERMS 539800.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod= 11
+   species= ClO4-
+    option= -1              xlkmod=  0.00000E+00
+   species= O2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= H2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= Aragonite
+    option= -1              xlkmod=  0.00000E+00
+   species= Calcite
+    option= -1              xlkmod=  0.00000E+00
+   species= Gaylussite
+    option= -1              xlkmod=  0.00000E+00
+   species= Magnesite
+    option= -1              xlkmod=  0.00000E+00
+   species= Nesquehonite
+    option= -1              xlkmod=  0.00000E+00
+   species= Pirssonite
+    option= -1              xlkmod=  0.00000E+00
+   species= Dolomite
+    option= -1              xlkmod=  0.00000E+00
+   species= Hydromagnesite4323
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1   -1    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct= 15                 kbt= 19                 kmt= 28
+       kxt= 28                kdim= 28                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Am+++                   Aqueous solution            0
+   B(OH)4-                 Aqueous solution            0
+   Br-                     Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   NpO2+                   Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   Th++++                  Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   Acetate-                Aqueous solution            0
+   Citrate---              Aqueous solution            0
+   EDTA----                Aqueous solution            0
+   Oxalate--               Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       8.633436987481478E+01       5.078378738532732E+01
+       1.000000000000001E+00       4.032496352866737E-07
+       1.740649992785702E-01       1.740649982456189E-01
+       2.919800000000001E-02       2.919800000000001E-02
+       5.000000000000003E+00       3.699403658601898E-04
+       1.000080447000013E+01       9.931376929764485E-03
+       1.618764682027109E+01       5.676283970139576E+00
+      -3.379899854437427E+01       3.758744767673923E-02
+       1.514333000000000E+00       5.143333779839245E-01
+       1.612300000032833E+01       6.199899498057591E-01
+       1.390802999999999E+01       4.566468994743055E+00
+       1.000000000000000E+00       3.779839204547551E-07
+       1.019652500011542E+01       2.404405288652675E-01
+       1.000000000000000E+00       5.932013493860933E-08
+       0.000000000000000E+00       0.000000000000000E+00
+       1.190380000133628E-02       1.190379994692328E-02
+       9.051370394367766E-04       9.051369624957466E-04
+       9.141211330584623E-06       9.141209847400151E-06
+       3.617890034046642E-02       1.390278463533328E-03
+         Electrical imbalance=    -1.437729935105381E-10
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Am+++                   Aqueous solution
+   B(OH)4-                 Aqueous solution
+   Br-                     Aqueous solution
+   HCO3-                   Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   NpO2+                   Aqueous solution
+   SO4--                   Aqueous solution
+   Th++++                  Aqueous solution
+   O2(g)                   Aqueous solution
+   Acetate-                Aqueous solution
+   Citrate---              Aqueous solution
+   EDTA----                Aqueous solution
+   Oxalate--               Aqueous solution
+   Am(OH)3(s)              Am(OH)3(s)
+   ThO2(am)                ThO2(am)
+   KNpO2CO3                KNpO2CO3
+   Anhydrite               Anhydrite
+   Whewellite              Whewellite
+   Brucite                 Brucite
+   Halite                  Halite
+   Mg2Cl(OH)3.4H2O         Mg2Cl(OH)3.4H2O
+   Hydromagnesite5424      Hydromagnesite5424
+*   Values of matrix variables
+    1.706353211789903E+00
+   -1.090066469684093E+01
+   -1.296749236085186E+00
+   -1.534646895767724E+00
+   -4.349262572846070E+00
+   -2.083063724264034E+00
+    7.540641139839538E-01
+   -9.372817872357945E+00
+   -2.887552909543019E-01
+   -2.666089269957407E-01
+    6.595805132359336E-01
+   -6.868160909454308E+00
+   -6.189923278745569E-01
+   -2.388162062999510E+01
+   -7.000000000000000E-01
+   -2.217168882102048E+00
+   -4.685877043520676E+00
+   -9.937815312427780E+00
+   -4.891351097224354E+00
+   -1.751291439223107E-07
+   -2.576240885276435E-08
+   -1.641563635932463E-07
+    9.980885726736182E-01
+   -1.458562775960623E+00
+    9.118959907444281E-01
+    9.704194543161213E-01
+    6.811230194627707E-02
+   -4.012657940187081E-05

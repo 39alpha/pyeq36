@@ -1,0 +1,173 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= microft.6i
+Description= "Microcline dissolution in flowing HCl solution"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  React "Maximum_Microcline" (KAlSi3O8) with a pH 4.0 HCl solution at 25C.
+This case is identical to that in the EQ6 test case input file micro.6i,
+except that reaction here takes place in a fluid-centered flow-through open
+system (obtained by setting iopt(1) to 2). There is no time frame in this
+calculation. Precipitation of quartz, chalecedony, and tridymite is pre-
+vented by means of nxmod suppress options that are inherited from the ini-
+tializing EQ3NR input file, ph4hcl.3i.
+
+  Purpose: to test the fluid-centered flow-through open system model. The
+results may be compared and contrasted with those obtained using the EQ6
+test case input file micro.6i, which is used to model the same reaction in
+a closed system.
+
+  This problem has no redox aspect. The option switch iopt(15) is set to 1
+to indicate this to the code.
+
+
+                            References
+
+None
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  1
+*-----------------------------------------------------------------------------
+  reactant= Maximum_Microcline
+     jcode=  0               jreac= -1
+      morr=  9.99897E-01      modr=  1.02734E-04
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  1.02734E-04    ximaxi=  1.00000E+00
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  1.00000E+00    dlxprl=  1.00000E+00
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     2    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    1    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-09
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= microft.6i
+Description= "Microcline dissolution in flowing HCl solution"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  React "Maximum_Microcline" (KAlSi3O8) with a pH 4.0 HCl solution at 25C.
+This case is identical to that in the EQ6 test case input file micro.6i,
+except that reaction here takes place in a fluid-centered flow-through open
+system (obtained by setting iopt(1) to 2). There is no time frame in this
+calculation. Precipitation of quartz, chalecedony, and tridymite is pre-
+vented by means of nxmod suppress options that are inherited from the ini-
+tializing EQ3NR input file, ph4hcl.3i.
+
+  Purpose: to test the fluid-centered flow-through open system model. The
+results may be compared and contrasted with those obtained using the EQ6
+test case input file micro.6i, which is used to model the same reaction in
+a closed system.
+
+  This problem has no redox aspect. The option switch iopt(15) is set to 1
+to indicate this to the code.
+
+
+                            References
+
+None
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  3
+   species= Quartz
+    option= -1              xlkmod=  0.00000E+00
+   species= Chalcedony
+    option= -1              xlkmod=  0.00000E+00
+   species= Tridymite
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  6                 kbt=  7                 kmt=  9
+       kxt=  9                kdim=  9                kprs=  1
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.550841406768699E+01       5.550841268357269E+01
+       6.962454755124132E-07       4.188322600875296E-09
+       1.011629092597910E-04       1.011629092597910E-04
+      -3.659875850906908E-06      -1.350453554525919E-06
+       1.027340486841607E-04       1.025007978465144E-04
+       2.634287513420636E-04       2.627289988291244E-04
+       0.000000000000000E+00       0.000000000000000E+00
+         Electrical imbalance=    -4.065758146820642E-20
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+   Maximum_Microcline      Maximum_Microcline
+   Muscovite               Muscovite
+*   Values of matrix variables
+    1.744358797707391E+00
+   -1.562936062312222E+01
+   -3.994980084390711E+00
+   -7.530030845457979E+00
+   -3.989274179055774E+00
+   -3.582169261632572E+00
+   -7.000000000000000E-01
+   -8.414801052544407E+00
+   -6.639400608522946E+00
+*  Phases and species in the PRS
+ Diaspore                       5.726441049822974E-05
+   Diaspore                       5.726441049822974E-05
+   endit.
+ Kaolinite                      2.238669635520929E-05
+   Kaolinite                      2.238669635520929E-05
+   endit.
+ endit.

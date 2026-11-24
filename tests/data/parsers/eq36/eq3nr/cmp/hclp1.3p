@@ -1,0 +1,126 @@
+* Title of previous run
+EQ3NR input file name= hclp1.3i
+Description= "HCl, 0.1 N"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Aqueous HCl, 0.1 N.
+
+  Purpose: to use in simulating alkalinity titrations for samples of moderate
+to high alkalinity (> 20 mg/L CaCO3 or 0.60 meq/L). See Standard Methods,
+Section 403, "Alkalinity," p. 278-282. 0.1 N H2SO4 is also acceptable. For
+samples of low alkalinity, 0.02 N H2SO4 or 0.02 N HCl should be used.
+
+  Two end points (measures of alkalinity) are required for the reporting
+procedure recommended by Standard Methods. One is the phenolphthalein
+alkalinity (P), the other the total alkalinity (T). The former corresponds
+to an end point pH of 8.3. The end point for the latter is not any one
+fixed value, but generally falls in the range of pH 3.7-5.1. It may be
+defined by an inflection point, the pK of one of several indicator dyes, or
+chosen based on the recommendation of the following table:
+
+    Alkalinity     End Point
+    mg/L CaCO3       pH
+
+        30           5.1
+       150           4.8
+       500           4.5
+
+    silicates,
+    phosphates
+    known or
+    suspected        4.5
+
+    industrial
+    waste or
+    complex
+    system           3.7
+       500           4.5
+       500           4.5
+
+
+Alkalinity is not reported as T and P, but as hydroxide, carbonate, and
+bicarbonate alkalinities. Their values are determined from T and P as
+follows:
+
+    Result of      OH Alkalinity     CO3 Alkalinity    HCO3 Alkalinity
+    Titration       mg/L CaCO3         mg/L CaCO3        mg/L CaCO3
+
+      P = 0             0                  0                  T
+      P < 1/2 T         0                 2P                T - 2P
+      P = 1/2 T         0                 2P                  0
+      P > 1/2 T      2P - T            2(T - P)               0
+      P = T             T                  0                  0
+
+
+  Note that what most geochemical modeling codes expect in terms of
+alkalinity is the total alkalinity, expressed in eq/L or meq/L. Be warned
+that CO2(aq) (also known as H2CO3(aq)) is not measured by the alkalinity.
+Thus, total HCO3- (mol/L) is greater than the HCO3 alkalinity (eq/L) plus
+twice the CO3 alkalinity (eq/L). If the pH is greater than 8.3 at 25C, the
+contribution to total HCO3- from CO2(aq) is negligible. At about pH 6.3,
+CO2(aq) makes up about half of total HCO3-. At lower pH values, it makes up
+more than half, and the use of alkalinity measurements becomes increasingly
+unsuitable.
+
+  Dissolved oxygen and CO2 are assumed to be in equilibrium with the
+atmosphere.
+
+
+                            References
+
+Standard Methods for the Examination of Water and Wastewater, 1976, Prepared
+  and jointly published by the American Public Health Association, the
+  American Water Works Association, and the Water Pollution Control
+  Federation: American Public Health Association, 1015 Eighteenth Street NW,
+  Washington, DC.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  4                 kbt=  6                 kmt=  6
+       kxt=  6                kdim=  6                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550842457100338E+01       5.550842457100338E+01
+       1.000000000001020E-01       1.000000000001020E-01
+       1.000104908646490E-01       1.000104908646490E-01
+       1.049086454696118E-05       1.049086454696118E-05
+       2.462680916350834E-04       2.462680916350834E-04
+       4.794648890090367E-45       4.794648890090367E-45
+         Electrical imbalance=     1.387778780781446E-17
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.005771849503478E+00
+   -1.005771849169257E+00
+   -1.012043526127266E+01
+   -7.000000000000000E-01
+   -4.431924319051195E+01

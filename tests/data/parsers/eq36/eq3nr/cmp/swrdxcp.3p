@@ -1,0 +1,115 @@
+* Title of previous run
+EQ3NR input file name= swrdxcp.3i
+Description= "Sea water, redox state computed from NH3(aq)-NO3-"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Sea water, pared-down test case of Nordstrom et al. (1979, Table III). The
+redox state is calculated from input for the NH3(aq)/NO3- couple. It is here
+presumed that NH3(aq) is in the strict basis set and that NO3- is in the
+auxiliary basis set. Thus, NO3- has the associated reaction linking the two
+species and is entered in the uredox field.
+
+  The basis species N2(aq) and N3- have each been suppressed to prevent them
+from being included in the mass balance for NH3(aq).
+
+  Purpose: to test the ability of the code to compute the redox state of an
+aqueous solution from input for both members of a redox couple.
+
+
+                            References
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct= 11                 kbt= 16                 kmt= 16
+       kxt= 16                kdim= 16                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   NH3(aq)                 Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   NO2-                    Aqueous solution           30
+   NO3-                    Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550842724013648E+01       5.550842724013648E+01
+       1.028744006469830E-02       1.028744006469830E-02
+       5.458822864809209E-01       5.458822864809209E-01
+       3.581213274499536E-08       3.581213274499536E-08
+      -1.442804924535591E-04      -1.442804924535591E-04
+       2.022000014668517E-03       2.022000014668517E-03
+       1.020760543199824E-02       1.020760543199824E-02
+       5.314956101013412E-02       5.314956101013412E-02
+       1.663127975926774E-06       1.663127975926774E-06
+       4.683822643707748E-01       4.683822643707748E-01
+       2.823129924979626E-02       2.823129924979626E-02
+       8.950490962326100E-09       8.950490962326100E-09
+       1.048083371224439E-29       1.048083371224439E-29
+       4.347302727008649E-07       4.347302727008649E-07
+       4.677046924086613E-06       4.677046924086613E-06
+       2.015495470428457E-04       2.015495470428457E-04
+         Electrical imbalance=     9.476663118711537E-04
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   NH3(aq)                 Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   NO2-                    Aqueous solution
+   NO3-                    Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -2.033013220623958E+00
+   -2.803735915343964E-01
+   -1.115219538207354E+01
+   -8.107944539054577E+00
+   -2.893045906931466E+00
+   -2.000818305789532E+00
+   -1.390169997601884E+00
+   -7.059304949502509E+00
+   -3.517619796448302E-01
+   -1.878809429435872E+00
+   -3.149571308360489E+01
+   -2.897960416942997E+01
+   -6.361782958108265E+00
+   -5.334681292775873E+00
+   -3.695618173531837E+00

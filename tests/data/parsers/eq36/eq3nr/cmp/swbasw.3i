@@ -1,0 +1,104 @@
+EQ3NR input file name= swbasw.3i
+Description= "Sea water, with specified ordinary basis switches"
+Version level= 8.0
+Revised 03/06/98    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Sea water, including the major geochemical components and dissolved
+oxygen, with the following specified ordinary basis switches:
+
+    AlO2- for Al+++
+    Fe(OH)3(aq) for Fe++
+
+Note: AlO2- is a hydration doppelganger of Al(OH)4-. The two forms are
+related by the pseudo-reaction: AlO2- + 2 H2O = Al(OH)4-. A pseudo-reaction
+has zero Gibbs energy, enthalpy, entropy, heat capacity, etc.
+
+  This test case is otherwise identical to that in EQ3NR test case input
+files swgeo.3i and swauto.3i. The sea water composition is a simplified
+version of that reported by Nordstrom et al. (1979).
+
+  Purpose: to test making specified ordinary basis switches. Compare with
+the baseline test case in swgeo.3i.
+
+
+                            References
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* General
+     tempc=  2.50000E+01
+    jpres3=   0
+     press=  0.00000E+00
+       rho=  1.02336E+00
+    itdsf3=   0
+    tdspkg=  0.00000E+00     tdspl=  0.00000E+00
+    iebal3=   0
+     uebal= None
+    irdxc3=  -1
+    fo2lgi=  0.00000E+00       ehi=  5.00000E-01
+       pei=  0.00000E+00    uredox= None
+* Aqueous basis species
+species= Ca++
+   jflgi=  3    covali=   412.30    
+species= Mg++
+   jflgi=  3    covali=   1291.8    
+species= Na+
+   jflgi=  3    covali=   10768.    
+species= K+
+   jflgi=  3    covali=   399.10    
+species= Cl-
+   jflgi=  3    covali=   19353.    
+species= SO4--
+   jflgi=  3    covali=   2712.0    
+species= HCO3-
+   jflgi=  0    covali=  2.02200E-03
+species= SiO2(aq)
+   jflgi=  3    covali=   4.2800    
+species= Fe++
+   jflgi=  3    covali=  2.00000E-03
+species= Al+++
+   jflgi=  3    covali=  2.00000E-03
+species= H+
+   jflgi= 20    covali=   8.2200    
+species= O2(aq)
+   jflgi=  2    covali=   6.6000    
+endit.
+* Ion exchangers
+    qgexsh=        F
+       net=   0
+* Ion exchanger compositions
+      neti=   0
+* Solid solution compositions
+      nxti=   0
+* Alter/suppress options
+     nxmod=   0
+* Iopt, iopg, iopr, and iodb options
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+* Numerical parameters
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+* Ordinary basis switches
+    nobswt=   2
+species= Fe++
+  switch with= Fe(OH)3(aq)
+species= Al+++
+  switch with= AlO2-
+* Saturation flag tolerance
+    tolspf=  0.00000E+00
+* Aqueous phase scale factor
+    scamas=  1.00000E+00

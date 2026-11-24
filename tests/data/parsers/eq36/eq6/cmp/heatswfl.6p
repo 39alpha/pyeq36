@@ -1,0 +1,274 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= heatswfl.6i
+Description= "Heat seawater in a flowing system from 25C to 350C"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  *** NOTICE ***
+
+    This test case may not produce the expected results, as the
+  thermodynamic data of Janecky (1982) for Mg1.25SO4(OH)0.5:0.5H2O
+  and Mg1.5SO4(OH) are consistent with an old version of SUPCRT.
+
+  **************
+
+  Heat sea water from 25C to 350C in a fluid-centered flow-through open
+system. In such a system, precipitated minerals are left behind by the
+flowing water and can not back-react with it later. This test case is
+otherwise identical to that in the test case input file heatsw.6i.
+
+  Precipitation of carbonate phases is prevented by means of nxmod suppress
+options, following Janecky (1982). This is done on the EQ3NR test case input
+file swgeo.3i, which initializes the present input file.
+
+  Purpose: to test the ability of the code to compute the flow-through open
+system mode.
+
+  This process has been investigated experimentally in closed system by
+Bischoff and Seyfried (1978) and by Janecky (1982).
+
+  The expected major products are:
+
+    Anhydrite (CaSO4)
+    Mg1.25SO4(OH)0.5:0.5H2O
+    Mg1.5SO4(OH)
+    Brucite (Mg(OH)2)
+
+  Note that unit change in the reaction progress variable corresponds to an
+increase of 100C in the temperature.
+
+  The option switch iopt(1) is set to 2 to direct the code to model a fluid-
+centered flow-through open system.
+
+  The option switch iopt(4) is set to 1 to direct the code to allow the
+precipitation of solid solutions.
+
+
+                            References
+
+Bischoff, J. L., and Seyfried, W. E., 1978, Hydrothermal chemistry of
+  seawater form 25 to 350C: American Journal of Science, v. 278, p. 838-860.
+
+Janecky, D. R., 1982, Serpentinization of Peridotite within the Oceanic
+  Crust: Experimental and Theoretical Investigations of Seawater-Peridotite
+  Interaction at 200C and 300C, 500 bars: Ph. D. thesis, The University of
+  Minnesota, Minneapolis, Minnesota, 244 p.
+endit.
+     jtemp=  1
+    tempcb=  2.50000E+01
+      ttk1=  1.00000E+02      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  0
+*-----------------------------------------------------------------------------
+    xistti=  3.25000E+00    ximaxi=  1.00000E+38
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  2.50000E-01    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     2    0    0    1    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-02
+    dlxdmp=  1.30000E-01
+*-----------------------------------------------------------------------------
+EQ6 input file name= heatswfl.6i
+Description= "Heat seawater in a flowing system from 25C to 350C"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  *** NOTICE ***
+
+    This test case may not produce the expected results, as the
+  thermodynamic data of Janecky (1982) for Mg1.25SO4(OH)0.5:0.5H2O
+  and Mg1.5SO4(OH) are consistent with an old version of SUPCRT.
+
+  **************
+
+  Heat sea water from 25C to 350C in a fluid-centered flow-through open
+system. In such a system, precipitated minerals are left behind by the
+flowing water and can not back-react with it later. This test case is
+otherwise identical to that in the test case input file heatsw.6i.
+
+  Precipitation of carbonate phases is prevented by means of nxmod suppress
+options, following Janecky (1982). This is done on the EQ3NR test case input
+file swgeo.3i, which initializes the present input file.
+
+  Purpose: to test the ability of the code to compute the flow-through open
+system mode.
+
+  This process has been investigated experimentally in closed system by
+Bischoff and Seyfried (1978) and by Janecky (1982).
+
+  The expected major products are:
+
+    Anhydrite (CaSO4)
+    Mg1.25SO4(OH)0.5:0.5H2O
+    Mg1.5SO4(OH)
+    Brucite (Mg(OH)2)
+
+  Note that unit change in the reaction progress variable corresponds to an
+increase of 100C in the temperature.
+
+  The option switch iopt(1) is set to 2 to direct the code to model a fluid-
+centered flow-through open system.
+
+  The option switch iopt(4) is set to 1 to direct the code to allow the
+precipitation of solid solutions.
+
+
+                            References
+
+Bischoff, J. L., and Seyfried, W. E., 1978, Hydrothermal chemistry of
+  seawater form 25 to 350C: American Journal of Science, v. 278, p. 838-860.
+
+Janecky, D. R., 1982, Serpentinization of Peridotite within the Oceanic
+  Crust: Experimental and Theoretical Investigations of Seawater-Peridotite
+  Interaction at 200C and 300C, 500 bars: Ph. D. thesis, The University of
+  Minnesota, Minneapolis, Minnesota, 244 p.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  3.50000E+02
+    pressi=  1.64416E+02
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  7
+   species= Carbonate-Calcite
+    option= -1              xlkmod=  0.00000E+00
+   species= Calcite
+    option= -1              xlkmod=  0.00000E+00
+   species= Aragonite
+    option= -1              xlkmod=  0.00000E+00
+   species= Dolomite
+    option= -1              xlkmod=  0.00000E+00
+   species= Dolomite-ord
+    option= -1              xlkmod=  0.00000E+00
+   species= Dolomite-dis
+    option= -1              xlkmod=  0.00000E+00
+   species= Magnesite
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct= 12                 kbt= 13                 kmt= 15
+       kxt= 15                kdim= 15                kprs=  1
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.550699451198680E+01       5.550699002010428E+01
+       5.744999112096013E-11       5.744999112534285E-11
+       6.034272620271578E-04       6.026695763387712E-04
+       5.458822115073427E-01       5.458822115320103E-01
+       9.291467277122823E-19       9.291467349072470E-19
+       2.177515853210290E-03       2.182007735806604E-03
+       1.166406717996080E-03       1.166406718072583E-03
+       1.020759708061256E-02       1.020759708097716E-02
+       5.126182619506543E-02       5.125508837706723E-02
+       4.683821687089841E-01       4.683821687307669E-01
+       1.825635347236166E-02       1.825110390753214E-02
+       1.276841637156943E-06       1.276841637156945E-06
+       2.015495158472997E-04       2.015495158499646E-04
+         Electrical imbalance=     9.364714149177056E-04
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+   Anhydrite               Anhydrite
+   Mg1.5SO4(OH)            Mg1.5SO4(OH)
+*   Values of matrix variables
+    1.744356714787065E+00
+   -2.317592782138006E+01
+   -4.712003505353129E+00
+   -6.566595906800028E-01
+   -1.971576650794886E+01
+   -4.977866927101806E+00
+   -6.661166373401267E+00
+   -2.226531081306268E+00
+   -3.235771609770521E+00
+   -7.404492127953102E-01
+   -4.058497581286787E+00
+   -5.893958360473242E+00
+   -1.681430017604650E+00
+   -6.120510864175348E+00
+   -5.347571618908524E+00
+*  Phases and species in the PRS
+ Anhydrite                      9.470109220432628E-03
+   Anhydrite                      9.470109220432628E-03
+   endit.
+ Antigorite                     2.033314435831068E-06
+   Antigorite                     2.033314435831068E-06
+   endit.
+ Brucite                        3.905014097048900E-04
+   Brucite                        3.905014097048900E-04
+   endit.
+ Hematite                       1.790606502978028E-08
+   Hematite                       1.790606502978028E-08
+   endit.
+ Huntite                        2.138982386566009E-04
+   Huntite                        2.138982386566009E-04
+   endit.
+ Mg1.5SO4(OH)                   5.048172555704611E-04
+   Mg1.5SO4(OH)                   5.048172555704611E-04
+   endit.
+ Saponite-tri                   2.244463781029689E-07
+   Saponite-Ca                    2.462123993831281E-08
+   Saponite-H                     9.553048035577231E-12
+   Saponite-K                     2.205965268886634E-08
+   Saponite-Mg                    7.659982266991026E-08
+   Saponite-Na                    1.011561097578440E-07
+   endit.
+ endit.

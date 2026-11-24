@@ -1,0 +1,185 @@
+EQ6 input file name= gypnaclx.6i
+Description= "React Halite and Gypsum to find the mutual solubility point"
+Version level= 8.0
+Revised 12/30/08    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+  Add 10.0 moles of Halite (NaCl) and 1.0 mole of Gypsum (CaSO4.2H2O) to
+"pure" water containing trace amounts of Na, K, Cl, and SO4. A reaction path
+is calculated to achieve this. The objective is to find the invariant point
+representing the mutual solubility of these two minerals. This problem
+is a simplification of the original EQ3/6 test case gypnacl.6i. This problem
+is closely analogous to those in the "f24vc7" series that are also used in
+the WIPP EQ3/6-FMT comparison study.
+
+  Note that ClO4-, O2(aq), and H2(aq) are suppressed in the initializing
+EQ3NR run. That carries over into the present EQ6 run. This is done for
+consistency with the original FMT test problem. Here also iopt(15) is set
+to -1 to suppress all redox reactions. This is necessary to prevent the code
+from trying to calculate the redox state in the absence of any species
+needed to define it.
+
+  Anhydrite (CaSO4) is suppressed to prevent its precpitation in this
+Otherwise, the run would calculate the mutual solubility of Halite and
+Anhydrite. The desired phase assemblage including Gypsum is slightly
+metastable.
+
+                            References
+
+  None
+
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  2
+*-----------------------------------------------------------------------------
+  reactant= Halite
+     jcode=  0               jreac=  0
+      morr=  1.00000E+01      modr=  0.00000E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  0.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Gypsum
+     jcode=  0               jreac=  0
+      morr=  1.00000E+00      modr=  0.00000E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  0.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  0.00000E+00    ximaxi=  1.00000E+01
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=         2500
+    dlxprn=  1.00000E+38    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=         2500
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    1    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    1   -1    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+    tolxsf=  0.00000E+00
+    tolsat=  0.00000E+00
+    ntrymx=   0
+    dlxmx0=  0.00000E+00
+    dlxdmp=  0.00000E+00
+*-----------------------------------------------------------------------------
+EQ3NR input file name= gypnaclx.3i
+Description= "Initialize "pure" water with trace Na, Ca, Cl, and SO4"
+Version level= 8.0
+Revised 12/30/08    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+  Intialize "pure" water containing trace amounts of Na, Ca, Cl, and SO4.
+This problem is similar to those for the initial waters used in similar
+calculations based on test case #7 from as listed in Figure 6.7.6, p. A-201
+of fmt_vd_2.40.doc, FMT Version 2.40 Validation Document, Version 2.4
+(September 22, 1998). The problems in that test case are also used in the
+WIPP EQ3/6-FMT comparison study. The corresponding EQ3/6 input files are
+those in the "f24vc7" series. The present problem represents an additional
+case in which the goal is to find the mutual solubility of Halite (NaCl) and
+Gypsum (CaSO4.2H2O) in the system NaCl-CaSO4-H2O. This run feeds the EQ6
+input file f24vc7x.6i, which reacts the two salt minerals with this
+water to find the desired invariant point.
+
+  The switch iopg(2) is set to -1 so that the input pH is interpreted as
+the Pitzer pH. Reported ionic activities and activity coefficients are
+therefore also on the "Pitzer" scale.
+
+  Density and TDS inputs are not needed or used here.
+
+  ClO4-, O2(aq), and H2(aq) are suppressed in this problem. ClO4- is treated
+as a pseudo-element on the original FMT database, and thus cannot form from
+Cl and O in the FMT calculations. The original FMT database lacks O2(aq)
+and H2(aq).
+
+  Anhydrite (CaSO4) is suppressed to prevent its precpitation in the
+subsequent EQ6 run (gypnaclx.6i). Otherwise, that run would give the
+mutual solubility of Halite and Anhydrite.
+
+                            References
+
+FMT Version 2.40 Validation Document, Version 2.4. 1998. Sandia National
+  Laboratories. WPO#5130, September 22, 1998.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  4
+   species= ClO4-
+    option= -1              xlkmod=  0.00000E+00
+   species= O2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= H2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= Anhydrite
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1   -1    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  6                 kbt=  7                 kmt=  7
+       kxt=  7                kdim=  7                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.550843516221004E+01       5.550843516221004E+01
+       1.000000000000000E-18       1.000000000000000E-18
+       1.000000000000000E-18       1.000000000000000E-18
+       4.498539043308386E-20       4.498539043308386E-20
+       1.000000000000000E-18       1.000000000000000E-18
+       9.999999999999981E-19       9.999999999999981E-19
+       0.000000000000000E+00       0.000000000000000E+00
+         Electrical imbalance=     4.498539043308386E-20
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+*   Values of matrix variables
+    1.744358983526984E+00
+   -1.800000000000000E+01
+   -1.800000000000000E+01
+   -6.998188197454848E+00
+   -1.800000000000000E+01
+   -1.800000414520359E+01
+   -7.000000000000000E-01

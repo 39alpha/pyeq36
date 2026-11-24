@@ -1,0 +1,126 @@
+* Title of previous run
+EQ3NR input file name= quenchfl.3i
+Description= "Quenched fluid from a hydrothermal experiment"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Quenched fluid from a hydrothermal experiment involving the reaction of
+water with vitric tuff. This fluid is for day 16 of the 150C experiment
+reported by Knauss and Peifer (1986, Appendix B2, p. 31).
+
+  The solution contains NO3-, but not other forms of nitrogen. The strict
+basis species on the input file is presumed to be NH3(aq). A special basis
+switch is made to make NO3- the strict basis species for nitrogen. The basis
+species NH3(aq), N2(aq), and N3- (azide) are then suppressed. All organic
+species are suppressed by suppression of the master organic basis species,
+Acetic_acid(aq).
+
+  Purpose: to test the ability of the code to compute the high temperature,
+in situ pH of a fluid from the measured quench pH. This test case produces a
+model of the quenched solution, which is used to initialize the EQ6 test
+case input file heatqf.6i, which takes the fluid up to the in situ
+temperature and gives the in situ pH.
+
+  Data for the following was originally specified as:
+
+    SiO2(aq) :   Si         = 156 mg/L
+
+
+                            References
+
+Knauss, K. G., and Peifer, D. W., 1986, Reaction of Vitric Topopah Spring
+  Tuff and J-13 Ground Water under Hydrothermal Conditions Using Dickson-
+  Type, Gold-Bag Rocking Autoclaves: UCRL-53795, Lawrence Livermore National
+  Laboratory, Livermore, California, 39 p.
+
+endit.
+* Special basis switches
+    nsbswt=   1
+species= NH3(aq)                 Aqueous solution
+  switch with= NO3-                    Aqueous solution
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct= 13                 kbt= 16                 kmt= 16
+       kxt= 16                kdim= 16                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   F-                      Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   NO3-                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550710071231080E+01       5.550710071231080E+01
+       5.188732990248192E-05       5.188732990248192E-05
+       1.347372687393029E-04       1.347372687393029E-04
+       2.115494830078171E-04       2.115494830078171E-04
+       1.210628321374983E-04       1.210628321374983E-04
+       1.323804459419792E-03       1.323804459419792E-03
+       2.330504279840156E-03       2.330504279840156E-03
+       4.092249729518565E-04       4.092249729518565E-04
+       6.171569929078697E-06       6.171569929078697E-06
+       1.064431368449648E-04       1.064431368449648E-04
+       2.542000323438148E-03       2.542000323438148E-03
+       2.383837487648133E-04       2.383837487648133E-04
+       5.553863752259513E-03       5.553863752259513E-03
+       2.195798098937206E-19       2.195798098937206E-19
+       4.921547353741934E-45       4.921547353741934E-45
+       2.519959594735902E-04       2.519959594735902E-04
+         Electrical imbalance=     1.466182193493942E-03
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   F-                      Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   NO3-                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -7.961014553024699E+00
+   -3.882518034109144E+00
+   -3.674776493263988E+00
+   -4.476156893073221E+00
+   -6.144274640252602E+00
+   -3.015250227518988E+00
+   -3.388642595997346E+00
+   -5.224023478677470E+00
+   -3.973107882734942E+00
+   -2.595828852330829E+00
+   -3.632910088727689E+00
+   -2.255608925770003E+00
+   -7.000000000000000E-01
+   -4.430789833187903E+01
+   -3.598606422680328E+00

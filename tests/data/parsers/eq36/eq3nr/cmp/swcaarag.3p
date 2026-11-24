@@ -1,0 +1,95 @@
+* Title of previous run
+EQ3NR input file name= swcaarag.3i
+Description= "Sea water, dissolved Ca in equilibrium with aragonite"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Sea water, including only the major ions. The recipe is from Nordstrom et
+al. (1979, Table III). The analytical value for dissolved calcium is ignored
+and a value is to be computed assuming equilibrium with aragonite. This test
+case is otherwise identical to that in SWMAJ.3I.
+
+  Purpose: to test the option of calculating the concentration of an aqueous
+component by assuming equilibrium with a corresponding mineral.
+
+
+                            References
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  9                 kbt= 12                 kmt= 12
+       kxt= 12                kdim= 12                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550842681414350E+01       5.550842681414350E+01
+       3.127336993962389E-03       3.127336993962389E-03
+       5.458822865797250E-01       5.458822865797250E-01
+      -1.263497603195955E-04      -1.263497603195955E-04
+       2.022000015909707E-03       2.022000015909707E-03
+       1.020760543486890E-02       1.020760543486890E-02
+       5.314956118444927E-02       5.314956118444927E-02
+       4.683822645485703E-01       4.683822645485703E-01
+       2.823129945003506E-02       2.823129945003506E-02
+       4.861873594824136E-26       4.861873594824136E-26
+       3.087942701159057E-37       3.087942701159057E-37
+       4.064852616972902E-20       4.064852616972902E-20
+         Electrical imbalance=    -1.334956891576189E-02
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -2.551032247627360E+00
+   -2.802179435073237E-01
+   -8.107715804698397E+00
+   -2.883434094580795E+00
+   -2.000978821103290E+00
+   -1.391855233675347E+00
+   -3.519519173436260E-01
+   -1.873268698668907E+00
+   -1.643168452614721E+01
+   -3.651033076688595E+01
+   -1.939095519639114E+01

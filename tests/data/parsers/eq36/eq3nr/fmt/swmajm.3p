@@ -1,0 +1,161 @@
+* Title of previous run
+EQ3NR input file name= swmajm.3i
+Description= "Sea water, major ions, Pitzer's equations, Pitzer pH = 8.2526"
+Version level= 8.0
+Revised 08/28/09    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+  Sea water, including only the major ions. This is a considerably
+pared-down version the full benchmark sea water test case of Nordstrom
+et al. (1979, Table III). This problem is modified from the EQ3/6 test case
+swmajp.3i, which was intended to be used with the data0.hmw data file
+based on the model of Harvie, Moller, and Weare (1984). The changes are:
+
+    (a) Only molality inputs are used, apart from the pH input. The
+        molality values are taken from Nordstrom et al. (1979, Table III),
+        where concentrations are given in a variety of units. The
+        swmajp.3i problem used some concentration values with units of
+        mg/kgH2O.
+    (b) To reduce the calculated charge imbalance, inputs for the components
+        Br and B(OH)4- are included. They were not in the original
+        Harvie-Moller-Weare model (Harvie et al., 1984) and thus were not
+        represented on the data0.hmw data file that the swmajp.3i test case
+        was intended to be run with. Consequently, Br and B(OH)4- had been
+        omitted from that test case.
+    (c) The original problem specifies an NBS pH of 8.22 and when run
+        using the data0.fmt data file (preliminary test case input file
+        swmajt.3i) yields a calculated Pitzer pH of 8.2526. Here the
+        problem is modified to specify the same Pitzer pH value. This
+        This done because FMT cannot accept an NBS pH or pmH as an input.
+    (d) The Cl molality has been adjusted very slightly from the original
+        0.5657625 value to 0.5658134 to further minimize the charge
+        imbalance. This was obtained using the preliminary run using the
+        swmajt.3i input file. This minimization is necessary to mitigate
+        issues with the way that FMT deals with charge balance. It forces
+        adjustment in the mole total for elemental oxygen, and that tends
+        to have undesired effects (e.g., the mass of solvent water is not
+        exactly 1 kg.)
+    (e) The oxygen fugacity has been set to the atmospheric value. In the
+        original problem, the Eh was set to +500 mV, which corresponds to a
+        lower oxygen fugacity (but still in the "oxidizing" range).
+        Essentially, there are no redox reactions represented in the FMT
+        model, so this change has no effect on the results.
+
+  The present test case is the only one in the WIPP EQ3/6-FMT comparison
+study that uses a pmH as a formal input. The remaining test cases in this
+series will either use the Pitzer pH as an input or will use charge balance
+to constrain the pH. In future usage of EQ3/6 on WIPP, the pmH is expected
+to be used as the usual pH input.
+
+  The switch iopg(2) is set to -1, so that the reported ionic activities
+and activity coefficients are unrescaled (i.e., are on the "Pitzer" scale).
+They can therefore be directly compared with corresponding results from FMT.
+The "pmH" option still causes the input pH to be interpreted as pmH (pH on
+the Mesmer scale).
+
+  The density and TDS inputs used here are from the "Seawater" worksheet of
+an example of the spreadsheet density calculator, specifically the file
+Conc_density_calcs_EV2008.xls. They are included here mainly for illustrative
+purposes. They do not affect the results, as none of the principal inputs
+have a volumetric basis. Similar values were given by Nordstrom et al.
+(1979). Note that EQ3/6 will compute the density and TDS for output using
+the WIPP brine density model (the model used in FMT).
+
+     Density = 1.02400 g/cm3   from the conc_density spreadsheet
+             = 1.02336 g/cm3   from Nordstrom et al. (1979)
+
+  ClO4-, O2(aq), and H2(aq) are suppressed in this problem. ClO4- is treated
+as a pseudo-element on the original FMT database, and thus cannot form from
+Cl and O in the FMT calculations. The original FMT database lacks O2(aq)
+and H2(aq).
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  3
+   species= ClO4-
+    option= -1              xlkmod=  0.00000E+00
+   species= O2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= H2(aq)
+    option= -1              xlkmod=  0.00000E+00
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1   -1    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct= 11                 kbt= 12                 kmt= 12
+       kxt= 12                kdim= 12                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   B(OH)4-                 Aqueous solution            0
+   Br-                     Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+* Mass balance totals (ES and aqueous solution)
+       5.550809579265379E+01       5.550809579265379E+01
+       4.266500000118167E-04       4.266500000118167E-04
+       8.729399999999996E-04       8.729399999999996E-04
+       2.022000000006408E-03       2.022000000006408E-03
+       1.066170000000334E-02       1.066170000000334E-02
+       5.658100000000000E-01       5.658100000000000E-01
+       1.392135155673603E-04       1.392135155673603E-04
+       1.057940000000000E-02       1.057940000000000E-02
+       5.508560000000776E-02       5.508560000000776E-02
+       4.854400000000000E-01       4.854400000000000E-01
+       2.926150000000001E-02       2.926150000000001E-02
+       0.000000000000000E+00       0.000000000000000E+00
+         Electrical imbalance=    -1.376484428772251E-06
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   B(OH)4-                 Aqueous solution
+   Br-                     Aqueous solution
+   HCO3-                   Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -4.143976534335663E+00
+   -3.059015605738197E+00
+   -2.742331900390849E+00
+   -1.973417700169920E+00
+   -2.473293811871922E-01
+   -8.118512281577685E+00
+   -1.975538962175897E+00
+   -1.259789644063529E+00
+   -3.138644408933635E-01
+   -1.533703449598114E+00
+   -7.000000000000000E-01

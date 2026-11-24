@@ -1,0 +1,195 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= swxrcaft.6i
+Description= "React a Ca/Na ion exchanger with flowing seawater"
+Version level= 8.0
+Revised 08/04/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  React a Ca/Na ion exchanger with seawater in a fluid-centered
+flow-through open system. The exchanger composition in equilibrium with the
+fresh seawater is nearly saturated with Na. The reactant exchanger is
+nearly saturated with Ca.
+
+  Purpose: to test the generic ion exchange modeling capability in the case
+of an exchanger reactant.
+
+  This problem has no actual redox aspect. The oxygen fugacity was set to
+the atmospheric value in the initializing EQ3NR run, and O2(aq) and H2(aq)
+are present on the data file used (com), so this provides redox poising.
+Do not set iopt(15) to 1 to suppress all redox.
+
+
+                            References
+
+None
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  1
+*-----------------------------------------------------------------------------
+  reactant= Exchanger 1
+     jcode=  5               jreac=  1
+      morr=  0.00000E+00      modr=  1.00000E+00
+    ugermo= Vanselow
+   Site A
+      Na+                         1.00000E-02
+      Ca++                        9.90000E-01
+      endit.
+   endit.
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  1.00000E+00    ximaxi=  1.00000E+00
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  1.00000E-01    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     2    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-09
+    dlxdmp=  4.00000E-02
+*-----------------------------------------------------------------------------
+EQ6 input file name= swxrcaft.6i
+Description= "React a Ca/Na ion exchanger with flowing seawater"
+Version level= 8.0
+Revised 08/04/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  React a Ca/Na ion exchanger with seawater in a fluid-centered
+flow-through open system. The exchanger composition in equilibrium with the
+fresh seawater is nearly saturated with Na. The reactant exchanger is
+nearly saturated with Ca.
+
+  Purpose: to test the generic ion exchange modeling capability in the case
+of an exchanger reactant.
+
+  This problem has no actual redox aspect. The oxygen fugacity was set to
+the atmospheric value in the initializing EQ3NR run, and O2(aq) and H2(aq)
+are present on the data file used (com), so this provides redox poising.
+Do not set iopt(15) to 1 to suppress all redox.
+
+
+                            References
+
+None
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   1
+     ugexp= Exchanger 1
+    mwtges=  1.00000E+02
+    ugexmo= Vanselow
+     tgexp=  2.50000E+01
+     jgext=   1
+     ugexj= Site A
+     cgexj=  1.00000E+00     zgexj= -1.00000E+00
+    ngexrt=   2
+     ugexr= Ca++ = __
+    xlkgex= -1.20000E+01     units= LogK/eq
+    xhfgex=  0.00000E+00     units= kcal/eq
+    xvfgex=  0.00000E+00     units= cm3/eq
+     ugexr= Na+ = __
+    xlkgex= -1.50000E+01     units= LogK/eq
+    xhfgex=  0.00000E+00     units= kcal/eq
+    xvfgex=  0.00000E+00     units= cm3/eq
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  9                 kbt= 11                 kmt= 11
+       kxt= 11                kdim= 11                kprs=  1
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   __ Site A               Exchanger 1                 0
+*       Mass balance totals     Aqueous mass balance totals
+       5.547519996616912E+01       5.547519996616909E+01
+       4.884004750965406E-01       2.274269085823810E-01
+       5.458822854233407E-01       5.458822854246969E-01
+       4.009621053049223E-04       4.009621053307728E-04
+       1.475254219195018E-03       1.475254219252039E-03
+       1.020760540779613E-02       1.020760540780327E-02
+       5.287618678515775E-02       5.287618678568624E-02
+       4.783812582776121E-01       3.293961110737647E-04
+       1.161770556310414E-02       1.161770556416340E-02
+       2.185172613063520E-04       2.185172613169191E-04
+       9.999989951984601E-01       0.000000000000000E+00
+         Electrical imbalance=     9.512035916493522E-04
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+   Ca++ Site A             Exchanger 1
+*   Values of matrix variables
+    1.744102044350148E+00
+   -6.743246242865009E-01
+   -2.753644231953331E-01
+   -6.158276269310481E+00
+   -3.149867318405198E+00
+   -1.994358381178833E+00
+   -1.316802647620146E+00
+   -3.501050972439149E+00
+   -2.230966040386682E+00
+   -6.818266382489276E-01
+   -5.834034792426576E-01
+*  Phases and species in the PRS
+ Dolomite-ord                   2.733728787115681E-04
+   Dolomite-ord                   2.733728787115681E-04
+   endit.
+ Gypsum                         1.661359159512384E-02
+   Gypsum                         1.661359159512384E-02
+   endit.
+ endit.

@@ -1,0 +1,179 @@
+EQ6 input file name= micro.6i
+Description= "Microcline dissolution in pH 4 HCl"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  React "Maximum_Microcline" (KAlSi3O8) with a pH 4.0 HCl solution at 25C.
+There is no time frame in this calculation. Precipitation of quartz, chal-
+cedony, and tridymite is prevented by means of nxmod suppress options that
+are inherited from the initializing EQ3NR input file, ph4hcl.3i. This is
+test problem 3 of INTERA (1983, p. 65-73); it is similar to test problem 5
+of Parkhurst, Thorstenson, and Plummer (1980). INTERA (1983) reported that
+the product minerals formed were gibbsite, kaolinite, and muscovite. The run
+terminates when the solution becomes saturated with microcline.
+
+  The original problem called for suppression of only quartz. Chalcedony and
+tridymite were apparently not on the data file used by INTERA (1983).
+
+  Purpose: to compare against results obtained in a previous comparison of
+EQ3/6 with PHREEQE (Parkhurst, Thorstenson, and Plummer, 1980) made by
+INTERA (1983).
+
+  This problem has no redox aspect. The option switch iopt(15) is set to 1
+to indicate this to the code.
+
+
+                            References
+
+INTERA Environmental Consultants, Inc., 1983, Geochemical Models Suitable
+  for Performance Assessment of Nuclear Waste Storage: Comparison of
+  PHREEQE and EQ3/EQ6: Office of Nuclear Waste Isolation, Battelle Project
+  Management Division, Columbus, Ohio, ONWI-473, 114 p.
+
+Parkhurst, D.L., Thorstenson, D.C., and Plummer, L.N., 1980, PHREEQE-
+  A Computer Program for Geochemical Calculations: Water Resources
+  Investigations Report 80-96, U.S. Geological Survey, Reston, Virginia,
+  210 p.
+
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  1
+*-----------------------------------------------------------------------------
+  reactant= Maximum_Microcline
+     jcode=  0               jreac=  0
+      morr=  1.00000E+00      modr=  0.00000E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  0.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  0.00000E+00    ximaxi=  1.00000E+00
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  1.00000E+00    dlxprl=  1.00000E+00
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    1    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+    tolxsf=  0.00000E+00
+    tolsat=  0.00000E+00
+    ntrymx=   0
+    dlxmx0=  0.00000E+00
+    dlxdmp=  0.00000E+00
+*-----------------------------------------------------------------------------
+EQ3NR input file name= ph4hcl.3i
+Description= "A pH 4 HCl solution, with traces of K, Al, and Si"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Dilute HCl solution, pH 4.00, with traces of potassium, aluminum, and
+silica. This problem is part of test problem 3 of INTERA (1983), who report
+a comparison study of EQ3/6 with PHREEQE (Parkhurst, Thorstenson, and
+Plummer, 1980). Note that precipitation of quartz, chalcedony, and tridymite
+is prevented by means of nxmod suppress options. This has no effect on the
+EQ3NR calculation. It is simply needed for the subsequent EQ6 problem. EQ3NR
+passes this on to EQ6 on the PICKUP file.
+
+  Purpose: to provide a PICKUP file for construction of the EQ6 test cases
+micro.6i and microft.6i.
+
+  This problem is actually redox-indifferent. The auxiliary basis species
+O2(aq) and H2(aq) have therefore been suppressed. The EQ6 option switch
+iopt(15) should be set to 1.
+
+
+                            References
+
+INTERA Environmental Consultants, Inc., 1983, Geochemical Models Suitable
+  for Performance Assessment of Nuclear Waste Storage: Comparison of
+  PHREEQE and EQ3/EQ6: Office of Nuclear Waste Isolation, Battelle Project
+  Management Division, Columbus, Ohio, ONWI-473, 114 p.
+
+Parkhurst, D.L., Thorstenson, D.C., and Plummer, L.N., 1980, PHREEQE-
+  A Computer Program for Geochemical Calculations: Water Resources
+  Investigations Report 80-96, U.S. Geological Survey, Reston, Virginia,
+  210 p.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  3
+   species= Quartz
+    option= -1              xlkmod=  0.00000E+00
+   species= Chalcedony
+    option= -1              xlkmod=  0.00000E+00
+   species= Tridymite
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  6                 kbt=  7                 kmt=  7
+       kxt=  7                kdim=  7                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.550843506189440E+01       5.550843506189440E+01
+       1.000000000000050E-12       1.000000000000050E-12
+       1.011629092597910E-04       1.011629092597910E-04
+       1.011629052597910E-04       1.011629052597910E-04
+       1.000000000000001E-12       1.000000000000001E-12
+       9.999999999999994E-13       9.999999999999994E-13
+       2.331489422794826E-18       2.331489422794826E-18
+         Electrical imbalance=    -4.065758146820642E-20
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+*   Values of matrix variables
+    1.744358983526984E+00
+   -1.204400338249425E+01
+   -3.994987866885238E+00
+   -3.994987444367077E+00
+   -1.200000137411354E+01
+   -1.200000049015453E+01
+   -7.000000000000000E-01

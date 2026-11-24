@@ -1,0 +1,229 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= pptmins.6i
+Description= "Precipitate minerals from sea water"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Precipitate minerals from sea water, so as to eliminate any cases of
+supersaturation. No reaction path is calculated, and no reactants are
+defined.
+
+  Purpose: to demonstrate the ability of the code to find an equilibrium
+assemblage of minerals and aqueous solution, starting with a solution which
+is supersaturated with respect to a great many minerals.
+
+  The sea water composition is taken from the sea water test case of
+Nordstrom et al. (1979), as represented by the EQ3NR test case input file
+swpar.3i.
+
+  The option switch iopt(4) is set to 1 to direct the code to allow the
+precipitation of solid solutions.
+
+
+                            References
+
+Nordstrom, D.K., Jenne, E.A., and Ball, J.W., 1979, Redox equilibria of
+  iron in acid mine waters, in Jenne, E.A. ,editor, Chemical Modeling in
+  Aqueous Systems, ACS Symposium Series, v. 93, American Chemical Society,
+  Washington, DC, p. 51-79.
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  0
+*-----------------------------------------------------------------------------
+    xistti=  0.00000E+00    ximaxi=  1.00000E+38
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=            0
+    dlxprn=  1.00000E+38    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    1    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-02
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= pptmins.6i
+Description= "Precipitate minerals from sea water"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Precipitate minerals from sea water, so as to eliminate any cases of
+supersaturation. No reaction path is calculated, and no reactants are
+defined.
+
+  Purpose: to demonstrate the ability of the code to find an equilibrium
+assemblage of minerals and aqueous solution, starting with a solution which
+is supersaturated with respect to a great many minerals.
+
+  The sea water composition is taken from the sea water test case of
+Nordstrom et al. (1979), as represented by the EQ3NR test case input file
+swpar.3i.
+
+  The option switch iopt(4) is set to 1 to direct the code to allow the
+precipitation of solid solutions.
+
+
+                            References
+
+Nordstrom, D.K., Jenne, E.A., and Ball, J.W., 1979, Redox equilibria of
+  iron in acid mine waters, in Jenne, E.A. ,editor, Chemical Modeling in
+  Aqueous Systems, ACS Symposium Series, v. 93, American Chemical Society,
+  Washington, DC, p. 51-79.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct= 18                 kbt= 19                 kmt= 22
+       kxt= 34                kdim= 34                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   B(OH)3(aq)              Aqueous solution            0
+   Br-                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   F-                      Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   HPO4--                  Aqueous solution            0
+   I-                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   Sr++                    Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.550846357732966E+01       5.550846337967303E+01
+       7.412475478267500E-08       3.365337855272853E-09
+       4.266500002760666E-04       4.266500002760668E-04
+       8.422607129087370E-04       8.422607129087368E-04
+       1.028743952067642E-02       1.004740325869823E-02
+       5.458822602007758E-01       5.458822602007758E-01
+       7.316405606561583E-05       7.295145378002766E-05
+       3.581213005949729E-08       3.548045407978579E-13
+      -2.699314290701165E-04       2.089450690253225E-04
+       2.022000004876031E-03       1.544054916012130E-03
+       6.550000139760562E-07       1.719315721140825E-08
+       4.885564708840562E-07       4.885564708840570E-07
+       1.020760493853276E-02       1.020760351345651E-02
+       5.314955796418614E-02       5.291058315614187E-02
+       4.683822415865768E-01       4.683822392505409E-01
+       2.823129714610099E-02       2.823129714610101E-02
+       7.123325066248402E-05       7.115107315620959E-05
+       9.290116448449683E-05       9.290116448449692E-05
+       2.015584905018446E-04       2.015495375580310E-04
+         Electrical imbalance=     9.592856993101416E-05
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   B(OH)3(aq)              Aqueous solution
+   Br-                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   F-                      Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   HPO4--                  Aqueous solution
+   I-                      Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   Sr++                    Aqueous solution
+   O2(g)                   Aqueous solution
+   Diaspore                Diaspore
+   Dolomite-ord            Dolomite-ord
+   Fluorapatite            Fluorapatite
+   Beidellite-Ca           Smectite-di
+   Beidellite-K            Smectite-di
+   Beidellite-Mg           Smectite-di
+   Beidellite-Na           Smectite-di
+   Montmor-Ca              Smectite-di
+   Montmor-K               Smectite-di
+   Montmor-Mg              Smectite-di
+   Montmor-Na              Smectite-di
+   Nontronite-Ca           Smectite-di
+   Nontronite-K            Smectite-di
+   Nontronite-Mg           Smectite-di
+   Nontronite-Na           Smectite-di
+*   Values of matrix variables
+    1.744360897835816E+00
+   -1.197693076264686E+01
+   -3.375001166760158E+00
+   -3.078162695096509E+00
+   -2.041631385759957E+00
+   -2.803660723651366E-01
+   -4.254608378217851E+00
+   -2.108602328435788E+01
+   -6.643248068729926E+00
+   -3.040488337046123E+00
+   -8.410961597191481E+00
+   -1.851054128573989E+01
+   -2.000826934585528E+00
+   -1.391275772743348E+00
+   -3.516703144900791E-01
+   -1.878481683634173E+00
+   -4.151661493965229E+00
+   -4.093924849262195E+00
+   -7.367046258460276E-01
+   -7.239676191667538E+00
+   -3.621651992301394E+00
+   -6.672432070889794E+00
+   -1.001390774734482E+01
+   -1.002121169700936E+01
+   -9.851325303102508E+00
+   -9.805957245991802E+00
+   -9.194999341182376E+00
+   -9.132003290846924E+00
+   -8.962816896940064E+00
+   -8.920348839829353E+00
+   -8.450458243938311E+00
+   -8.457762193602862E+00
+   -8.287775799696004E+00
+   -8.242507742585293E+00

@@ -1,0 +1,93 @@
+* Title of previous run
+EQ3NR input file name= ph4hcl.3i
+Description= "A pH 4 HCl solution, with traces of K, Al, and Si"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Dilute HCl solution, pH 4.00, with traces of potassium, aluminum, and
+silica. This problem is part of test problem 3 of INTERA (1983), who report
+a comparison study of EQ3/6 with PHREEQE (Parkhurst, Thorstenson, and
+Plummer, 1980). Note that precipitation of quartz, chalcedony, and tridymite
+is prevented by means of nxmod suppress options. This has no effect on the
+EQ3NR calculation. It is simply needed for the subsequent EQ6 problem. EQ3NR
+passes this on to EQ6 on the PICKUP file.
+
+  Purpose: to provide a PICKUP file for construction of the EQ6 test cases
+micro.6i and microft.6i.
+
+  This problem is actually redox-indifferent. The auxiliary basis species
+O2(aq) and H2(aq) have therefore been suppressed. The EQ6 option switch
+iopt(15) should be set to 1.
+
+
+                            References
+
+INTERA Environmental Consultants, Inc., 1983, Geochemical Models Suitable
+  for Performance Assessment of Nuclear Waste Storage: Comparison of
+  PHREEQE and EQ3/EQ6: Office of Nuclear Waste Isolation, Battelle Project
+  Management Division, Columbus, Ohio, ONWI-473, 114 p.
+
+Parkhurst, D.L., Thorstenson, D.C., and Plummer, L.N., 1980, PHREEQE-
+  A Computer Program for Geochemical Calculations: Water Resources
+  Investigations Report 80-96, U.S. Geological Survey, Reston, Virginia,
+  210 p.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  3
+   species= Quartz
+    option= -1              xlkmod=  0.00000E+00
+   species= Chalcedony
+    option= -1              xlkmod=  0.00000E+00
+   species= Tridymite
+    option= -1              xlkmod=  0.00000E+00
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  6                 kbt=  7                 kmt=  7
+       kxt=  7                kdim=  7                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+* Mass balance totals (ES and aqueous solution)
+       5.550843506189440E+01       5.550843506189440E+01
+       1.000000000000024E-12       1.000000000000024E-12
+       1.011759755141090E-04       1.011759755141090E-04
+       1.011759715141090E-04       1.011759715141090E-04
+       1.000000000000001E-12       1.000000000000001E-12
+       9.999999999999984E-13       9.999999999999984E-13
+       2.419242369478461E-18       2.419242369478461E-18
+         Electrical imbalance=    -1.355252715606881E-20
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.204085232830063E+01
+   -3.994922599554631E+00
+   -3.994922177110706E+00
+   -1.200000012510382E+01
+   -1.200000114169392E+01
+   -7.000000000000000E-01

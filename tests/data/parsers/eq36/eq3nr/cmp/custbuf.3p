@@ -1,0 +1,83 @@
+* Title of previous run
+EQ3NR input file name= custbuf.3i
+Description= "Custom borate pH buffer, pH 8.00 at 70C"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Compute the amount of NaOH required for the custom borate pH buffer
+solution:
+
+    pH 8.00 (at 70C) buffer: 0.05 m H3BO3 + x m NaOH
+
+This buffer is a spin-off of buffers used by Knauss and Wolery (1986) in
+mineral dissolution rate experiments. The H3BO3 concentration has been
+dropped by an order of magnitude to reduce interference with the analysis
+of alkali cations (such as K+) in the leachate. The molality of Na+ is
+adjusted so as to find the molality of NaOH (x) required to obtain a buffer
+pH of 8.00 at 70C, the intended temperature of the experiments. The adjusted
+molality is given as the "final" value in "moles/kg."
+
+  Purpose: to test electrical balancing on a solute other than H+ and to
+demonstrate the code's ability to calculate the composition of a custom
+pH buffer.
+
+
+                            References
+
+Knauss, K.G., and Wolery, T.J., 1986, Dependence of albite dissolution
+  kinetics on pH and time at 25C and 70C: Geochimica et Cosmochimica Acta,
+  v. 50, p. 2481-2497.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  7.00000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  4                 kbt=  7                 kmt=  7
+       kxt=  7                kdim=  7                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   B(OH)3(aq)              Aqueous solution            0
+   H+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550282709847493E+01       5.550282709847493E+01
+       4.999999993052180E-02       4.999999993052180E-02
+      -5.690520197875214E-03      -5.690520197875214E-03
+       5.690520267597446E-03       5.690520267597446E-03
+       2.612384673088722E-20       2.612384673088722E-20
+       1.622925925695024E-38       1.622925925695024E-38
+       1.641397562519347E-04       1.641397562519347E-04
+         Electrical imbalance=     6.972223146051171E-11
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   B(OH)3(aq)              Aqueous solution
+   H+                      Aqueous solution
+   Na+                     Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.353337537478796E+00
+   -7.964966049169443E+00
+   -2.246711692223094E+00
+   -7.000000000000000E-01
+   -3.778970130198280E+01
+   -3.784786215840994E+00

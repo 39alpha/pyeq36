@@ -1,0 +1,101 @@
+* Title of previous run
+EQ3NR input file name= oxcalhem.3i
+Description= "Oxygenated, calcite and hematite saturated solution"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Oxygenated, calcite and hematite saturated solution. This problem is part
+of Example 4 from INTERA (1983), who report a comparison study of EQ3/6 with
+PHREEQE (Parkhurst, Thorstenson, and Plummer, 1980).
+
+  Purpose: to provide a PICKUP file for construction of the EQ6 test case
+methane.6i.
+
+  In the orginal problem, uranium was specified in terms of U++++.
+
+
+                            References
+
+INTERA Environmental Consultants, Inc., 1983, Geochemical Models Suitable
+  for Performance Assessment of Nuclear Waste Storage: Comparison of
+  PHREEQE and EQ3/EQ6: Office of Nuclear Waste Isolation, Battelle Project
+  Management Division, Columbus, Ohio, ONWI-473, 114 p.
+
+Parkhurst, D.L., Thorstenson, D.C., and Plummer, L.N., 1980, PHREEQE-
+  A Computer Program for Geochemical Calculations: Water Resources
+  Investigations Report 80-96, U.S. Geological Survey, Reston, Virginia,
+  210 p.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  9                 kbt= 12                 kmt= 12
+       kxt= 12                kdim= 12                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   UO2++                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550810147114142E+01       5.550810147114142E+01
+       1.866113082477445E-03       1.866113082477445E-03
+       5.000000000030280E-03       5.000000000030280E-03
+       1.232332115309628E-12       1.232332115309628E-12
+       2.338637507468702E-04       2.338637507468702E-04
+       4.046089914580175E-03       4.046089914580175E-03
+       7.000000000216734E-03       7.000000000216734E-03
+       1.000000001075336E-03       1.000000001075336E-03
+       3.999999977494530E-05       3.999999977494530E-05
+       3.080832966640780E-13       3.080832966640780E-13
+       4.908709537120594E-45       4.908709537120594E-45
+       2.513668726141937E-04       2.513668726141937E-04
+         Electrical imbalance=     1.171921934495224E-12
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   UO2++                   Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -2.761032426672053E+00
+   -2.301672033721680E+00
+   -2.195943242667205E+01
+   -7.261403924827821E+00
+   -2.451329456039733E+00
+   -2.158144124439382E+00
+   -3.045368749178790E+00
+   -1.049455122577739E+01
+   -7.000000000000000E-01
+   -4.430903266563040E+01
+   -3.599691958109252E+00

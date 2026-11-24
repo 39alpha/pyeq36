@@ -1,0 +1,230 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= pptqtza.6i
+Description= "Precipitate quartz using Knauss and Wolery rate law"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Precipitate quartz from supersaturated solution at 105C, using the two-
+term TST-form rate law of Knauss and Wolery (1988). This is adapted from
+test problem 1 of Delany, Puigdomenech, and Wolery (1986, p. 19-21, 31-33),
+which simulates an experiment (Run 2E) reported by Rimstidt and Barnes
+(1980, p. 1687-1688, Figure 2). Another EQ6 test case input file, pptqtz.6i,
+runs the same problem, but uses the Rimstidt and Barnes one-term TST-form
+rate model.
+
+  Purpose: to test the kinetics mode of EQ6 in the case of a rate law that
+depends on pH, and to illustrate the extrapolation of rate constants to
+different temperatures using activation energies. Results may be compared
+with Figure 2 of Rimstidt and Barnes (1980) and Figure 1 of Delany, Puig-
+domenech, and Wolery (1986). In fact, they don't match at all (see the
+warning given below).
+
+  The precipitation rate law is expressed in terms of a reversal of the net
+rate form for dissolution, as the precipitation rate law code nrk(2,nrc) is
+set to -1. Thus, the specified rate constant is k(+) (the dissolution rate
+constant) instead of k(-) (the precipitation rate constant). Note that this
+is a two-term rate law; thus, it requires two rate constants. The second
+term depends on pH. The rate constants pertain to 70C and are extrapolated
+to 105C using the activation energy formalism. The data are taken from Table
+5 of Knauss and Wolery (1988).
+
+  Warning: the second term of the two-term rate model improperly extra-
+polates to the case of precipitation. It accelerates the precipitation rate
+at low to moderate pH. The computed results are not in accord with the
+modeled experiment. A much better match can be obtained by simply by
+eliminating the second term. What does this all mean? Probably that multi-
+term TST-form rate laws, though useful empirically to describe rate data
+corresponding to a single direction, are in at least some cases incorrect
+mechanistically.
+
+  This problem has no redox aspect. The option switch iopt(15) is set to 1
+to indicate this to the code.
+
+  Note that precipitation of the silica polymorphs tridymite, chalcedony,
+SiO2(am), and "Cristobalite(alpha)" has been prevented by means of nxmod
+suppress options. These were originally set on the EQ3NR test case input
+file sio2.3i, which was used to initialize the present EQ6 test case.
+
+
+                            References
+
+Delany, J.M., Puigdomenech, I., and Wolery, T.J., 1986, Precipitation
+  Kinetics Option for the EQ6 Geochemical Reaction Path Code: UCRL-53642,
+  Lawrence Livermore National Laboratory, Livermore, California, 44 p.
+
+Knauss, K.G., and Wolery, T.J., 1988, The dissolution kinetics of quartz as
+  a function of pH and time at 70C: Geochimica et Cosmochimica Acta, v. 52,
+  p. 43-53.
+
+Rimstidt, J.D., and Barnes, H.L., 1980, The kinetics of silica-water
+  reactions: Geochimica et Cosmochimica Acta, v. 44, p. 1683-1699.
+endit.
+     jtemp=  0
+    tempcb=  1.05000E+02
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  1
+*-----------------------------------------------------------------------------
+  reactant= Quartz
+     jcode=  0               jreac=  0
+      morr=  4.72001E+02      modr= -6.22018E-04
+       nsk=  0               sfcar=  2.61280E+06    ssfcar=  9.21303E+01
+      fkrc=  1.00000E+00
+      nrk1=  2                nrk2= -1
+     imech=  2
+       rkb=  5.01000E-16      trkb=  7.00000E+01      iact=  1
+      eact=  2.18000E+01      hact=  0.00000E+00
+     ndact=  0              csigma=  1.00000E+00
+       rkb=  1.58000E-18      trkb=  7.00000E+01      iact=  1
+      eact=  2.59000E+01      hact=  0.00000E+00
+     ndact=  1              csigma=  1.00000E+00
+      udac= H+                            cdac= -5.00000E-01
+*-----------------------------------------------------------------------------
+    xistti=  6.22018E-04    ximaxi=  1.00000E+00
+    tistti=  6.92000E+05    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          500
+    dlxprn=  1.00000E-04    dlxprl=  1.00000E+01
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=           10
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    1    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    1    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-08     toldl=  1.00000E-08
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-09
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= pptqtza.6i
+Description= "Precipitate quartz using Knauss and Wolery rate law"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Precipitate quartz from supersaturated solution at 105C, using the two-
+term TST-form rate law of Knauss and Wolery (1988). This is adapted from
+test problem 1 of Delany, Puigdomenech, and Wolery (1986, p. 19-21, 31-33),
+which simulates an experiment (Run 2E) reported by Rimstidt and Barnes
+(1980, p. 1687-1688, Figure 2). Another EQ6 test case input file, pptqtz.6i,
+runs the same problem, but uses the Rimstidt and Barnes one-term TST-form
+rate model.
+
+  Purpose: to test the kinetics mode of EQ6 in the case of a rate law that
+depends on pH, and to illustrate the extrapolation of rate constants to
+different temperatures using activation energies. Results may be compared
+with Figure 2 of Rimstidt and Barnes (1980) and Figure 1 of Delany, Puig-
+domenech, and Wolery (1986). In fact, they don't match at all (see the
+warning given below).
+
+  The precipitation rate law is expressed in terms of a reversal of the net
+rate form for dissolution, as the precipitation rate law code nrk(2,nrc) is
+set to -1. Thus, the specified rate constant is k(+) (the dissolution rate
+constant) instead of k(-) (the precipitation rate constant). Note that this
+is a two-term rate law; thus, it requires two rate constants. The second
+term depends on pH. The rate constants pertain to 70C and are extrapolated
+to 105C using the activation energy formalism. The data are taken from Table
+5 of Knauss and Wolery (1988).
+
+  Warning: the second term of the two-term rate model improperly extra-
+polates to the case of precipitation. It accelerates the precipitation rate
+at low to moderate pH. The computed results are not in accord with the
+modeled experiment. A much better match can be obtained by simply by
+eliminating the second term. What does this all mean? Probably that multi-
+term TST-form rate laws, though useful empirically to describe rate data
+corresponding to a single direction, are in at least some cases incorrect
+mechanistically.
+
+  This problem has no redox aspect. The option switch iopt(15) is set to 1
+to indicate this to the code.
+
+  Note that precipitation of the silica polymorphs tridymite, chalcedony,
+SiO2(am), and "Cristobalite(alpha)" has been prevented by means of nxmod
+suppress options. These were originally set on the EQ3NR test case input
+file sio2.3i, which was used to initialize the present EQ6 test case.
+
+
+                            References
+
+Delany, J.M., Puigdomenech, I., and Wolery, T.J., 1986, Precipitation
+  Kinetics Option for the EQ6 Geochemical Reaction Path Code: UCRL-53642,
+  Lawrence Livermore National Laboratory, Livermore, California, 44 p.
+
+Knauss, K.G., and Wolery, T.J., 1988, The dissolution kinetics of quartz as
+  a function of pH and time at 70C: Geochimica et Cosmochimica Acta, v. 52,
+  p. 43-53.
+
+Rimstidt, J.D., and Barnes, H.L., 1980, The kinetics of silica-water
+  reactions: Geochimica et Cosmochimica Acta, v. 44, p. 1683-1699.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  1.05000E+02
+    pressi=  1.20970E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  4
+   species= Tridymite
+    option= -1              xlkmod=  0.00000E+00
+   species= Chalcedony
+    option= -1              xlkmod=  0.00000E+00
+   species= SiO2(am)
+    option= -1              xlkmod=  0.00000E+00
+   species= Cristobalite(alpha)
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  4                 kbt=  5                 kmt=  5
+       kxt=  5                kdim=  5                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.550842440748332E+01       5.550842440748330E+01
+       1.290656785709571E-05       1.290656785709569E-05
+       1.290656785707704E-05       1.290656785707702E-05
+       1.058953917130748E-03       1.058953917130748E-03
+       3.951478010050364E-25       0.000000000000000E+00
+         Electrical imbalance=     1.867326483869468E-17
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+*   Values of matrix variables
+    1.744358981614517E+00
+   -5.602624173570304E+00
+   -5.761040934174525E+00
+   -2.975326291910641E+00
+    0.000000000000000E+00

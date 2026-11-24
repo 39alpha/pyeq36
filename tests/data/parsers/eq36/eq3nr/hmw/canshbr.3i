@@ -1,0 +1,141 @@
+EQ3NR input file name= canshbr.3i
+Description= "Canadian shield brine, after PHRQPITZ test problem 1"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Canadian shield brine of Frape, Fritz, and McNutt (1984). This is adapted
+from problem 1 from the PHRQPITZ manual, Plummer et al. (1988). This
+problem has no redox aspect.
+
+  Purpose: to test the code on a small but geochemically significant
+problem involving a concentrated solution. The activity coefficients of the
+aqueous species are calculated from Pitzer's equations, using the data
+given by Harvie, Moller, and Weare (1984). This test input file also
+illustrates the usage of two print option switches. The switch iopr(9) is
+set to 1 to direct the code to print a table of mean ionic properties. The
+switch iopr(10) is set to 2 to print the species pairs and triplets for
+which Pitzer interaction coefficients are defined.
+
+  Caution: the output from this run using the Harvie-Moller-Weare model
+can be only roughly compared with the corresponding PHRQPITZ output because
+of non-matching pH scales and extensions in PHRQPITZ to the Harvie-Moller-
+Weare (HMW) model in the form of temperature corrections and addition of
+new components.
+
+  Note the following special remarks:
+
+    Sr++ =     1080 mg/L   Excluded; not part of the HMW model, but
+                           part of the extended model of Plummer et
+                           al. (1988).
+
+    Br-      = 1760 mg/L   Excluded; not part of the HMW model, but
+                           part of the extended model of Plummer et
+                           al. (1988).
+
+    SiO2(aq) = 4.80 mg/L   Excluded; not part of the HMW model, and
+                           also excluded in the test problem defined
+                           by Plummer et al. (1988).
+
+    H+                     Originally specified as pH = 5.000 on the
+                           "MacInnes" scale. Here, the same value
+                           is assumed on the extended NBS scale.
+
+    HCO3-                  Originally specified as an alkalinity of
+                           19 mg/L HCO3- (3.5403e-4 eq/kg); the total
+                           molality of 3.24283e-2 used as input here
+                           was taken by summing the total molalities
+                           of HCO3- and H2CO3 as calculated by
+                           PHRQPITZ (Plummer et al., 1988, p. 41).
+
+The species H2CO3 (3.2081e-2 molal) makes up about 98.9% of the total
+carbonate, far exceeding the forms of carbonate that contribute to (and
+hence can be measured by) alkalinity. The use of alkalinity to compute
+dissolved carbonate therefore involves a large amplification factor, and
+it would have been much better if the total dissolved carbonate had been
+measured by some direct technique, such as ion chromatography or IR
+absorption of gas evolved from an acidified sample of the brine.
+
+  See Plummer et al. (1988, p. 34-38) for other pertinent comments
+concerning the geochemistry and modeling of this brine. Note that they
+actually ran four variants of this problem in an attempt to resolve
+uncertainties in the carbonate system.
+
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+
+Plummer, L.N., Parkhurst, D.L., Fleming, G.W., and Dunkle, S.A., 1988,
+  A Computer Program Incorporating Pitzer's Equations for Calculation of
+  Geochemical Reactions in Brines: Water Resources Investigations Report
+  88-4153, U.S. Geological Survey, Reston, Virginia, 310 p.
+
+Frape, S.K., Fritz, P., and McNutt, R.H., 1984, Water-rock interaction and
+  chemistry of groundwaters from the Canadian Shield: Geochimica et
+  Cosmochimica Acta, v. 48,, p. 1617-1627.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* General
+     tempc=  1.80000E+01
+    jpres3=   0
+     press=  0.00000E+00
+       rho=  1.20400E+00
+    itdsf3=   1
+    tdspkg=  0.00000E+00     tdspl=  3.24440E+05
+    iebal3=   0
+     uebal= None
+    irdxc3=   0
+    fo2lgi=  0.00000E+00       ehi=  0.00000E+00
+       pei=  0.00000E+00    uredox= None
+* Aqueous basis species
+species= H+
+   jflgi= 20    covali=   5.0000    
+species= Ca++
+   jflgi=  2    covali=   64000.    
+species= Mg++
+   jflgi=  2    covali=   5100.0    
+species= Na+
+   jflgi=  2    covali=   45000.    
+species= K+
+   jflgi=  2    covali=   199.00    
+species= Cl-
+   jflgi=  2    covali=  2.07000E+05
+species= HCO3-
+   jflgi=  0    covali=  3.24280E-02
+species= SO4--
+   jflgi=  2    covali=   284.00    
+endit.
+* Ion exchangers
+    qgexsh=        F
+       net=   0
+* Ion exchanger compositions
+      neti=   0
+* Solid solution compositions
+      nxti=   0
+* Alter/suppress options
+     nxmod=   0
+* Iopt, iopg, iopr, and iodb options
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopg1-10=     1    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    1    2
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+* Numerical parameters
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+* Ordinary basis switches
+    nobswt=   0
+* Saturation flag tolerance
+    tolspf=  0.00000E+00
+* Aqueous phase scale factor
+    scamas=  1.00000E+00

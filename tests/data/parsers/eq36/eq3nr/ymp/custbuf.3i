@@ -1,0 +1,81 @@
+EQ3NR input file name= custbuf.3i
+Description= "Custom borate pH buffer, pH 8.00 at 70C"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Compute the amount of NaOH required for the custom borate pH buffer
+solution:
+
+    pH 8.00 (at 70C) buffer: 0.05 m H3BO3 + x m NaOH
+
+This buffer is a spin-off of buffers used by Knauss and Wolery (1986) in
+mineral dissolution rate experiments. The H3BO3 concentration has been
+dropped by an order of magnitude to reduce interference with the analysis
+of alkali cations (such as K+) in the leachate. The molality of Na+ is
+adjusted so as to find the molality of NaOH (x) required to obtain a buffer
+pH of 8.00 at 70C, the intended temperature of the experiments. The adjusted
+molality is given as the "final" value in "moles/kg."
+
+  Purpose: to test electrical balancing on a solute other than H+ and to
+demonstrate the code's ability to calculate the composition of a custom
+pH buffer.
+
+
+                            References
+
+Knauss, K.G., and Wolery, T.J., 1986, Dependence of albite dissolution
+  kinetics on pH and time at 25C and 70C: Geochimica et Cosmochimica Acta,
+  v. 50, p. 2481-2497.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* General
+     tempc=  7.00000E+01
+    jpres3=   0
+     press=  0.00000E+00
+       rho=  1.00000E+00
+    itdsf3=   0
+    tdspkg=  0.00000E+00     tdspl=  0.00000E+00
+    iebal3=   1
+     uebal= Na+
+    irdxc3=   0
+    fo2lgi= -7.00000E-01       ehi=  0.00000E+00
+       pei=  0.00000E+00    uredox= None
+* Aqueous basis species
+species= H+
+   jflgi= 20    covali=   8.0000    
+species= Na+
+   jflgi=  0    covali=  4.00000E-03
+species= B(OH)3(aq)
+   jflgi=  0    covali=  5.00000E-02
+endit.
+* Ion exchangers
+    qgexsh=        F
+       net=   0
+* Ion exchanger compositions
+      neti=   0
+* Solid solution compositions
+      nxti=   0
+* Alter/suppress options
+     nxmod=   0
+* Iopt, iopg, iopr, and iodb options
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+* Numerical parameters
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+* Ordinary basis switches
+    nobswt=   0
+* Saturation flag tolerance
+    tolspf=  0.00000E+00
+* Aqueous phase scale factor
+    scamas=  1.00000E+00

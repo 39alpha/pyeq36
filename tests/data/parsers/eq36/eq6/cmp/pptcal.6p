@@ -1,0 +1,194 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= pptcal.6i
+Description= "Precipitate calcite using a TST rate law"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Precipitate calcite from supersaturated solution at 25C, using a TST-form
+rate law (Delany, Puigdomenech, and Wolery, 1986). This is a form of problem
+2 from Delany, Puigdomenech, and Wolery (1986, p. 21-22, 34-37), which
+simulates an experiment (Run #7) reported by Reddy, Plummer, and Busenberg
+(1981).
+
+  This problem was formerly known as pptcala.6i. The original pptcal.6i
+test case ran the same problem, but with Plummer's activity term rate law
+(see Reddy et al., 1981). EQ3/6 no longer supports the use of that rate law.
+
+  Purpose: to test the kinetics mode of EQ6, using the TST-form rate law.
+The results may be compared with Figures 2 and 3 of Delany, Puigdomenech,
+and Wolery (1986).
+
+  The experiment is seeded with reagent grade calcite which has a surface
+area (BET Ar) of 0.228 m2/g. The seed concentration is 1.06 g/L.
+
+  The fugacity of CO2 is fixed during the run by means of an nffg option.
+
+  This problem has no redox aspect. The option switch iopt(15) is set to 1
+to indicate this to the code.
+
+  Note that precipitation of aragonite (CaCO3) and monohydrocalcite
+(CaCO3:H2O) is prevented by means of nxmod suppress options. These were
+originally set on the EQ3NR test case input file cahco3.3i, which was used
+to initialize this EQ6 test case.
+
+
+                            References
+
+Delany, J.M., Puigdomenech, I., and Wolery, T.J., 1986, Precipitation
+  Kinetics Option for the EQ6 Geochemical Reaction Path Code: UCRL-53642,
+  Lawrence Livermore National Laboratory, Livermore, California, 44 p.
+
+Reddy, M.M., Plummer, L.N. , and Busenberg, E., 1981, Crystal growth of
+  calcite from calcium bicarbonate solutions at constant pCO2 and 25C:
+  A test of a calcite dissolution model: Geochimica et Cosmochimica Acta,
+  v. 45, p. 1281-1289.
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  1
+*-----------------------------------------------------------------------------
+  reactant= Calcite
+     jcode=  0               jreac=  0
+      morr=  2.00869E-02      modr= -9.89688E-03
+       nsk=  0               sfcar=  2.41680E+03    ssfcar=  1.20213E+03
+      fkrc=  1.00000E+00
+      nrk1= -1                nrk2=  2
+     imech=  1
+       rkb=  7.00000E-11      trkb=  2.50000E+01      iact=  0
+      eact=  0.00000E+00      hact=  0.00000E+00
+     ndact=  0              csigma=  1.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  9.89688E-03    ximaxi=  1.50000E-02
+    tistti=  9.30000E+03    timmxi=  9.30000E+03
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  1.00000E-03    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    1    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    1    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  1
+   species= CO2(g)
+     moffg=  0.00000E+00    xlkffg= -1.54210E+00
+    nordmx=   6
+     tolbt=  1.00000E-08     toldl=  1.00000E-08
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-09
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= pptcal.6i
+Description= "Precipitate calcite using a TST rate law"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Precipitate calcite from supersaturated solution at 25C, using a TST-form
+rate law (Delany, Puigdomenech, and Wolery, 1986). This is a form of problem
+2 from Delany, Puigdomenech, and Wolery (1986, p. 21-22, 34-37), which
+simulates an experiment (Run #7) reported by Reddy, Plummer, and Busenberg
+(1981).
+
+  This problem was formerly known as pptcala.6i. The original pptcal.6i
+test case ran the same problem, but with Plummer's activity term rate law
+(see Reddy et al., 1981). EQ3/6 no longer supports the use of that rate law.
+
+  Purpose: to test the kinetics mode of EQ6, using the TST-form rate law.
+The results may be compared with Figures 2 and 3 of Delany, Puigdomenech,
+and Wolery (1986).
+
+  The experiment is seeded with reagent grade calcite which has a surface
+area (BET Ar) of 0.228 m2/g. The seed concentration is 1.06 g/L.
+
+  The fugacity of CO2 is fixed during the run by means of an nffg option.
+
+  This problem has no redox aspect. The option switch iopt(15) is set to 1
+to indicate this to the code.
+
+  Note that precipitation of aragonite (CaCO3) and monohydrocalcite
+(CaCO3:H2O) is prevented by means of nxmod suppress options. These were
+originally set on the EQ3NR test case input file cahco3.3i, which was used
+to initialize this EQ6 test case.
+
+
+                            References
+
+Delany, J.M., Puigdomenech, I., and Wolery, T.J., 1986, Precipitation
+  Kinetics Option for the EQ6 Geochemical Reaction Path Code: UCRL-53642,
+  Lawrence Livermore National Laboratory, Livermore, California, 44 p.
+
+Reddy, M.M., Plummer, L.N. , and Busenberg, E., 1981, Crystal growth of
+  calcite from calcium bicarbonate solutions at constant pCO2 and 25C:
+  A test of a calcite dissolution model: Geochimica et Cosmochimica Acta,
+  v. 45, p. 1281-1289.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  2
+   species= Aragonite
+    option= -1              xlkmod=  0.00000E+00
+   species= Monohydrocalcite
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  4                 kbt=  5                 kmt=  6
+       kxt=  6                kdim=  6                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.540746861301312E+01       5.551681395953371E+01
+       2.835121815858870E-03       2.835121815858868E-03
+       1.103038402388797E-01       9.584937182960073E-04
+       1.159740838621218E-01       6.628737341538094E-03
+       4.603728670128444E-23       0.000000000000000E+00
+         Electrical imbalance=     8.475681961828130E-12
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   O2(g)                   Aqueous solution
+   fix_fCO2(g)             fix_fCO2(g)
+*   Values of matrix variables
+    1.744432146587527E+00
+   -2.567294596791105E+00
+   -7.020541511306804E+00
+   -2.257679065968036E+00
+    0.000000000000000E+00
+   -9.611996947793905E-01

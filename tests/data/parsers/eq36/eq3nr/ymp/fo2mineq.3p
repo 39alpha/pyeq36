@@ -1,0 +1,91 @@
+* Title of previous run
+EQ3NR input file name= fo2mineq.3i
+Description= "Compute fO2 from hematite-magnetite equilibria"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Compute the oxygen fugacity assuming equilibrium with hematite and
+magnetite. This is an extension of the problem in henleyph.3i, taken from
+Henley et al. (1984, p. 96-97). In the original problem, the pH was to be
+calculated from electrical balancing. The initial value was 6.0, the
+adjusted value about 7.1. An initial value of 7.1 is used here.
+
+  Purpose: to test the computation of fO2 from specified mineral equilibria.
+
+
+                            References
+
+Henley, R.W., Truesdell, A.H., Barton, P.B., Jr., and Whitney, J.A., 1984,
+  Fluid-Mineral Equilibria in Hydrothermal Systems: Reviews in Economic
+  Geology, v. 1, Society of Economic Geologists, The Economic Geology
+  Publishing Company, El Paso, Texas.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+02
+    pressi=  3.97365E+01
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  8                 kbt= 11                 kmt= 11
+       kxt= 11                kdim= 11                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550875372118218E+01       5.550875372118218E+01
+       4.911402677880770E-05       4.911402677880770E-05
+       1.000000000001115E-02       1.000000000001115E-02
+       3.878464557732482E-08       3.878464557732482E-08
+      -4.167617595415253E-04      -4.167617595415253E-04
+       6.781120293349602E-04       6.781120293349602E-04
+       9.591230080597590E-03       9.591230080597590E-03
+       7.205262952972938E-03       7.205262952972938E-03
+       4.019054618515280E-09       4.019054618515280E-09
+       6.412416442303933E-06       6.412416442303933E-06
+       1.117190109908430E-38       1.117190109908430E-38
+         Electrical imbalance=     7.450637329320386E-15
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Cl-                     Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   Na+                     Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -2.249260628682124E+01
+   -2.008377276006245E+00
+   -1.021489949313192E+01
+   -7.038252546112216E+00
+   -3.170352546112221E+00
+   -2.027052546112224E+00
+   -2.148999999999999E+00
+   -3.530080000000001E+01
+   -5.192978280965157E+00
+   -3.795187291761049E+01

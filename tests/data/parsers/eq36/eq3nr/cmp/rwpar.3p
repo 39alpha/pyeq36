@@ -1,0 +1,173 @@
+* Title of previous run
+EQ3NR input file name= rwpar.3i
+Description= "River water, partial benchmark test case"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  River water, including all solute components present above 0.05 mg/L, plus
+nitrite, sulfide, iron, and aluminum. This is a moderately pared-down version
+of rwtst.3i, which contains the full benchmark river water test case of
+Nordstrom et al. (1979, Table III).
+
+  The basis species N2(aq) and N3- have each been suppressed to prevent them
+from being included in the mass balance for NH3(aq).
+
+  Purpose: to test the code on an intermediate-sized problem involving a
+dilute solution, and to initialize the EQ6 test case input file rwtitr.6i
+(which simulates an alkalinity titration of this water). The activity
+coefficients of the aqueous species are calculated from the B-dot equation
+and related equations.
+
+  Data for the following were originally specified as:
+
+    HCO3-    :   alkalinity = 75.2  mg/L HCO3- (total alkalinity,
+                                                not the conventional
+                                                HCO3 alkalinity)
+    SiO2(aq) :   Si         = 8.52  mg/L
+    H3BO3(aq):   B          = 0.050 mg/L
+    HPO4-    :   PO4---     = 0.210 mg/L
+    HS-      :   H2S(aq)    = 0.002 mg/L
+    NH3(aq)  :   NH4+       = 0.144 mg/L
+
+
+The pH (8.01) lies well in between the pKa values of carbonic acid (~6.3 and
+~10.3), so equating the total molality of HCO3- to the reported alkalinity is
+not likely to cause a problem. This can be confirmed by simulating the
+alkalinity titration. This is the purpose of the EQ6 test case represented by
+the EQ6 input file rwtitr.6i.
+
+  The total alkalinity of 75.2 mg/L HCO3- noted above is equivalent to 61.7
+mg/L CaCO3 (total alkalinity). This is the more standard way of reporting
+alkalinity (see Standard Methods, 1976).
+
+
+                            References
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+Standard Methods for the Examination of Water and Wastewater, 1976, Prepared
+  and jointly published by the American Public Health Association, the
+  American Water Works Association, and the Water Pollution Control
+  Federation: American Public Health Association, 1015 Eighteenth Street NW,
+  Washington, DC.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  9.50000E+00
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct= 16                 kbt= 23                 kmt= 23
+       kxt= 23                kdim= 23                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   B(OH)3(aq)              Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   F-                      Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   HPO4--                  Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   NH3(aq)                 Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   HS-                     Aqueous solution           30
+   Fe+++                   Aqueous solution           30
+   H2(aq)                  Aqueous solution           30
+   NO2-                    Aqueous solution           30
+   NO3-                    Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550840535328684E+01       5.550840535328684E+01
+       1.853118924112164E-07       1.853118924112164E-07
+       4.624875407715052E-06       4.624875407715052E-06
+       3.044064219640497E-04       3.044064219640497E-04
+       2.792453175703067E-04       2.792453175703067E-04
+       5.263601395367843E-06       5.263601395367843E-06
+       2.685909845216435E-07       2.685909845216435E-07
+       3.021351157798959E-05       3.021351157798959E-05
+       1.232440648182311E-03       1.232440648182311E-03
+       2.211206062999376E-06       2.211206062999376E-06
+       3.580718513327800E-05       3.580718513327800E-05
+       3.085784964507328E-04       3.085784964507328E-04
+       7.982709109809912E-06       7.982709109809912E-06
+       5.219713189809964E-04       5.219713189809964E-04
+       8.015523430046279E-05       8.015523430046279E-05
+       3.033571309932035E-04       3.033571309932035E-04
+       2.347222525825827E-08       2.347222525825827E-08
+       5.868064380041208E-08       5.868064380041208E-08
+       1.253424594454885E-08       1.253424594454885E-08
+       7.270856028498051E-36       7.270856028498051E-36
+       4.129937590657903E-07       4.129937590657903E-07
+       1.448271771011681E-05       1.448271771011681E-05
+       3.418878370320800E-04       3.418878370320800E-04
+         Electrical imbalance=     1.184557329180472E-04
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   B(OH)3(aq)              Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   F-                      Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   HPO4--                  Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   NH3(aq)                 Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+   HS-                     Aqueous solution
+   Fe+++                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   NO2-                    Aqueous solution
+   NO3-                    Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.399890867034985E+01
+   -5.353397582082187E+00
+   -3.526250532003998E+00
+   -3.554152275251177E+00
+   -5.281651264741893E+00
+   -6.822961559541127E+00
+   -7.988269751278303E+00
+   -2.926065275164293E+00
+   -5.830826046426806E+00
+   -4.446233468006574E+00
+   -3.520607815205308E+00
+   -6.857680444367969E+00
+   -3.283503590074135E+00
+   -4.121835174452347E+00
+   -3.521196178832179E+00
+   -2.444179139109122E+01
+   -2.204904531533147E+01
+   -1.975905371582896E+01
+   -3.513841445481259E+01
+   -6.384066020239046E+00
+   -4.839676928233636E+00
+   -3.466116349346171E+00

@@ -1,0 +1,78 @@
+* Title of previous run
+EQ3NR input file name= sylhal.3i
+Description= "Syl + Hal saturation, KCl-NaCl-H2O system, 100C"
+Version level= 8.0
+Revised 12/02/01    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Sylvite + Halite saturated solution in the system KCl-NaCl-H2O at 100C.
+
+  Purpose: to test any high temperature Pitzer data file. The results can
+be compared with the relevant point in Fig. 1a of Greenberg and Moller
+(1989). Note that this input file does not aim to reproduce the entire
+figure, just one point.
+
+
+                            References
+
+Greenberg, J.P., and Moller, N., 1989, The prediction of mineral solublities
+  in natural waters: A chemical equilibrium model for the Na-K-Ca-Cl-SO4-H2O
+  system to high concentration from 0 to 250C, Geochimica et Cosmochimica
+  Acta, v. 53, p. 2503-2518.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  1.00000E+02
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  5                 kbt=  8                 kmt=  8
+       kxt=  8                kdim=  8                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550843514730040E+01       5.550843514730040E+01
+       9.452198824643093E+00       9.452198824643093E+00
+       9.144915918089470E-07       9.144915918089470E-07
+       4.869331814709640E+00       4.869331814709640E+00
+       4.582866095441807E+00       4.582866095441807E+00
+       1.072239825174736E-20       1.072239825174736E-20
+       3.575870487310187E-35       3.575870487310187E-35
+       1.719281376954316E-04       1.719281376954316E-04
+         Electrical imbalance=    -5.506706202140776E-14
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   Na+                     Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+    9.755328483324427E-01
+   -6.000000000000000E+00
+    6.874693700249165E-01
+    6.611371679887744E-01
+   -7.000000000000000E-01
+   -3.444661821908895E+01
+   -3.764653041021844E+00

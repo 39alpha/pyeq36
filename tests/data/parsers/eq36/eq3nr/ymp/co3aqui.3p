@@ -1,0 +1,92 @@
+* Title of previous run
+EQ3NR input file name= co3aqui.3i
+Description= "Carbonate aquifer groundwater"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Carbonate aquifer groundwater. This problem is part of Example 5 of INTERA
+(1983), who report a comparison study of EQ3/6 with PHREEQE (Parkhurst,
+Thorstenson, and Plummer, 1980).
+
+  Purpose: to provide a PICKUP file for construction of the EQ6 test case
+dedolo.6i.
+
+  This problem is redox-indifferent. The auxiliary basis species O2(aq),
+H2(aq), and HS- have therefore been suppressed. In the INTERA (1983) study,
+the redox state was specified by a value of 4.0 for the pe-. The EQ6 option
+switch iopt(15) should then be set to 1 to supress all redox reactions.
+
+
+                            References
+
+INTERA Environmental Consultants, Inc., 1983, Geochemical Models Suitable
+  for Performance Assessment of Nuclear Waste Storage: Comparison of
+  PHREEQE and EQ3/EQ6: Office of Nuclear Waste Isolation, Battelle Project
+  Management Division, Columbus, Ohio, ONWI-473, 114 p.
+
+Parkhurst, D.L., Thorstenson, D.C., and Plummer, L.N., 1980, PHREEQE-
+  A Computer Program for Geochemical Calculations: Water Resources
+  Investigations Report 80-96, U.S. Geological Survey, Reston, Virginia,
+  210 p.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  8                 kbt=  9                 kmt=  9
+       kxt=  9                kdim=  9                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+* Mass balance totals (ES and aqueous solution)
+       5.550809608598115E+01       5.550809608598115E+01
+       1.614462372687623E-03       1.614462372687623E-03
+       1.000000000010281E-03       1.000000000010281E-03
+       3.276905283954578E-04       3.276905283954578E-04
+       3.767433771966340E-03       3.767433771966340E-03
+       1.054093494843913E-04       1.054093494843913E-04
+       1.000000000031158E-03       1.000000000031158E-03
+       1.000000003065462E-10       1.000000003065462E-10
+       4.581562274089971E-19       4.581562274089971E-19
+         Electrical imbalance=     7.940241346371391E-13
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -2.805601679384225E+00
+   -3.000334450337675E+00
+   -7.269352332881973E+00
+   -2.472645310601019E+00
+   -3.989501679384226E+00
+   -3.001830247231642E+00
+   -1.004807536459897E+01
+    0.000000000000000E+00

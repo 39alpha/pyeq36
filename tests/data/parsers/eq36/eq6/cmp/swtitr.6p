@@ -1,0 +1,292 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= swtitr.6i
+Description= "Alkalinity titration of sea water"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Simulate a standard alkalinity titration of sea water from the the test
+case of Nordstrom et al. (1979, Table III). This calculation is initialized
+by the EQ3NR input file swpar.3i.  The model on this input file includes all
+solute components present above 1 mg/kg, plus phosphate, iodide, iron, and
+aluminum. Other solutes are ignored (the full sea water test case is in the
+EQ3NR input file swtst.3i). They are not significant with regard to the
+alkalinity of sea water.
+
+  The analytical data relevant to the carbonate system is given in terms of
+alkalinity. Nordstrom et al. (1979) report the total alkalinity as 141.682
+mg/L HCO3-, 0.00240659 eq/kg, or 0.00237625 eq/L. This is equivalent to
+116.208 mg/L CaCO3. This is the more standard way of reporting alkalinity
+(Standard Methods, 1976), at least for surface waters and groundwaters. The
+total concentration of HCO3- was not estimated from the reported alkalinity,
+but taken from Nordstrom et al. (1979). The original test problem permits
+specification of either the total alkalinity or total HCO3-. The latter was
+used in the initializing EQ3NR run.
+
+  Purpose: to confirm that the reported value of total HCO3- is consistent
+with the reported alkalinity data.
+
+  The 0.1 N H2SO4 solution used in this titration simulation is treated as a
+special reactant. Its gross composition was obtained from EQ3NR using the
+input file h2so4p1.3i. Each unit of reaction progress corresponds to the
+addition of an amount of this fluid containing 1 kg of solvent water. To a
+very good approximation, 0.001 unit of reaction progress corresponds to the
+addition of 1 ml of solution to 1 L of sample fluid. Multiplying the value
+of reaction progress at the titration end point by 5,000 gives the
+alkalinity in units of mg/L CaCO3. Multiplying this result by 1.2192 gives
+the alkalinity in units of mg/L HCO3- (note that this factor is twice the
+ratio of the molecular weights).
+
+  The topic of alkalinity is unfortunately more complex than one would
+think. It is very easy to misinterpret the data reported as part of a
+chemical analysis. For more details, see the section on alkalinity in
+Chapter 2 of the EQ3NR Theoretical Manual and User's Guide (Wolery, 1992)
+and also the relevant section of Standard Methods (1976).
+
+
+                            References
+
+Nordstrom, D.K., Jenne, E.A., and Ball, J.W., 1979, Redox equilibria of
+  iron in acid mine waters, in Jenne, E.A. ,editor, Chemical Modeling in
+  Aqueous Systems, ACS Symposium Series, v. 93, American Chemical Society,
+  Washington, DC, p. 51-79.
+
+Standard Methods for the Examination of Water and Wastewater, 1976, Prepared
+  and jointly published by the American Public Health Association, the
+  American Water Works Association, and the Water Pollution Control
+  Federation: American Public Health Association, 1015 Eighteenth Street NW,
+  Washington, DC.
+
+Wolery, T.J., 1992, EQ3NR, A Computer Program for Geochemical Aqueous
+  Speciation-Solubility Calculations: Theoretical Manual, User's Guide, and
+  Related Documentation: UCRL-MA-110662 PT III, Lawrence Livermore National
+  Laboratory, Livermore, California.
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  1
+*-----------------------------------------------------------------------------
+  reactant= Aqueous H2SO4, 0.1 N
+     jcode=  2               jreac=  0
+      morr=  9.70000E-01      modr=  3.00000E-02
+     vreac=  0.00000E+00
+* Elemental composition
+   O           5.570895364010290E+01
+   H           1.111168701265550E+02
+   C           1.059405461284710E-05
+   S           5.000000274353950E-02
+   endit.
+* Reaction
+   Aqueous H2SO4, 0.1 N       -1.000000000000000E+00
+   HCO3-                       1.059405461284710E-05
+   SO4--                       5.000000274353950E-02
+   H+                          1.000105995416918E-01
+   H2O                         5.550842446647936E+01
+   O2(g)                       2.486902427776272E-04
+   endit.
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  3.00000E-02    ximaxi=  1.00000E+38
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  2.00000E-03    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  1
+    option= All    
+    nxopex=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-08
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= swtitr.6i
+Description= "Alkalinity titration of sea water"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Simulate a standard alkalinity titration of sea water from the the test
+case of Nordstrom et al. (1979, Table III). This calculation is initialized
+by the EQ3NR input file swpar.3i.  The model on this input file includes all
+solute components present above 1 mg/kg, plus phosphate, iodide, iron, and
+aluminum. Other solutes are ignored (the full sea water test case is in the
+EQ3NR input file swtst.3i). They are not significant with regard to the
+alkalinity of sea water.
+
+  The analytical data relevant to the carbonate system is given in terms of
+alkalinity. Nordstrom et al. (1979) report the total alkalinity as 141.682
+mg/L HCO3-, 0.00240659 eq/kg, or 0.00237625 eq/L. This is equivalent to
+116.208 mg/L CaCO3. This is the more standard way of reporting alkalinity
+(Standard Methods, 1976), at least for surface waters and groundwaters. The
+total concentration of HCO3- was not estimated from the reported alkalinity,
+but taken from Nordstrom et al. (1979). The original test problem permits
+specification of either the total alkalinity or total HCO3-. The latter was
+used in the initializing EQ3NR run.
+
+  Purpose: to confirm that the reported value of total HCO3- is consistent
+with the reported alkalinity data.
+
+  The 0.1 N H2SO4 solution used in this titration simulation is treated as a
+special reactant. Its gross composition was obtained from EQ3NR using the
+input file h2so4p1.3i. Each unit of reaction progress corresponds to the
+addition of an amount of this fluid containing 1 kg of solvent water. To a
+very good approximation, 0.001 unit of reaction progress corresponds to the
+addition of 1 ml of solution to 1 L of sample fluid. Multiplying the value
+of reaction progress at the titration end point by 5,000 gives the
+alkalinity in units of mg/L CaCO3. Multiplying this result by 1.2192 gives
+the alkalinity in units of mg/L HCO3- (note that this factor is twice the
+ratio of the molecular weights).
+
+  The topic of alkalinity is unfortunately more complex than one would
+think. It is very easy to misinterpret the data reported as part of a
+chemical analysis. For more details, see the section on alkalinity in
+Chapter 2 of the EQ3NR Theoretical Manual and User's Guide (Wolery, 1992)
+and also the relevant section of Standard Methods (1976).
+
+
+                            References
+
+Nordstrom, D.K., Jenne, E.A., and Ball, J.W., 1979, Redox equilibria of
+  iron in acid mine waters, in Jenne, E.A. ,editor, Chemical Modeling in
+  Aqueous Systems, ACS Symposium Series, v. 93, American Chemical Society,
+  Washington, DC, p. 51-79.
+
+Standard Methods for the Examination of Water and Wastewater, 1976, Prepared
+  and jointly published by the American Public Health Association, the
+  American Water Works Association, and the Water Pollution Control
+  Federation: American Public Health Association, 1015 Eighteenth Street NW,
+  Washington, DC.
+
+Wolery, T.J., 1992, EQ3NR, A Computer Program for Geochemical Aqueous
+  Speciation-Solubility Calculations: Theoretical Manual, User's Guide, and
+  Related Documentation: UCRL-MA-110662 PT III, Lawrence Livermore National
+  Laboratory, Livermore, California.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct= 18                 kbt= 19                 kmt= 19
+       kxt= 19                kdim= 19                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   B(OH)3(aq)              Aqueous solution            0
+   Br-                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   F-                      Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   HPO4--                  Aqueous solution            0
+   I-                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   Sr++                    Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.717371631132405E+01       5.717371631132255E+01
+       7.412475478267500E-08       7.412475488779791E-08
+       4.266500002760666E-04       4.266500002760672E-04
+       8.422607129087370E-04       8.422607129126966E-04
+       1.028743952067642E-02       1.028743952275561E-02
+       5.458822602007758E-01       5.458822602138006E-01
+       7.316405606561583E-05       7.316405607788175E-05
+       3.581213005949729E-08       3.581213006023029E-08
+       2.730386557180637E-03       2.730386558870268E-03
+       2.022317826514417E-03       2.022317828010130E-03
+       6.550000139760562E-07       6.550000148275954E-07
+       4.885564708840562E-07       4.885564709526594E-07
+       1.020760493853276E-02       1.020760493886441E-02
+       5.314955796418614E-02       5.314955798417548E-02
+       4.683822415865768E-01       4.683822416068029E-01
+       2.973129722840717E-02       2.973129725830313E-02
+       7.123325066248402E-05       7.123325066248411E-05
+       9.290116448449683E-05       9.290116451265743E-05
+       2.090191977851735E-04       2.090191978986084E-04
+         Electrical imbalance=     9.592856993101416E-05
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   B(OH)3(aq)              Aqueous solution
+   Br-                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   F-                      Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   HPO4--                  Aqueous solution
+   I-                      Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   Sr++                    Aqueous solution
+   O2(g)                   Aqueous solution
+*   Values of matrix variables
+    1.757211742819952E+00
+   -9.905508904732024E+00
+   -3.369931352735338E+00
+   -3.078074217950270E+00
+   -2.031207839811795E+00
+   -2.799829318122694E-01
+   -4.366668135593774E+00
+   -1.317099177345954E+01
+   -3.278594430283011E+00
+   -5.427876563920365E+00
+   -9.430352073754733E+00
+   -1.851351506956226E+01
+   -2.001010222183257E+00
+   -1.389728819899527E+00
+   -3.512685678194626E-01
+   -1.854755563734984E+00
+   -4.147318913316993E+00
+   -4.095026558606111E+00
+   -7.352278307663919E-01

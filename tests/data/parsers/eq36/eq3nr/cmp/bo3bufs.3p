@@ -1,0 +1,195 @@
+* Title of previous run
+EQ3NR input file name= bo3bufs.3i
+Description= "Three borate pH buffers (pH 8, 9, and 10 at 25C)"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Compute the pH values of the following buffers at 25C:
+
+    "pH 8"  buffer: 0.05 m H3BO3 + 0.004 m NaOH
+    "pH 9"  buffer: 0.05 m H3BO3 + 0.021 m NaOH
+    "pH 10" buffer: 0.05 m H3BO3 + 0.044 m NaOH
+
+In Knauss and Wolery (1986, Table 5), the respective calculated 25C pH
+values were 8.06, 9.07, and 10.06.
+
+  Purpose: to test the code's ability to compute pH from electrical
+balance, and to test the code's ability to run stacked inputs on a single
+input file. This input file also provides a test of the thermodynamic data
+file that is employed, normally the "com" file.
+
+                            References
+
+Knauss, K.G., and Wolery, T.J., 1986, Dependence of albite dissolution
+  kinetics on pH and time at 25C and 70C: Geochimica et Cosmochimica Acta,
+  v. 50, p. 2481-2497.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  4                 kbt=  7                 kmt=  7
+       kxt=  7                kdim=  7                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   B(OH)3(aq)              Aqueous solution            0
+   H+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550448943556928E+01       5.550448943556928E+01
+       4.999999999991916E-02       4.999999999991916E-02
+      -3.999999999919125E-03      -3.999999999919125E-03
+       4.000000000000046E-03       4.000000000000046E-03
+       6.001370848563270E-23       6.001370848563270E-23
+       4.916516308346920E-45       4.916516308346920E-45
+       2.519303011408635E-04       2.519303011408635E-04
+         Electrical imbalance=     8.092224806910409E-14
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   B(OH)3(aq)              Aqueous solution
+   H+                      Aqueous solution
+   Na+                     Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.337227757332605E+00
+   -8.124186812044123E+00
+   -2.400734714907637E+00
+   -7.000000000000000E-01
+   -4.430834251592150E+01
+   -3.598719594205546E+00
+* Title of previous run
+Version level= 8.0
+EQ3NR input file name= bo3bufs.3i (cont.)
+
+    "pH 9" buffer: 0.05 m H3BO3 + 0.021 m NaOH
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  4                 kbt=  7                 kmt=  7
+       kxt=  7                kdim=  7                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   B(OH)3(aq)              Aqueous solution            0
+   H+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.548863255869426E+01       5.548863255869426E+01
+       4.999999995979301E-02       4.999999995979301E-02
+      -2.099999995976760E-02      -2.099999995976760E-02
+       2.100000000021526E-02       2.100000000021526E-02
+       4.883848972122097E-22       4.883848972122097E-22
+       4.895648333051062E-45       4.895648333051062E-45
+       2.509283264520893E-04       2.509283264520893E-04
+         Electrical imbalance=     4.044766604982541E-11
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   B(OH)3(aq)              Aqueous solution
+   H+                      Aqueous solution
+   Na+                     Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.537414352261516E+00
+   -8.980242253770619E+00
+   -1.690077110616868E+00
+   -7.000000000000000E-01
+   -4.431018978622619E+01
+   -3.600450309879326E+00
+* Title of previous run
+Version level= 8.0
+EQ3NR input file name= bo3bufs.3i (cont.)
+
+    "pH 10" buffer: 0.05 m H3BO3 + 0.044 m NaOH
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  4                 kbt=  7                 kmt=  7
+       kxt=  7                kdim=  7                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   B(OH)3(aq)              Aqueous solution            0
+   H+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.546914179659940E+01       5.546914179659940E+01
+       4.999999998633037E-02       4.999999998633037E-02
+      -4.399999998628857E-02      -4.399999998628857E-02
+       4.400000000018266E-02       4.400000000018266E-02
+       4.721776924981202E-21       4.721776924981202E-21
+       4.868858946293916E-45       4.868858946293916E-45
+       2.496392349272977E-04       2.496392349272977E-04
+         Electrical imbalance=     1.389408033070083E-11
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   B(OH)3(aq)              Aqueous solution
+   H+                      Aqueous solution
+   Na+                     Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -2.213126868921106E+00
+   -9.932843873855944E+00
+   -1.379158427909905E+00
+   -7.000000000000000E-01
+   -4.431257280703832E+01
+   -3.602687157077223E+00

@@ -1,0 +1,131 @@
+* Title of previous run
+EQ3NR input file name= swgeo.3i
+Description= "Sea water, major geochemistry, carbonates suppressed"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Sea water, including the major geochemical components and dissolved
+oxygen. This is a pared-down representation based on the benchmark sea water
+test case of Nordstrom et al. (1979, Table III).
+
+  Purpose: to provide a baseline case for testing basis switching options
+in EQ3NR, and to initialize the EQ6 test case input files heatsw.6i and
+heatswfl.6i, which simulate the heating of sea water from 25C to 350C in a
+closed system and a fluid-centered flow-through open system, respectively.
+
+  In order to properly initialize the above noted EQ6 test case input files,
+the precipitation of carbonate phases is suppressed by means of nxmod
+options (see Janecky, 1982).
+
+
+                            References
+
+Janecky, D.R., 1982, Serpentinization of Peridotite within the Oceanic
+  Crust: Experimental and Theoretical Investigations of Seawater-Peridotite
+  Interaction at 200C and 300C, 500 bars: Ph.D. thesis, The University of
+  Minnesota, Minneapolis, Minnesota, 244 p.
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  7
+   species= Carbonate-Calcite
+    option= -1              xlkmod=  0.00000E+00
+   species= Calcite
+    option= -1              xlkmod=  0.00000E+00
+   species= Aragonite
+    option= -1              xlkmod=  0.00000E+00
+   species= Dolomite
+    option= -1              xlkmod=  0.00000E+00
+   species= Dolomite-ord
+    option= -1              xlkmod=  0.00000E+00
+   species= Dolomite-dis
+    option= -1              xlkmod=  0.00000E+00
+   species= Magnesite
+    option= -1              xlkmod=  0.00000E+00
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct= 12                 kbt= 15                 kmt= 15
+       kxt= 15                kdim= 15                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550846725657998E+01       5.550846725657998E+01
+       7.412475711995889E-08       7.412475711995889E-08
+       1.028743998453236E-02       1.028743998453236E-02
+       5.458822859672980E-01       5.458822859672980E-01
+       3.581341385980430E-08       3.581341385980430E-08
+      -1.708587993089797E-04      -1.708587993089797E-04
+       2.022000000468788E-03       2.022000000468788E-03
+       1.020760541944292E-02       1.020760541944292E-02
+       5.314956024738628E-02       5.314956024738628E-02
+       4.683822635849024E-01       4.683822635849024E-01
+       2.823129813375073E-02       2.823129813375073E-02
+       7.123325399877907E-05       7.123325399877907E-05
+       8.953352912586361E-09       8.953352912586361E-09
+       3.068602757887492E-37       3.068602757887492E-37
+       2.015495470428457E-04       2.015495470428457E-04
+         Electrical imbalance=     9.264224347044214E-04
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.645847335908661E+01
+   -2.041371219400437E+00
+   -2.802817970019945E-01
+   -1.485174370471950E+01
+   -8.059729676632847E+00
+   -2.872920947495655E+00
+   -2.000670693684892E+00
+   -1.342227080117460E+00
+   -3.525595043616599E-01
+   -1.773462080187112E+00
+   -4.439034649504474E+00
+   -1.643180694038375E+01
+   -3.651305932897569E+01
+   -3.695618173531837E+00

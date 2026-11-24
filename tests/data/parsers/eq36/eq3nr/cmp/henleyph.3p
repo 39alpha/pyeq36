@@ -1,0 +1,86 @@
+* Title of previous run
+EQ3NR input file name= henleyph.3i
+Description= "Compute pH, problem of Henley et al. (1984), p. 96-97"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Compute the pH of a solution with 0.01 m total Cl- and in equilibrium with
+quartz, K-feldspar, K-mica, and albite at 250C. This problem is taken from
+Henley et al. (1984, p. 96-97). It is indifferent to redox; the log fO2 is
+set to -10.
+
+  Purpose: to test the computation of pH from specified mineral equilibria.
+
+
+                            References
+
+Henley, R.W., Truesdell, A.H., Barton, P.B., Jr., and Whitney, J.A., 1984,
+  Fluid-Mineral Equilibria in Hydrothermal Systems: Reviews in Economic
+  Geology, v. 1, Society of Economic Geologists, The Economic Geology
+  Publishing Company, El Paso, Texas.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+02
+    pressi=  3.97365E+01
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  7                 kbt= 10                 kmt= 10
+       kxt= 10                kdim= 10                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550877653283548E+01       5.550877653283548E+01
+       6.572949726262335E-05       6.572949726262335E-05
+       1.000000000156271E-02       1.000000000156271E-02
+      -4.723131134346776E-04      -4.723131134346776E-04
+       6.860186911615345E-04       6.860186911615345E-04
+       9.589105932729047E-03       9.589105932729047E-03
+       6.329999672386673E-03       6.329999672386673E-03
+       3.069758609756441E-20       3.069758609756441E-20
+       1.434269657796712E-18       1.434269657796712E-18
+       2.233208708963928E-13       2.233208708963928E-13
+         Electrical imbalance=     6.810611102858743E-13
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   Na+                     Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -2.246632083486979E+01
+   -2.008517610026123E+00
+   -7.031106210200928E+00
+   -3.168136560528390E+00
+   -2.027672983168425E+00
+   -2.205699999999999E+00
+   -1.000000000000000E+01
+   -1.784336918905638E+01
+   -1.265107068717679E+01

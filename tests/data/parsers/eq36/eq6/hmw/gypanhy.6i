@@ -1,0 +1,183 @@
+EQ6 input file name= gypanhy.6i
+Description= "Gypsum-anhydrite equilibrium, PHRQPITZ test problem 3"
+Version level= 8.0
+Revised 12/02/01    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Add halite (NaCl) to gypsum-saturated water with a trace of NaCl to com-
+pute the phase boundary between gypsum (CaSO4.2H2O) and anhydrite (CaSO4).
+This is test problem 3 from the PHRQPITZ manual (Plummer et al., 1988). It
+has no redox aspect. Note that gypsum is added here rapidly at the start to
+ensure that saturation with that mineral is maintained. The starting mass
+ratio of gypsum to solution is not quite identical to that in the version
+7 line equivalent of this input file. Thus, some details in the results
+may vary. The important compositional relationships should remain the same.
+
+  Purpose: to test EQ3/6 against PHRQPITZ. The Harvie-Moller-Weare (HMW)
+model (Harvie, Moller, and Weare, 1984) should be employed.
+
+  The print option switch iopt(9) is set to 1 to direct the code to include
+a table of mean ionic properties at each print point.
+
+  According to Plummer et al. (1988, p. 75), dissolution of 5.5737 moles of
+NaCl per kg of H2O is required to reach the gypsum-anhydrite boundary. At
+the boundary, the activity of water should be 0.7773, and the solubility of
+gypsum (concentration of either Ca++ or SO4-) should be 0.04801561 moles per
+kg of water.
+
+  Note that in PHRQPITZ the log K for anhydrite dissolution is listed in the
+code output reproduced on p. 80 of Plummer et al. (1988) as -4.3617. A hand
+calculation using the data reported by Harvie, Moller, and Weare (1984)
+gives a value of -4.3621. This may cause small differences in the results
+calculated by the two codes.
+
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+
+Plummer, L.N., Parkhurst, D.L., Fleming, G.W., and Dunkle, S.A., 1988,
+  A Computer Program Incorporating Pitzer's Equations for Calculation of
+  Geochemical Reactions in Brines: Water Resources Investigations Report
+  88-4153, U.S. Geological Survey, Reston, Virginia, 310 p.
+
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  2
+*-----------------------------------------------------------------------------
+  reactant= Gypsum
+     jcode=  0               jreac=  0
+      morr=  2.00000E-01      modr=  0.00000E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  0.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+02      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Halite
+     jcode=  0               jreac=  0
+      morr=  6.50000E+00      modr=  0.00000E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  0.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  0.00000E+00    ximaxi=  6.50000E+00
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  1.00000E+00    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    1    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+    tolxsf=  0.00000E+00
+    tolsat=  0.00000E+00
+    ntrymx=   0
+    dlxmx0=  0.00000E+00
+    dlxdmp=  0.00000E+00
+*-----------------------------------------------------------------------------
+EQ3NR input file name= gypsum.3i
+Description= "Gypsum-saturated solution with trace NaCl"
+Version level= 8.0
+Revised 12/02/01    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Gypsum-saturated solution with a trace of NaCl.
+
+  Purpose: to initialize the EQ6 test case input file gypsum.6i, which in
+turn initializes the EQ6 test case input file gypanhy.6i. This model is
+very similar to that generated by the EQ3NR test case input file caso4a.3i.
+This test case uses Pitzer's equations to calculate the activity of water
+and the activity coefficients of the aqueous solute species. The Harvie-
+Moller-Weare (HMW) model (Harvie, Moller, and Weare, 1984) should be
+employed.
+
+  The present test case replaces the combination of the old caso4.3i (make
+up a dilute solution with trace concentrations of CaSO4 and NaCl) and the
+old gypsum.6i (add Gypsum until that solution becomes saturated).
+
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  6                 kbt=  7                 kmt=  7
+       kxt=  7                kdim=  7                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.550843517587694E+01       5.550843517587694E+01
+       1.525455705524700E-02       1.525455705524700E-02
+       1.000000000000000E-10       1.000000000000000E-10
+       1.000000381575059E-07       1.000000381575059E-07
+       9.999999999999673E-11       9.999999999999673E-11
+       1.525460705526751E-02       1.525460705526751E-02
+       0.000000000000000E+00       0.000000000000000E+00
+         Electrical imbalance=    -2.869232629265639E-15
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+*   Values of matrix variables
+    1.744358983526984E+00
+   -1.816600398395542E+00
+   -1.000000000000000E+01
+   -6.833846372667884E+00
+   -1.000000000000001E+01
+   -1.816600896000998E+00
+    0.000000000000000E+00
