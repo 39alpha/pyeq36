@@ -8,6 +8,7 @@ from itertools import pairwise
 from typing import TYPE_CHECKING
 
 import numpy as np
+from numpy.polynomial.polynomial import polyval
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -145,8 +146,7 @@ class Polynomial:
             msg = f"the provided value ({x}) is not in the domain {_format_interval(self.domain)}"
             raise ValueError(msg)
 
-        x = np.float64(x)
-        value: np.float64 = np.dot(self.coeffs, np.pow(x, np.arange(len(self.coeffs))))
+        value = np.float64(polyval(x, self.coeffs))
         if not np.isfinite(value):
             msg = f"the polynomial did not evaluate to a finite number at {x}"
             raise ValueError(msg)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from bisect import bisect_left
+from fractions import Fraction
 from itertools import pairwise
 from typing import TYPE_CHECKING
 
@@ -10,7 +11,6 @@ import numpy as np
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from numpy.polynomial import polynomial
 
 from eq36.polynomials import PiecewisePolynomial, Polynomial, _format_interval
 
@@ -220,6 +220,11 @@ def test_call_does_not_overflow_integers() -> None:
     assert p(1000) == p(1000.0) == pytest.approx(1e24)
 
 
+def test_call_does_not_overflow_vanishing_terms() -> None:
+    """Ensure that terms with zero coefficients do not overflow, even if the powers of `x` would."""
+    assert poly(None, 1.0, 0.0, 0.0, 0.0)(1e200) == 1.0
+
+
 @pytest.mark.parametrize(
     ("domain", "x", "match"),
     [
@@ -344,15 +349,15 @@ POINTS = st.floats(min_value=-5.0, max_value=5.0)
 
 
 @given(COEFFICIENTS, POINTS)
-def test_call_matches_polyval(coeffs: list[float], x: float) -> None:
+def test_call_matches_exact_evaluation(coeffs: list[float], x: float) -> None:
     """
-    Ensure that calling a polynomial agrees with `numpy.polynomial.polynomial.polyval`.
+    Ensure that calling a polynomial agrees with its exact value, computed with `fractions.Fraction`.
 
     @param coeffs The polynomial coefficients
     @param x      The point at which to evaluate the polynomial
     """
     scale = sum(abs(c) * abs(x) ** k for k, c in enumerate(coeffs))
-    expected = float(polynomial.polyval(x, coeffs))
+    expected = float(sum(Fraction(c) * Fraction(x) ** k for k, c in enumerate(coeffs)))
     assert float(poly(None, *coeffs)(x)) == pytest.approx(expected, rel=0.0, abs=1e-12 * (1.0 + scale))
 
 
