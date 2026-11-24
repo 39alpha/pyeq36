@@ -11,6 +11,7 @@ reaction path is compared with the output of the EQ3 run from which it starts.
 from __future__ import annotations
 
 import io
+import re
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
@@ -30,6 +31,12 @@ if TYPE_CHECKING:
 
 ## The directory containing the EQ3/6 output files
 DATA_DIR = Path(__file__).parent.parent / "data" / "parsers"
+
+## The EQ6 output files of the EQ3/6 test suite, rerun from compact-format inputs
+EQ36_OUTPUTS = sorted((DATA_DIR / "eq36").rglob("*.6o"))
+
+## The line opening each printed Xi step of the reaction path
+XI_LINE = re.compile(r"^\s+Xi=\s")
 
 ## The line reporting the normal termination of the reaction path
 NORMAL_TERMINATION = "          --- The reaction path has terminated normally ---"
@@ -693,3 +700,21 @@ def test_parse_rejects_unexpected_header_after_pure_liquids() -> None:
     with pytest.raises(ParserError, match="failed to parse EQ6 output") as excinfo:
         _ = Eq6OutputParser(io.StringIO(botched)).parse()
     assert "Unexpected Header" in str(excinfo.value.__cause__)
+
+
+@pytest.mark.parametrize(
+    "file",
+    EQ36_OUTPUTS,
+    ids=[str(file.relative_to(DATA_DIR / "eq36")) for file in EQ36_OUTPUTS],
+)
+def test_parses_eq36_output(file: Path) -> None:
+    """
+    Ensure that the parser reads each EQ6 output file of the EQ3/6 test suite, with one point per printed Xi step.
+
+    The printed Xi steps are counted by the `Xi=` line that opens each one.
+
+    @param file The output file
+    """
+    num_steps = sum(1 for line in file.read_text().splitlines() if XI_LINE.match(line))
+    assert num_steps > 0
+    assert len(Eq6OutputParser(file).parse().path) == num_steps

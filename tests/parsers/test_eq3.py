@@ -29,6 +29,9 @@ if TYPE_CHECKING:
 ## The directory containing the EQ3/6 output files
 DATA_DIR = Path(__file__).parent.parent / "data" / "parsers"
 
+## The EQ3NR output files of the EQ3/6 test suite, rerun from compact-format inputs
+EQ36_OUTPUTS = sorted((DATA_DIR / "eq36").rglob("*.3o"))
+
 ## The bulk properties of the aqueous solution
 BULK_PROPERTIES_BLOCK = (
     "                    Oxygen fugacity= 1.00000E-03 bars",
@@ -473,3 +476,17 @@ def test_parses_output_without_hypothetical_solid_solutions() -> None:
     assert output is not None
     assert output["solid_solutions"] == []
     assert output["gases"] == []
+
+
+@pytest.mark.parametrize(
+    "file",
+    EQ36_OUTPUTS,
+    ids=[str(file.relative_to(DATA_DIR / "eq36")) for file in EQ36_OUTPUTS],
+)
+def test_parses_eq36_output(file: Path) -> None:
+    """
+    Ensure that the parser reads each EQ3NR output file of the EQ3/6 test suite.
+
+    @param file The output file
+    """
+    assert Eq3OutputParser(file).parse().output is not None
