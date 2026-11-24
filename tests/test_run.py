@@ -140,7 +140,7 @@ def test_run_raises_on_timeout(script: str, message: str, *, error_check: bool) 
     assert excinfo.value.code == RunCode.TIMEOUT
     assert str(excinfo.value) == f"{sys.executable} {message}"
     assert excinfo.value.cmd == sys.executable
-    assert excinfo.value.timeout == 0.5  # noqa: PLR2004
+    assert excinfo.value.timeout == 0.5
     assert isinstance(excinfo.value.__cause__, TimeoutExpired)
 
 

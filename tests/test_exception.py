@@ -190,7 +190,7 @@ def test_eq36timeouterror_attributes(cmd: str | Path) -> None:
     err = Eq36TimeoutError("message", cmd=cmd, timeout=0.5)
 
     assert err.cmd == "eqpt"
-    assert err.timeout == 0.5  # noqa: PLR2004
+    assert err.timeout == 0.5
 
 
 @pytest.mark.parametrize("other", [OSError, TimeoutError, TimeoutExpired])

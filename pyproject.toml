@@ -217,6 +217,7 @@ skip=["*-win32", "*-musllinux_*"]
 before-build = "uv sync"
 
 [tool.codespell]
+skip = "tests/data"
 ignore-words-list = [
   "inout",
   "openin",
