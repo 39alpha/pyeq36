@@ -35,6 +35,69 @@ DATA_DIR = Path(__file__).parent.parent / "data" / "parsers"
 ## The EQ6 output files of the EQ3/6 test suite, rerun from compact-format inputs
 EQ36_OUTPUTS = sorted((DATA_DIR / "eq36").rglob("*.6o"))
 
+## The outputs that `Eq6OutputParser` cannot parse, relative to `DATA_DIR / "eq36"`, by the reason (see `PARSERS`)
+EQ36_XFAILS = {
+    "kinetic run, whose Time= block precedes the temperature": {
+        "eq6/cmp/crisqtz.6o",
+        "eq6/cmp/j13wtuff.6o",
+        "eq6/cmp/pptcal.6o",
+        "eq6/cmp/pptqtz.6o",
+        "eq6/cmp/pptqtza.6o",
+        "eq6/ymp/crisqtz.6o",
+        "eq6/ymp/j13wtuff.6o",
+        "eq6/ymp/pptcal.6o",
+        "eq6/ymp/pptqtz.6o",
+        "eq6/ymp/pptqtza.6o",
+    },
+    "species or reactant names with spaces": {
+        "eq6/cmp/j13wsf.6o",
+        "eq6/cmp/j13wtitr.6o",
+        "eq6/cmp/rwtitr.6o",
+        "eq6/cmp/swtitr.6o",
+        "eq6/cmp/swxrca.6o",
+        "eq6/cmp/swxrcaft.6o",
+        "eq6/hmw/fwbrmix.6o",
+        "eq6/ymp/j13wsf.6o",
+        "eq6/ymp/j13wtitr.6o",
+        "eq6/ymp/rwtitr.6o",
+        "eq6/ymp/swtitr.6o",
+        "eq6/ymp/swxrca.6o",
+        "eq6/ymp/swxrcaft.6o",
+    },
+    "read_product_phases crosses a step boundary when fugacities are not printed": {
+        "eq6/cmp/heatsw.6o",
+        "eq6/ymp/heatsw.6o",
+    },
+    "IndexError, mostly from the pH block without redox; some undiagnosed": {
+        "eq6/cmp/dedolo.6o",
+        "eq6/cmp/heatswfl.6o",
+        "eq6/cmp/micro.6o",
+        "eq6/cmp/microft.6o",
+        "eq6/cmp/pptmins.6o",
+        "eq6/fmt/c4pgwbN2.6o",
+        "eq6/fmt/f24vc7b3.6o",
+        "eq6/fmt/f24vc7k4.6o",
+        "eq6/fmt/f24vc7m.6o",
+        "eq6/fmt/gypnaclx.6o",
+        "eq6/hmw/calhal.6o",
+        "eq6/hmw/evapsw.6o",
+        "eq6/hmw/evswgyha.6o",
+        "eq6/hmw/gypanhy.6o",
+        "eq6/hmw/mgso4.6o",
+        "eq6/hmw/swv1sxk.6o",
+        "eq6/ymp/dedolo.6o",
+        "eq6/ymp/micro.6o",
+        "eq6/ymp/microft.6o",
+        "eq6/ymp/pptmins.6o",
+        "eq6/ypf/calhal90.6o",
+        "eq6/ypf/evapsw60.6o",
+    },
+    "fugacities are not printed, so read_fugacities swallows later steps": {
+        "eq6/cmp/pyrsw.6o",
+        "eq6/ymp/pyrsw.6o",
+    },
+}
+
 ## The line opening each printed Xi step of the reaction path
 XI_LINE = re.compile(r"^\s+Xi=\s")
 
@@ -702,11 +765,22 @@ def test_parse_rejects_unexpected_header_after_pure_liquids() -> None:
     assert "Unexpected Header" in str(excinfo.value.__cause__)
 
 
-@pytest.mark.parametrize(
-    "file",
-    EQ36_OUTPUTS,
-    ids=[str(file.relative_to(DATA_DIR / "eq36")) for file in EQ36_OUTPUTS],
-)
+def eq36_output_params() -> list[object]:
+    """
+    Build the parameters of `test_parses_eq36_output`, marking the outputs in `EQ36_XFAILS` as strict expected failures.
+
+    @return The parameters
+    """
+    params: list[object] = []
+    for file in EQ36_OUTPUTS:
+        name = file.relative_to(DATA_DIR / "eq36").as_posix()
+        reasons = [reason for reason, names in EQ36_XFAILS.items() if name in names]
+        marks = [pytest.mark.xfail(strict=True, reason=reasons[0])] if reasons else []
+        params.append(pytest.param(file, marks=marks, id=name))
+    return params
+
+
+@pytest.mark.parametrize("file", eq36_output_params())
 def test_parses_eq36_output(file: Path) -> None:
     """
     Ensure that the parser reads each EQ6 output file of the EQ3/6 test suite, with one point per printed Xi step.

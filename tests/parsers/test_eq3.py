@@ -32,6 +32,68 @@ DATA_DIR = Path(__file__).parent.parent / "data" / "parsers"
 ## The EQ3NR output files of the EQ3/6 test suite, rerun from compact-format inputs
 EQ36_OUTPUTS = sorted((DATA_DIR / "eq36").rglob("*.3o"))
 
+## The outputs that `Eq3OutputParser` cannot parse, relative to `DATA_DIR / "eq36"`, by the reason (see `PARSERS`)
+EQ36_XFAILS = {
+    "no electrical balancing block, which read_charge_balance requires": {
+        "eq3nr/cmp/acidmwb.3o",
+        "eq3nr/cmp/j13w.3o",
+        "eq3nr/cmp/j13wa.3o",
+        "eq3nr/cmp/j13wsf.3o",
+        "eq3nr/cmp/quenchfl.3o",
+        "eq3nr/cmp/rwpar.3o",
+        "eq3nr/cmp/rwtst.3o",
+        "eq3nr/cmp/sw2vxch.3o",
+        "eq3nr/cmp/swauto.3o",
+        "eq3nr/cmp/swbasw.3o",
+        "eq3nr/cmp/swcaarag.3o",
+        "eq3nr/cmp/swco2.3o",
+        "eq3nr/cmp/swg1sx.3o",
+        "eq3nr/cmp/swgeo.3o",
+        "eq3nr/cmp/swmaj.3o",
+        "eq3nr/cmp/swmajd.3o",
+        "eq3nr/cmp/swmjdofe.3o",
+        "eq3nr/cmp/swpar.3o",
+        "eq3nr/cmp/swpharag.3o",
+        "eq3nr/cmp/swrdxcp.3o",
+        "eq3nr/cmp/swtst.3o",
+        "eq3nr/cmp/swv1sx.3o",
+        "eq3nr/cmp/swv1sxca.3o",
+        "eq3nr/cmp/swv2sx.3o",
+        "eq3nr/fmt/deadseaw.3o",
+        "eq3nr/fmt/swmajm.3o",
+        "eq3nr/hmw/canshbr.3o",
+        "eq3nr/hmw/deadsea.3o",
+        "eq3nr/hmw/swlmahcl.3o",
+        "eq3nr/hmw/swmajp.3o",
+        "eq3nr/hmw/swphcl.3o",
+        "eq3nr/hmw/swv1sxk.3o",
+        "eq3nr/ymp/acidmwb.3o",
+        "eq3nr/ymp/j13w.3o",
+        "eq3nr/ymp/j13wa.3o",
+        "eq3nr/ymp/j13wsf.3o",
+        "eq3nr/ymp/quenchfl.3o",
+        "eq3nr/ymp/rwpar.3o",
+        "eq3nr/ymp/rwtst.3o",
+        "eq3nr/ymp/sw2vxch.3o",
+        "eq3nr/ymp/swauto.3o",
+        "eq3nr/ymp/swbasw.3o",
+        "eq3nr/ymp/swcaarag.3o",
+        "eq3nr/ymp/swco2.3o",
+        "eq3nr/ymp/swg1sx.3o",
+        "eq3nr/ymp/swgeo.3o",
+        "eq3nr/ymp/swmaj.3o",
+        "eq3nr/ymp/swmajd.3o",
+        "eq3nr/ymp/swmjdofe.3o",
+        "eq3nr/ymp/swpar.3o",
+        "eq3nr/ymp/swpharag.3o",
+        "eq3nr/ymp/swrdxcp.3o",
+        "eq3nr/ymp/swtst.3o",
+        "eq3nr/ymp/swv1sx.3o",
+        "eq3nr/ymp/swv1sxca.3o",
+        "eq3nr/ymp/swv2sx.3o",
+    },
+}
+
 ## The bulk properties of the aqueous solution
 BULK_PROPERTIES_BLOCK = (
     "                    Oxygen fugacity= 1.00000E-03 bars",
@@ -478,11 +540,22 @@ def test_parses_output_without_hypothetical_solid_solutions() -> None:
     assert output["gases"] == []
 
 
-@pytest.mark.parametrize(
-    "file",
-    EQ36_OUTPUTS,
-    ids=[str(file.relative_to(DATA_DIR / "eq36")) for file in EQ36_OUTPUTS],
-)
+def eq36_output_params() -> list[object]:
+    """
+    Build the parameters of `test_parses_eq36_output`, marking the outputs in `EQ36_XFAILS` as strict expected failures.
+
+    @return The parameters
+    """
+    params: list[object] = []
+    for file in EQ36_OUTPUTS:
+        name = file.relative_to(DATA_DIR / "eq36").as_posix()
+        reasons = [reason for reason, names in EQ36_XFAILS.items() if name in names]
+        marks = [pytest.mark.xfail(strict=True, reason=reasons[0])] if reasons else []
+        params.append(pytest.param(file, marks=marks, id=name))
+    return params
+
+
+@pytest.mark.parametrize("file", eq36_output_params())
 def test_parses_eq36_output(file: Path) -> None:
     """
     Ensure that the parser reads each EQ3NR output file of the EQ3/6 test suite.

@@ -13,6 +13,7 @@ _NUMERIC_FALLBACK_RE: re.Pattern[str] = re.compile(r"[0-9Ee\+\.-]+")
 
 def field_as_float(field: str) -> np.float64:
     """Parse a string from an EQ3/6 output file as a `float`."""
+    field = field.strip()
     try:
         return np.float64(field)
     except ValueError:
