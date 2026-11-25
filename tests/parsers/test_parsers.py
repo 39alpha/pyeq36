@@ -60,9 +60,9 @@ def headers(*names: str, containers: tuple[str, ...] = ()) -> list[Header]:
     @return The headers
     """
     return [
-        Header(pattern="_prolog_", required=False),
+        Header(pattern="_prolog_"),
         *(Header(pattern=name, is_container=name in containers) for name in names),
-        Header(pattern="_epilog_", required=False),
+        Header(pattern="_epilog_"),
     ]
 
 

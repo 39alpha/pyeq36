@@ -107,6 +107,31 @@ def read_log_property(
     return value, log_value
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Header:
+    """A known header."""
+
+    pattern: str | re.Pattern[str] | list[str] | list[re.Pattern[str]]
+    is_container: bool = False
+    handler: Callable[[Section], Eq3Output] | None = None
+
+    @property
+    def key(self) -> str:
+        """Get a unique key for a the header."""
+        pattern = self.pattern[0] if isinstance(self.pattern, list) else self.pattern
+        return pattern if isinstance(pattern, str) else pattern.pattern
+
+    def match(self, header: str) -> bool:
+        """Match a string against the header pattern."""
+        patterns = self.pattern if isinstance(self.pattern, list) else [self.pattern]
+        for pattern in patterns:
+            if (isinstance(pattern, str) and pattern == header) or (
+                isinstance(pattern, re.Pattern) and pattern.match(header)
+            ):
+                return True
+        return False
+
+
 @dataclass(frozen=True, slots=True)
 class Section:
     """A raw section from the file."""
@@ -175,32 +200,6 @@ def read_bulk_properties(section: Section) -> Eq3Output:
     }
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Header:
-    """A known header."""
-
-    pattern: str | re.Pattern[str] | list[str] | list[re.Pattern[str]]
-    required: bool = True
-    is_container: bool = False
-    handler: Callable[[Section], Eq3Output] | None = None
-
-    @property
-    def key(self) -> str:
-        """Get a unique key for a the header."""
-        pattern = self.pattern[0] if isinstance(self.pattern, list) else self.pattern
-        return pattern if isinstance(pattern, str) else pattern.pattern
-
-    def match(self, header: str) -> bool:
-        """Match a string against the header pattern."""
-        patterns = self.pattern if isinstance(self.pattern, list) else [self.pattern]
-        for pattern in patterns:
-            if (isinstance(pattern, str) and pattern == header) or (
-                isinstance(pattern, re.Pattern) and pattern.match(header)
-            ):
-                return True
-        return False
-
-
 def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
     """Split the sections."""
     if not headers:
@@ -251,50 +250,49 @@ def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  #
 
 
 HEADERS = [
-    Header(pattern="_prolog_", required=False, handler=read_prolog),
-    Header(pattern="Pitzer Interaction Coefficient Summary", required=False),
-    Header(pattern="Pitzer Interaction Coefficient Sets", required=False),
-    Header(pattern="Generic Ion Exchange Phase Setup", required=False, is_container=True),
+    Header(pattern="_prolog_", handler=read_prolog),
+    Header(pattern="Pitzer Interaction Coefficient Summary"),
+    Header(pattern="Pitzer Interaction Coefficient Sets"),
+    Header(pattern="Generic Ion Exchange Phase Setup", is_container=True),
     Header(pattern="Numbers of Phases, Species, and Groups Thereof"),
     Header(pattern="Original Input Constraints"),
-    Header(pattern="Input Solid Solution Compositions", required=False),
+    Header(pattern="Input Solid Solution Compositions"),
     Header(pattern="Modified Input Constraints"),
     Header(pattern="Inactive Species"),
-    Header(pattern="Listing of Species and Reactions", required=False),
+    Header(pattern="Listing of Species and Reactions"),
     Header(pattern="Elemental Composition of the Aqueous Solution", handler=read_elemental_composition),
     Header(pattern="Numerical Composition of the Aqueous Solution"),
     Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_bulk_properties),
     Header(pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"]),
-    Header(pattern="HCO3-CO3-OH Total Alkalinity", required=False),
-    Header(pattern="Extended Total Alkalinity", required=False),
-    Header(pattern="Input Total Alkalinity", required=False),
+    Header(pattern="HCO3-CO3-OH Total Alkalinity"),
+    Header(pattern="Extended Total Alkalinity"),
+    Header(pattern="Input Total Alkalinity"),
     Header(pattern="Electrical Balance Totals"),
-    Header(pattern=re.compile(r"Electrical Balancing on (\S+)"), required=False),
+    Header(pattern=re.compile(r"Electrical Balancing on (\S+)")),
     Header(
         pattern=[
             "Cation/H+ Activity Ratios",
             "Ion-H+ Activity Ratios",
             "Ion-H+ Activity Ratios and Neutral Species Activities",
         ],
-        required=False,
     ),
     Header(pattern="Distribution of Aqueous Solute Species"),
-    Header(pattern="Stoichiometric Mean Ionic Properties", required=False),
-    Header(pattern="Mean Ionic Properties", required=False),
-    Header(pattern=re.compile(r"(Major )?Species by Contribution to Aqueous Mass Balances"), required=False),
+    Header(pattern="Stoichiometric Mean Ionic Properties"),
+    Header(pattern="Mean Ionic Properties"),
+    Header(pattern=re.compile(r"(Major )?Species by Contribution to Aqueous Mass Balances")),
     Header(pattern="Aqueous Redox Reactions"),
     Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium"),
-    Header(pattern="Saturation States of Pure Solids", required=False),
-    Header(pattern="Saturation States of Pure Liquids", required=False),
-    Header(pattern="Saturation States of Solid Solutions", required=False),
-    Header(pattern="Saturation States of Generic Ion Exchangers", required=False),
-    Header(pattern="Summary of Saturated and Supersaturated Phases", required=False),
-    Header(pattern="Saturation States of Input Solid Solutions", required=False, is_container=True),
-    Header(pattern="Saturation States of Hypothetical Solid Solutions", required=False, is_container=True),
-    Header(pattern="Saturation States of Input Generic Ion Exchangers", required=False),
-    Header(pattern="Generic Ion Exchangers", required=False, is_container=True),
-    Header(pattern="Fugacities", required=False),
-    Header(pattern="_epilog_", required=False),
+    Header(pattern="Saturation States of Pure Solids"),
+    Header(pattern="Saturation States of Pure Liquids"),
+    Header(pattern="Saturation States of Solid Solutions"),
+    Header(pattern="Saturation States of Generic Ion Exchangers"),
+    Header(pattern="Summary of Saturated and Supersaturated Phases"),
+    Header(pattern="Saturation States of Input Solid Solutions", is_container=True),
+    Header(pattern="Saturation States of Hypothetical Solid Solutions", is_container=True),
+    Header(pattern="Saturation States of Input Generic Ion Exchangers"),
+    Header(pattern="Generic Ion Exchangers", is_container=True),
+    Header(pattern="Fugacities"),
+    Header(pattern="_epilog_"),
 ]
 
 

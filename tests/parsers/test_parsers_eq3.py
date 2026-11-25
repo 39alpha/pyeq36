@@ -31,6 +31,23 @@ Files in which a known header (ion exchange setup or Pitzer tables) ends the pro
 """
 
 
+ALWAYS_PRINTED = {
+    "Numbers of Phases, Species, and Groups Thereof",
+    "Original Input Constraints",
+    "Modified Input Constraints",
+    "Inactive Species",
+    "Elemental Composition of the Aqueous Solution",
+    "Numerical Composition of the Aqueous Solution",
+    "Sensible Composition of the Aqueous Solution",
+    "The pH, Eh, pe-, and Ah on various pH scales",
+    "Electrical Balance Totals",
+    "Distribution of Aqueous Solute Species",
+    "Aqueous Redox Reactions",
+    "Saturation States of Aqueous Reactions Not Fixed at Equilibrium",
+}
+"""The keys of the sections that EQ3NR prints regardless of the run options (see `HEADERS`)."""
+
+
 def outputs(*xfails: tuple[set[str], str]) -> list[object]:
     """
     Build the parameters of a test over `OUTPUTS`, marking the given files as strict expected failures.
@@ -83,14 +100,14 @@ def test_split_sections_partitions_output(output: str) -> None:
 
 
 @pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
-def test_split_sections_finds_required_sections(output: str) -> None:
+def test_split_sections_finds_always_printed_sections(output: str) -> None:
     """
-    Ensure that `split_sections` finds every required section of an EQ3 output.
+    Ensure that `split_sections` finds every section that EQ3NR prints regardless of the run options.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
     found = {section.header.key for section in split_sections(read_lines(output), HEADERS)}
-    assert {header.key for header in HEADERS if header.required} <= found
+    assert ALWAYS_PRINTED <= found
 
 
 @pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
