@@ -164,7 +164,7 @@ def read_properties_block(
     return output
 
 
-def read_temperature_pressure(section: Section) -> Eq3Output:
+def read_prolog(section: Section) -> Eq3Output:
     """Read the prolog."""
     output: dict[str, np.float64] = {}
     for i, line in enumerate(reversed(section.lines)):
@@ -279,16 +279,7 @@ def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  #
 
 
 HEADERS = [
-    Header(pattern="_prolog_", handler=read_temperature_pressure),
-    Header(pattern="Pitzer Interaction Coefficient Summary", handler=read_temperature_pressure),
-    Header(pattern="Pitzer Interaction Coefficient Sets", handler=read_temperature_pressure),
-    Header(pattern="Generic Ion Exchange Phase Setup", is_container=True, handler=read_temperature_pressure),
-    Header(pattern="Numbers of Phases, Species, and Groups Thereof"),
-    Header(pattern="Original Input Constraints"),
-    Header(pattern="Input Solid Solution Compositions"),
-    Header(pattern="Modified Input Constraints"),
-    Header(pattern="Inactive Species"),
-    Header(pattern="Listing of Species and Reactions"),
+    Header(pattern="_prolog_", is_container=True, handler=read_prolog),
     Header(pattern="Elemental Composition of the Aqueous Solution", handler=read_elemental_composition),
     Header(pattern="Numerical Composition of the Aqueous Solution"),
     Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_bulk_properties),

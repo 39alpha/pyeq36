@@ -14,7 +14,7 @@ from eq36.parsers.parsers import (
     Header,
     Section,
     parse_eq3,
-    read_temperature_pressure,
+    read_prolog,
     split_sections,
 )
 
@@ -27,10 +27,6 @@ MULTIPLE_PROBLEMS = {"eq36/eq3nr/cmp/bo3bufs.3o", "eq36/eq3nr/ymp/bo3bufs.3o"}
 """Files with more than one problem, which `split_sections` does not support."""
 
 ALWAYS_PRINTED = {
-    "Numbers of Phases, Species, and Groups Thereof",
-    "Original Input Constraints",
-    "Modified Input Constraints",
-    "Inactive Species",
     "Elemental Composition of the Aqueous Solution",
     "Numerical Composition of the Aqueous Solution",
     "Sensible Composition of the Aqueous Solution",
@@ -40,7 +36,7 @@ ALWAYS_PRINTED = {
     "Aqueous Redox Reactions",
     "Saturation States of Aqueous Reactions Not Fixed at Equilibrium",
 }
-"""The keys of the sections that EQ3NR prints regardless of the run options (see `HEADERS`)."""
+"""The keys of the sections of the body that EQ3NR prints regardless of the run options (see `HEADERS`)."""
 
 
 def outputs(*xfails: tuple[set[str], str]) -> list[object]:
@@ -162,7 +158,7 @@ def test_parse_eq3_reads_temperature_and_pressure(output: str) -> None:
 
 def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
     """
-    Build the end of the section before `Numbers of Phases, Species, and Groups Thereof`, as `echox` writes it.
+    Build the conditions, as `echox` writes them before `Numbers of Phases, Species, and Groups Thereof`.
 
     @param jpres3         The pressure option
     @param pressure_lines The lines that `echox` writes for the pressure, which depend on `jpres3`
@@ -213,25 +209,62 @@ def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
     ],
     ids=["jpres3=0", "jpres3=1", "jpres3=2"],
 )
-def test_read_temperature_pressure(lines: list[str], pressures: dict[str, float]) -> None:
+def test_read_prolog(lines: list[str], pressures: dict[str, float]) -> None:
     """
-    Ensure that `read_temperature_pressure` reads the temperature and pressures for each pressure option.
+    Ensure that `read_prolog` reads the temperature and pressures from the prolog for each pressure option.
 
     The reference curve pressure and the pressure difference are only printed when the pressure is not the reference
-    curve value, i.e. when `jpres3` is nonzero.
+    curve value, i.e. when `jpres3` is nonzero. The prolog continues past the conditions with lines that also contain
+    `=`, which must not be read as part of them.
 
-    @param lines     The lines of the section
+    @param lines     The lines of the prolog
     @param pressures The expected pressures, in bars, by key
     """
-    section = Section(Header(pattern="_prolog_"), 0, lines)
+    section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST])
     expected = {"temperature": 25.5, **pressures}
-    assert read_temperature_pressure(section) == {key: pytest.approx(value) for key, value in expected.items()}
+    assert read_prolog(section) == {key: pytest.approx(value) for key, value in expected.items()}
 
 
-def test_read_temperature_pressure_of_other_sections() -> None:
-    """Ensure that `read_temperature_pressure` reads nothing from a section without the temperature and pressure."""
+## The rest of the prolog after the conditions, abridged: the input options and constraints, ending with an iteration
+PROLOG_REST = [
+    "       --- Numbers of Phases, Species, and Groups Thereof---\n",
+    "\n",
+    "   Chemical Elements             81          81          11\n",
+    "\n",
+    " iopt(1)=   0 (Used only by EQ6)\n",
+    " iopt(2)=   0 (Used only by EQ6)\n",
+    "\n",
+    "                     --- Original Input Constraints ---\n",
+    "\n",
+    " Na+                      1.00000E-01     3   Total molality\n",
+    "\n",
+    " - - BEGIN ITERATIVE CALCULATIONS  - - - - - - - - - - - - - - - - - - - - - - - -\n",
+    "\n",
+    "   Done. Hybrid Newton-Raphson iteration converged in   8 iterations.\n",
+]
+
+## The subsections that may precede the conditions in the prolog, e.g. the Pitzer tables and the ion exchange setup
+PROLOG_SUBSECTIONS = [
+    "               --- Pitzer Interaction Coefficient Sets ---\n",
+    *(f" line {i}\n" for i in range(5)),
+    "            --- Generic Ion Exchange Phase Setup ---\n",
+    "                --- Exchanger 1 ---\n",
+    "           --- Site A ---\n",
+    *(f" line {i}\n" for i in range(5)),
+]
+
+
+def test_read_prolog_after_subsections() -> None:
+    """Ensure that `read_prolog` reads the conditions from a prolog that contains subsections before them."""
     lines = [
-        "           --- Pitzer Interaction Coefficient Sets ---\n",
-        *(f" line {i}\n" for i in range(10)),
+        *PROLOG_SUBSECTIONS,
+        *conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n"),
+        *PROLOG_REST,
     ]
-    assert read_temperature_pressure(Section(Header(pattern="Pitzer Interaction Coefficient Sets"), 0, lines)) == {}
+    section = Section(Header(pattern="_prolog_"), 0, lines)
+    assert read_prolog(section) == {"temperature": pytest.approx(25.5), "pressure": pytest.approx(1.0132)}
+
+
+def test_read_prolog_without_conditions() -> None:
+    """Ensure that `read_prolog` reads nothing from a prolog without the temperature and pressure."""
+    assert read_prolog(Section(Header(pattern="_prolog_"), 0, PROLOG_SUBSECTIONS)) == {}
