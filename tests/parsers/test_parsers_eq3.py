@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from eq36.parsers.parsers import (
     Header,
     Section,
     parse_eq3,
+    read_elemental_composition,
     read_prolog,
     split_sections,
 )
@@ -268,3 +270,131 @@ def test_read_prolog_after_subsections() -> None:
 def test_read_prolog_without_conditions() -> None:
     """Ensure that `read_prolog` reads nothing from a prolog without the temperature and pressure."""
     assert read_prolog(Section(Header(pattern="_prolog_"), 0, PROLOG_SUBSECTIONS)) == {}
+
+
+## The header of the elemental composition section
+ELEMENTAL_HEADER = "           --- Elemental Composition of the Aqueous Solution ---\n"
+
+## The column headers of the elemental composition table, with and without a known density
+ELEMENTAL_COLUMNS = {
+    "density": "   Element        mg/L       mg/kg.sol    Molarity     Molality\n",
+    "no-density": "   Element      mg/kg.sol    Molality\n",
+}
+
+## The rows of the elemental composition table, with and without a known density
+ELEMENTAL_ROWS = {
+    "density": [
+        "     O         9.04732E+05  8.63639E+05  5.65479E+01  5.80138E+01\n",
+        "     Cl        0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00\n",
+        "     Fe        1.14044E+04  1.08864E+04  2.04207E-01  2.09501E-01\n",
+    ],
+    "no-density": [
+        "     O         8.63639E+05  5.80138E+01\n",
+        "     Cl        0.00000E+00  0.00000E+00\n",
+        "     Fe        1.08864E+04  2.09501E-01\n",
+    ],
+}
+
+
+def elemental_section(*lines: str) -> Section:
+    """
+    Build an elemental composition section, starting at index 100, from the lines after its header.
+
+    @param lines The lines after the header
+
+    @return The section
+    """
+    return Section(Header(pattern="Elemental Composition of the Aqueous Solution"), 100, [ELEMENTAL_HEADER, *lines])
+
+
+@pytest.mark.parametrize("layout", ["density", "no-density"])
+def test_read_elemental_composition(layout: str) -> None:
+    """
+    Ensure that `read_elemental_composition` reads the table whether or not the density, and so molarity, is known.
+
+    The mass fraction is converted from mg/kg.sol, and the molality is reported as its logarithm.
+
+    @param layout The layout of the table, `"density"` with four columns or `"no-density"` with two
+    """
+    section = elemental_section("\n", ELEMENTAL_COLUMNS[layout], "\n", *ELEMENTAL_ROWS[layout], "\n")
+    output = read_elemental_composition(section)
+    assert "elements" in output
+    elements = output["elements"]
+    assert [element["name"] for element in elements] == ["O", "Cl", "Fe"]
+    assert [element["mass_fraction"] for element in elements] == pytest.approx([0.863639, 0.0, 1.08864e-2])
+    assert elements[0]["log_molality"] == pytest.approx(math.log10(58.0138))
+    assert elements[1]["log_molality"] == -math.inf
+    assert elements[2]["log_molality"] == pytest.approx(math.log10(0.209501))
+
+
+def test_read_elemental_composition_without_table() -> None:
+    """Ensure that `read_elemental_composition` reads no elements from a section without the table."""
+    assert read_elemental_composition(elemental_section("\n", " Some other text.\n", "\n")) == {"elements": []}
+
+
+@pytest.mark.parametrize(
+    ("lines", "message"),
+    [
+        (("\n", ELEMENTAL_COLUMNS["density"], "\n"), "no elements table data found at line 103"),
+        (("\n", ELEMENTAL_COLUMNS["density"]), "no elements table data found at line 103"),
+        (("\n", ELEMENTAL_COLUMNS["density"], "\n", "\n"), "no elements table data found at line 103"),
+        (
+            ("\n", ELEMENTAL_COLUMNS["density"], *ELEMENTAL_ROWS["density"]),
+            "expected a blank line between the table header and contents at line 104",
+        ),
+        (
+            ("\n", "   Element        mg/L       mg/kg.sol    Molality\n", "\n", *ELEMENTAL_ROWS["density"]),
+            "unexpected table width at line 103",
+        ),
+    ],
+    ids=["no-rows", "ends-at-header", "empty-table", "no-blank-line", "unknown-columns"],
+)
+def test_read_elemental_composition_rejects_malformed_tables(lines: tuple[str, ...], message: str) -> None:
+    """
+    Ensure that `read_elemental_composition` raises a `ParserError`, located by file line, for a malformed table.
+
+    @param lines   The lines of the section after its header, which is at index 100
+    @param message The expected error message
+    """
+    with pytest.raises(ParserError, match=re.escape(message)):
+        _ = read_elemental_composition(elemental_section(*lines))
+
+
+def read_elemental_table(lines: list[str]) -> list[tuple[str, float, float]]:
+    """
+    Read the elemental composition table of an EQ3 output independently of the parser.
+
+    @param lines The lines of the output
+
+    @return The name, mass fraction and molality of each element
+    """
+    start = next(i for i, line in enumerate(lines) if line.strip() == ELEMENTAL_HEADER.strip())
+    columns = lines[start + 2].split()[1:]
+    rows: list[tuple[str, float, float]] = []
+    for line in lines[start + 4 :]:
+        if not line.strip():
+            break
+        name, *values = line.split()
+        row = dict(zip(columns, map(float, values), strict=True))
+        rows.append((name, row["mg/kg.sol"] * 1e-6, row["Molality"]))
+    return rows
+
+
+@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+def test_parse_eq3_reads_elemental_composition(output: str) -> None:
+    """
+    Ensure that `parse_eq3` reads the elemental composition of an EQ3 output.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    parsed = parse_eq3(DATA_DIR / output)
+    assert "elements" in parsed
+    elements = parsed["elements"]
+    expected = read_elemental_table(read_lines(output))
+    assert [element["name"] for element in elements] == [name for name, _, _ in expected]
+    assert [element["mass_fraction"] for element in elements] == pytest.approx([m for _, m, _ in expected], rel=1e-12)
+    for element, (_, _, molality) in zip(elements, expected, strict=True):
+        if molality > 0:
+            assert element["log_molality"] == pytest.approx(math.log10(molality), rel=1e-12)
+        else:
+            assert element["log_molality"] == -math.inf

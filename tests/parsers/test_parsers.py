@@ -21,6 +21,7 @@ from eq36.parsers.parsers import (
     Section,
     block_end,
     parse,
+    property_block_end,
     read_basic_table,
     read_properties_block,
     split_sections,
@@ -82,76 +83,117 @@ def document(*sections: tuple[str | None, list[str]], epilog: tuple[str, ...] = 
     return [*lines, SEPARATOR, *epilog]
 
 
+def section_of(lines: list[str], start: int = 100) -> Section:
+    """
+    Build a section of the given lines.
+
+    @param lines The lines of the section
+    @param start The index of the section's first line in the file
+
+    @return The section
+    """
+    return Section(Header(pattern="A"), start, lines)
+
+
+## A table as EQ3/6 writes it, preceded by its column header, followed by a blank line and a line that is not read
 TABLE = [
+    "   Name                          a            b\n",
+    "\n",
     " H+                        1.00000E-03  2.00000E-03\n",
     " Fe+++                     2.58304E+03  3.90882-146\n",
+    " Aqueous H2SO4, 0.1 N      1.00000E+00  2.00000E+00\n",
     "\n",
     " ignored                   1.0  2.0\n",
 ]
 
 
 def test_read_basic_table() -> None:
-    """Ensure that `read_basic_table` reads named rows of floats up to the first blank line."""
-    table = read_basic_table(TABLE, 0, "a", "b")
-    assert list(table) == ["H+", "Fe+++"]
+    """Ensure that `read_basic_table` reads named rows of floats, from `start` up to the first blank line."""
+    table = read_basic_table(section_of(TABLE), 2, ["a", "b"])
+    assert list(table) == ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]
     assert table["H+"] == {"a": pytest.approx(1e-3), "b": pytest.approx(2e-3)}
     assert table["Fe+++"]["b"] == pytest.approx(3.90882e-146, rel=1e-12)
+    assert all(isinstance(value, np.float64) for row in table.values() for value in row.values())
 
 
 def test_read_basic_table_with_row_names() -> None:
     """Ensure that `read_basic_table` names the rows with `row_names`, in order, when they are given."""
-    table = read_basic_table(TABLE, 0, "a", "b", row_names=["first", "second"])
-    assert list(table) == ["first", "second"]
+    table = read_basic_table(section_of(TABLE), 2, ["a", "b"], row_names=["first", "second", "third"])
+    assert list(table) == ["first", "second", "third"]
     assert table["second"]["a"] == pytest.approx(2.58304e3)
 
 
-def test_read_basic_table_of_no_rows() -> None:
-    """Ensure that `read_basic_table` returns an empty table if the first line is blank."""
-    assert read_basic_table(["\n", *TABLE], 0, "a", "b") == {}
-
-
-@pytest.mark.parametrize("lines", [[], ["\n"]], ids=["no-lines", "blank-line"])
-def test_read_basic_table_rejects_missing_named_rows(lines: list[str]) -> None:
+@pytest.mark.parametrize(("stop", "rows"), [(2, []), (3, ["H+"]), (5, ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"])])
+def test_read_basic_table_with_stop(stop: int, rows: list[str]) -> None:
     """
-    Ensure that `read_basic_table` raises a `ParserError` if the table has none of the named rows.
+    Ensure that `read_basic_table` reads up to, but not including, an explicit `stop`.
 
-    @param lines The lines of the table
+    @param stop The index one past the last row to read
+    @param rows The names of the rows expected to be read
     """
-    with pytest.raises(ParserError, match=re.escape("expected 1 rows, got 0")):
-        _ = read_basic_table(lines, 0, "a", row_names=["first"])
+    assert list(read_basic_table(section_of(TABLE), 2, ["a", "b"], stop=stop)) == rows
+
+
+@pytest.mark.parametrize("start", [1, len(TABLE)], ids=["at-blank", "at-end"])
+def test_read_basic_table_of_no_rows(start: int) -> None:
+    """
+    Ensure that `read_basic_table` returns an empty table if it starts at a blank line or the end of the section.
+
+    @param start The index at which the table starts
+    """
+    assert read_basic_table(section_of(TABLE), start, ["a", "b"]) == {}
 
 
 @pytest.mark.parametrize(
-    ("column_names", "row_names", "message"),
+    ("start", "column_names", "row_names", "message"),
     [
-        (("a",), None, "expected 1 columns, got 2 at line 11"),
-        (("a", "b", "c"), None, "expected 3 columns, got 2 at line 11"),
-        (("a", "b"), ["first"], "expected 1 rows, got more at line 12"),
-        (("a", "b"), ["first", "second", "third"], "expected 3 rows, got 2 at line 11"),
+        (2, ["a", "b", "c"], None, "expected 3 columns, got 2 at line 103"),
+        (6, ["a", "b", "c"], None, "expected 3 columns, got 2 at line 107"),
+        (2, ["a", "b"], ["first"], "expected 1 rows, got 3 at line 103"),
+        (2, ["a", "b"], ["first", "second", "third", "fourth"], "expected 4 rows, got 3 at line 103"),
+        (1, ["a", "b"], ["first"], "expected 1 rows, got 0 at line 102"),
     ],
+    ids=["short-first-row", "short-later-row", "too-many-rows", "too-few-rows", "no-rows"],
 )
 def test_read_basic_table_rejects_mismatched_shapes(
-    column_names: tuple[str, ...],
+    start: int,
+    column_names: list[str],
     row_names: list[str] | None,
     message: str,
 ) -> None:
     """
-    Ensure that `read_basic_table` raises a `ParserError`, located by line, if the table has the wrong shape.
+    Ensure that `read_basic_table` raises a `ParserError` if a row has too few values or the rows are miscounted.
 
-    Lines are reported from 1. An error in a row is located at that row, and a wrong number of rows at the first line of
-    the table.
+    A short row is located at that row, and a miscounted table at its first line, numbering file lines from 1.
 
+    @param start        The index at which the table starts, in a section that starts at index 100
     @param column_names The names of the columns
     @param row_names    The names of the rows, or `None`
-    @param message      The expected error message, for a table whose first line has index 10
+    @param message      The expected error message
     """
+    lines = [*TABLE[:6], " short                     1.0  2.0\n"]
     with pytest.raises(ParserError, match=re.escape(message)):
-        _ = read_basic_table(TABLE, 10, *column_names, row_names=row_names)
+        _ = read_basic_table(section_of(lines), start, column_names, row_names=row_names)
+
+
+def test_read_basic_table_rejects_stop_past_section() -> None:
+    """Ensure that `read_basic_table` raises a `ParserError` if `stop` is past the end of the section."""
+    message = "basic table block stop overruns the section length at line 103"
+    with pytest.raises(ParserError, match=re.escape(message)):
+        _ = read_basic_table(section_of(TABLE), 2, ["a", "b"], stop=len(TABLE) + 1)
+
+
+## Names of rows, which may contain single spaces, e.g. `Aqueous H2SO4, 0.1 N`
+ROW_NAMES = st.lists(
+    st.text(alphabet=string.ascii_letters + string.digits + "+-(),.", min_size=1, max_size=8),
+    min_size=1,
+    max_size=3,
+).map(" ".join)
 
 
 @given(
     st.dictionaries(
-        st.text(alphabet=string.ascii_letters + string.digits + "+-()", min_size=1, max_size=24),
+        ROW_NAMES,
         st.lists(st.floats(allow_nan=False, allow_infinity=False, width=32), min_size=3, max_size=3),
         max_size=10,
     ),
@@ -159,17 +201,56 @@ def test_read_basic_table_rejects_mismatched_shapes(
 )
 def test_read_basic_table_round_trips(rows: dict[str, list[float]], fmt: str) -> None:
     """
-    Ensure that `read_basic_table` recovers the rows from which a table was formatted.
+    Ensure that `read_basic_table` recovers the rows, including names with spaces, from which a table was formatted.
 
     @param rows The values of each row, by name
     @param fmt  The format of the values
     """
     texts = {name: [fmt.format(v) for v in values] for name, values in rows.items()}
     lines = [f" {name:<24} {'  '.join(row)}\n" for name, row in texts.items()]
-    table = read_basic_table([*lines, "\n"], 0, "a", "b", "c")
+    table = read_basic_table(section_of([*lines, "\n"]), 0, ["a", "b", "c"])
     assert list(table) == list(rows)
     for name, row in texts.items():
         assert [table[name][c] for c in "abc"] == pytest.approx([float(t) for t in row], rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("lines", "start", "stop"),
+    [
+        ([" a 1\n", " b 2\n", "\n", " c 3\n"], 0, 2),
+        ([" a 1\n", " b 2\n", "\n", " c 3\n"], 1, 2),
+        ([" a 1\n", " b 2\n", "\n", " c 3\n"], 2, 2),
+        ([" a 1\n", " b 2\n", "\n", " c 3\n"], 3, 4),
+        ([" a 1\n", "   \n"], 0, 1),
+        ([" a 1\n"], 1, 1),
+        ([], 0, 0),
+    ],
+    ids=["from-first", "from-second", "at-blank", "to-end", "whitespace-line", "at-end", "empty"],
+)
+def test_block_end(lines: list[str], start: int, stop: int) -> None:
+    """
+    Ensure that `block_end` finds the end of the run of non-blank lines starting at `start`.
+
+    A line of only whitespace is blank.
+
+    @param lines The lines
+    @param start The index at which the block starts
+    @param stop  The expected index one past the end of the block
+    """
+    assert block_end(lines, start) == stop
+
+
+@given(st.lists(st.sampled_from(["\n", "  \n", " row 1.0\n", " a= 1\n"])), st.integers(min_value=0, max_value=20))
+def test_block_end_stops_at_first_blank_line(lines: list[str], start: int) -> None:
+    """
+    Ensure that `block_end` returns the index of the first blank line at or after `start`, or the end of the lines.
+
+    @param lines The lines
+    @param start The index at which the block starts
+    """
+    start = min(start, len(lines))
+    expected = next((i for i in range(start, len(lines)) if not lines[i].strip()), len(lines))
+    assert block_end(lines, start) == expected
 
 
 @pytest.mark.parametrize(
@@ -185,32 +266,32 @@ def test_read_basic_table_round_trips(rows: dict[str, list[float]], fmt: str) ->
     ],
     ids=["from-first", "from-blank", "at-text", "to-end", "trailing-blanks", "at-end", "empty"],
 )
-def test_block_end(lines: list[str], start: int, stop: int) -> None:
+def test_property_block_end(lines: list[str], start: int, stop: int) -> None:
     """
-    Ensure that `block_end` finds the end of the run of blank and `=` lines starting at `start`.
+    Ensure that `property_block_end` finds the end of the run of blank and `=` lines starting at `start`.
 
     @param lines The lines
     @param start The index at which the block starts
     @param stop  The expected index one past the end of the block
     """
-    assert block_end(lines, start) == stop
+    assert property_block_end(lines, start) == stop
 
 
-## Kinds of line, for `test_block_end_stops_at_first_other_line`.
+## Kinds of line, for `test_property_block_end_stops_at_first_other_line`.
 LINE_KINDS = {"property": " Activity of water= 0.98698\n", "blank": "\n", "other": " The above data have meaning.\n"}
 
 
 @given(st.lists(st.sampled_from(list(LINE_KINDS))), st.integers(min_value=0, max_value=20))
-def test_block_end_stops_at_first_other_line(kinds: list[str], start: int) -> None:
+def test_property_block_end_stops_at_first_other_line(kinds: list[str], start: int) -> None:
     """
-    Ensure that `block_end` returns the index of the first line at or after `start` that is neither blank nor has `=`.
+    Ensure that `property_block_end` returns the first line at or after `start` that is neither blank nor has `=`.
 
     @param kinds The kind of each line
     @param start The index at which the block starts
     """
     start = min(start, len(kinds))
     expected = next((i for i in range(start, len(kinds)) if kinds[i] == "other"), len(kinds))
-    assert block_end([LINE_KINDS[kind] for kind in kinds], start) == expected
+    assert property_block_end([LINE_KINDS[kind] for kind in kinds], start) == expected
 
 
 ## The conditions as `echox` writes them for `jpres3 = 2`, with a preceding line and a trailing table.
@@ -236,21 +317,9 @@ PRESSURES = [
 ]
 
 
-def properties_section(lines: list[str], start: int = 100) -> Section:
-    """
-    Build a section of the given lines.
-
-    @param lines The lines of the section
-    @param start The index of the section's first line in the file
-
-    @return The section
-    """
-    return Section(Header(pattern="A"), start, lines)
-
-
 def test_read_properties_block() -> None:
     """Ensure that `read_properties_block` reads properties by name, in any order, up to the end of the block."""
-    output = read_properties_block(properties_section(CONDITIONS), 1, PRESSURES)
+    output = read_properties_block(section_of(CONDITIONS), 1, PRESSURES)
     assert output == {
         "temperature": pytest.approx(25.5),
         "pressure": pytest.approx(500.0),
@@ -263,12 +332,12 @@ def test_read_properties_block() -> None:
 def test_read_properties_block_omits_absent_properties() -> None:
     """Ensure that `read_properties_block` leaves out requested properties that are not in the block."""
     props = [*PRESSURES, Property("density", "Solution density", ["g/ml"])]
-    assert "density" not in read_properties_block(properties_section(CONDITIONS), 1, props)
+    assert "density" not in read_properties_block(section_of(CONDITIONS), 1, props)
 
 
 def test_read_properties_block_ignores_lines_after_block() -> None:
     """Ensure that `read_properties_block` does not read a property that follows the end of the block."""
-    output = read_properties_block(properties_section(CONDITIONS[:5] + CONDITIONS[9:]), 1, PRESSURES)
+    output = read_properties_block(section_of(CONDITIONS[:5] + CONDITIONS[9:]), 1, PRESSURES)
     assert output == {"temperature": pytest.approx(25.5)}
 
 
@@ -286,7 +355,7 @@ def test_read_properties_block_with_stop(stop: int, expected: set[str]) -> None:
     @param stop     The index one past the last line to read
     @param expected The keys expected to be read, or the empty set if reading should raise a duplicate error
     """
-    section = properties_section(CONDITIONS)
+    section = section_of(CONDITIONS)
     if not expected:
         with pytest.raises(ParserError, match=re.escape("duplicate Pressure entry at line 111")):
             _ = read_properties_block(section, 1, PRESSURES, stop=stop)
@@ -297,7 +366,7 @@ def test_read_properties_block_with_stop(stop: int, expected: set[str]) -> None:
 def test_read_properties_block_rejects_stop_past_section() -> None:
     """Ensure that `read_properties_block` raises a `ParserError` if `stop` is past the end of the section."""
     with pytest.raises(ParserError, match=re.escape("property block stop overruns the section length at line 102")):
-        _ = read_properties_block(properties_section(CONDITIONS), 1, PRESSURES, stop=len(CONDITIONS) + 1)
+        _ = read_properties_block(section_of(CONDITIONS), 1, PRESSURES, stop=len(CONDITIONS) + 1)
 
 
 @pytest.mark.parametrize(
@@ -325,7 +394,7 @@ def test_read_properties_block_reads_line(line: str, prop: Property, value: floa
     @param prop  The property
     @param value The expected value
     """
-    output = read_properties_block(properties_section([line]), 0, [prop])
+    output = read_properties_block(section_of([line]), 0, [prop])
     assert output == {prop.key: pytest.approx(value, rel=1e-12)}
 
 
@@ -333,7 +402,7 @@ def test_read_properties_block_distinguishes_units() -> None:
     """Ensure that `read_properties_block` tells apart properties with the same name by their units."""
     lines = ["                                TDS=  1000.0 mg/L\n", "                                TDS=  1.0 g/L\n"]
     props = [Property("tds_g", "TDS", ["g/l"]), Property("tds_mg", "TDS", ["mg/l"])]
-    assert read_properties_block(properties_section(lines), 0, props) == {
+    assert read_properties_block(section_of(lines), 0, props) == {
         "tds_mg": pytest.approx(1000.0),
         "tds_g": pytest.approx(1.0),
     }
@@ -376,7 +445,7 @@ def test_read_properties_block_rejects_lines(lines: list[str], props: list[Prope
     @param message The expected error message
     """
     with pytest.raises(ParserError, match=re.escape(message)):
-        _ = read_properties_block(properties_section(lines), 0, props)
+        _ = read_properties_block(section_of(lines), 0, props)
 
 
 ## Properties for `test_read_properties_block_round_trips`.
@@ -417,7 +486,7 @@ def test_read_properties_block_round_trips(
         unit = f" {prop.units[0]}" if prop.units else ""
         lines.extend([f"{' ' * 10}{prop.name}= {text}{unit}\n", *["\n"] * blank])
         expected[prop.key] = float(text)
-    output = read_properties_block(properties_section(lines), 0, ROUND_TRIP_PROPERTIES)
+    output = read_properties_block(section_of(lines), 0, ROUND_TRIP_PROPERTIES)
     assert output == {key: pytest.approx(value, rel=1e-12) for key, value in expected.items()}
 
 

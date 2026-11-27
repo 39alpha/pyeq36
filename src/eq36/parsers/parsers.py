@@ -27,39 +27,7 @@ if TYPE_CHECKING:
         SolidSolution,
     )
 
-BLANK_LINE = re.compile(r"^\s*$")
 CAPTURE_HEADER_PATTERN = re.compile(r"^\s*---\s*(.+)\s*---\s*$")
-
-
-def read_basic_table(
-    lines: list[str],
-    line_num: int,
-    *column_names: str,
-    row_names: list[str] | None = None,
-) -> dict[str, dict[str, np.float64]]:
-    """Read a table of values."""
-    table: dict[str, dict[str, np.float64]] = {}
-
-    for i, line in enumerate(lines):
-        if BLANK_LINE.match(line):
-            break
-
-        name, *columns = line.strip().split()
-        if row_names is not None:
-            if len(table) >= len(row_names):
-                msg = f"expected {len(row_names)} rows, got more"
-                raise ParserError(msg, linenum=line_num + i + 1)
-            name = row_names[len(table)]
-        if len(column_names) != len(columns):
-            msg = f"expected {len(column_names)} columns, got {len(columns)}"
-            raise ParserError(msg, linenum=line_num + i + 1)
-        table[name] = dict(zip(column_names, map(field_as_float, columns), strict=True))
-
-    if row_names is not None and len(table) != len(row_names):
-        msg = f"expected {len(row_names)} rows, got {len(table)}"
-        raise ParserError(msg, linenum=line_num + 1)
-
-    return table
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -116,6 +84,14 @@ class Property:
 
 
 def block_end(lines: list[str], start: int) -> int:
+    """Find the end of block of non-empty lines."""
+    stop = start
+    while stop < len(lines) and lines[stop].strip():
+        stop += 1
+    return stop
+
+
+def property_block_end(lines: list[str], start: int) -> int:
     """Find the end of a block of key-value pair properties."""
     stop = start
     while stop < len(lines) and (not lines[stop].strip() or "=" in lines[stop]):
@@ -135,7 +111,7 @@ def read_properties_block(
         props_by_name.setdefault(prop.name, []).append(prop)
 
     if stop is None:
-        stop = block_end(section.lines, start)
+        stop = property_block_end(section.lines, start)
     elif stop > len(section.lines):
         msg = "property block stop overruns the section length"
         raise ParserError(msg, linenum=section.start + start + 1)
@@ -164,6 +140,43 @@ def read_properties_block(
     return output
 
 
+def read_basic_table(
+    section: Section,
+    start: int,
+    column_names: list[str],
+    row_names: list[str] | None = None,
+    stop: int | None = None,
+) -> dict[str, dict[str, np.float64]]:
+    """Read a table of values."""
+    table: dict[str, dict[str, np.float64]] = {}
+
+    if stop is None:
+        stop = block_end(section.lines, start)
+    elif stop > len(section.lines):
+        msg = "basic table block stop overruns the section length"
+        raise ParserError(msg, linenum=section.start + start + 1)
+
+    if row_names is not None and stop - start != len(row_names):
+        msg = f"expected {len(row_names)} rows, got {stop - start}"
+        raise ParserError(msg, linenum=section.start + start + 1)
+
+    for i in range(start, stop):
+        line = section.lines[i].strip()
+        name, *columns = line.strip().rsplit(maxsplit=len(column_names))
+        if row_names is not None:
+            name = row_names[len(table)]
+        if len(column_names) != len(columns):
+            msg = f"expected {len(column_names)} columns, got {len(columns)}"
+            raise ParserError(msg, linenum=section.start + i + 1)
+        table[name] = dict(zip(column_names, map(field_as_float, columns), strict=True))
+
+    if row_names is not None and len(table) != len(row_names):
+        msg = f"expected {len(row_names)} rows, got {len(table)}"
+        raise ParserError(msg, linenum=section.start + start + 1)
+
+    return table
+
+
 def read_prolog(section: Section) -> Eq3Output:
     """Read the prolog."""
     output: dict[str, np.float64] = {}
@@ -187,14 +200,32 @@ def read_prolog(section: Section) -> Eq3Output:
 
 def read_elemental_composition(section: Section) -> Eq3Output:
     """Read elemental compositions."""
-    table = read_basic_table(
-        section.lines[4:],
-        section.start + 4,
-        "concentration",
-        "mass_fraction",
-        "molarity",
-        "molality",
-    )
+    table: dict[str, dict[str, np.float64]] = {}
+    for i, line in enumerate(section.lines):
+        if line.strip().startswith("Element"):
+            if i + 2 >= len(section.lines):
+                msg = "no elements table data found"
+                raise ParserError(msg, linenum=section.start + i + 1)
+
+            if section.lines[i + 1].strip():
+                msg = "expected a blank line between the table header and contents"
+                raise ParserError(msg, linenum=section.start + i + 2)
+
+            match len(line.strip().split()):
+                case 3:
+                    columns = ["mass_fraction", "molality"]
+                case 5:
+                    columns = ["concentration", "mass_fraction", "molarity", "molality"]
+                case _:
+                    msg = "unexpected table width"
+                    raise ParserError(msg, linenum=section.start + i + 1)
+
+            table = read_basic_table(section, i + 2, columns)
+            if not table:
+                msg = "no elements table data found"
+                raise ParserError(msg, linenum=section.start + i + 1)
+            break
+
     elements: list[Element] = []
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=RuntimeWarning)
@@ -206,6 +237,7 @@ def read_elemental_composition(section: Section) -> Eq3Output:
                     "mass_fraction": props["mass_fraction"] * np.float64(1e-6),
                 }
             )
+
     return {"elements": elements}
 
 
