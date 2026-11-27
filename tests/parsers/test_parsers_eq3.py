@@ -148,6 +148,8 @@ def test_parse_eq3(output: str) -> None:
         "log_fo2",
         "log_activity_water",
         "mole_fraction_water",
+        "redox_properties",
+        "electrical_balance_totals",
     } <= set(parsed)
 
 

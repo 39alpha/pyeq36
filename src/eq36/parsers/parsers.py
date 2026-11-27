@@ -444,6 +444,46 @@ def read_input_alkalinity(section: Section) -> Eq3Output:
     return cast("Eq3Output", read_alkalinity(section, "input_alkalinity"))
 
 
+@dataclass(frozen=True, slots=True)
+class ElectricalBalance:
+    """Electrical balance totals."""
+
+    cations: np.float64
+    anions: np.float64
+    total_charge: np.float64
+    mean_charge: np.float64
+    charge_imbalance: np.float64
+
+
+def read_electrical_balance_totals(section: Section) -> Eq3Output:
+    """Read electrical balance totals."""
+    output: dict[str, np.float64] = {}
+    for start, line in enumerate(section.lines):
+        if line.strip().startswith("Sigma(mz) cations"):
+            output = read_properties_block(
+                section,
+                start,
+                [
+                    Property("cations", "Sigma(mz) cations"),
+                    Property("anions", "Sigma(mz) anions"),
+                    Property("total_charge", "Total charge"),
+                    Property("mean_charge", "Mean charge"),
+                    Property("charge_imbalance", "Charge imbalance"),
+                ],
+            )
+            break
+
+    if not output:
+        msg = "charge balance totals not found"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    try:
+        return {"electrical_balance_totals": ElectricalBalance(**output)}
+    except TypeError as err:
+        msg = "failed to parse electrical balance totals"
+        raise ParserError(msg, linenum=section.start + 1) from err
+
+
 def read_bulk_properties(section: Section) -> Eq3Output:
     """Read the bulk properties."""
     output: dict[str, np.float64] = {}
@@ -522,7 +562,7 @@ HEADERS = [
     Header(pattern="HCO3-CO3-OH Total Alkalinity", handler=read_hco3_co3_oh_alkalinity),
     Header(pattern="Extended Total Alkalinity", handler=read_extended_alkalinity),
     Header(pattern="Input Total Alkalinity", handler=read_input_alkalinity),
-    Header(pattern="Electrical Balance Totals"),
+    Header(pattern="Electrical Balance Totals", handler=read_electrical_balance_totals),
     Header(pattern=re.compile(r"Electrical Balancing on (\S+)")),
     Header(
         pattern=[
@@ -585,17 +625,13 @@ class Eq3Output(TypedDict, closed=True, total=False):
     stoichiometric_osmotic_coefficient: np.float64
     log_sum_molalities: np.float64
     log_sum_stoichiometric_molalities: np.float64
-    charge_imbalance: np.float64
     solute_fraction: np.float64
     solvent_fraction: np.float64
     hco3_co3_oh_alkalinity: Alkalinity
     extended_alkalinity: Alkalinity
     input_alkalinity: Alkalinity
+    electrical_balance_totals: ElectricalBalance
 
-    anions: np.float64 | None
-    cations: np.float64 | None
-    total_charge: np.float64 | None
-    mean_charge: np.float64 | None
     solution_volume: np.float64 | None
 
 
