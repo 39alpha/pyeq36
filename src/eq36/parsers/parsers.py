@@ -41,6 +41,17 @@ class Element:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class RedoxProperties:
+    """A set of redox properties on a given pH scale."""
+
+    scale: str
+    ph: np.float64
+    Eh: np.float64 | None
+    pe: np.float64 | None
+    Ah: np.float64 | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Header:
     """A known header."""
 
@@ -289,6 +300,49 @@ def read_sensible_composition(section: Section) -> Eq3Output:
     return cast("Eq3Output", output)
 
 
+def read_ph(section: Section) -> Eq3Output:
+    """Read the pH and other redox properties on various scales."""
+    start = 4
+
+    if len(section.lines) <= start:
+        msg = "no redox properties found"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    output: dict[str, object] = {}
+
+    if "Eh" in section.lines[0]:
+        stop, table = read_basic_table(section, start, ["pH", "Eh", "pe-", "Ah"])
+    else:
+        stop, table = read_basic_table(section, start, ["pH"])
+
+    if not table:
+        msg = "no redox properties found"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    output["redox_properties"] = {
+        scale: RedoxProperties(
+            scale=scale,
+            ph=props["pH"],
+            Eh=props.get("Eh"),
+            pe=props.get("pe-"),
+            Ah=props.get("Ah"),
+        )
+        for scale, props in table.items()
+    }
+
+    output.update(
+        **read_properties_block(
+            section,
+            stop,
+            [
+                Property("pcH", "pcH"),
+                Property("pHCl", "pHCl"),
+            ],
+        )
+    )
+    return cast("Eq3Output", output)
+
+
 def read_bulk_properties(section: Section) -> Eq3Output:
     """Read the bulk properties."""
     output: dict[str, np.float64] = {}
@@ -363,7 +417,7 @@ HEADERS = [
     Header(pattern="Elemental Composition of the Aqueous Solution", handler=read_elemental_composition),
     Header(pattern="Numerical Composition of the Aqueous Solution", handler=read_numerical_composition),
     Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_sensible_composition),
-    Header(pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"]),
+    Header(pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"], handler=read_ph),
     Header(pattern="HCO3-CO3-OH Total Alkalinity"),
     Header(pattern="Extended Total Alkalinity"),
     Header(pattern="Input Total Alkalinity"),
@@ -403,10 +457,8 @@ class Eq3Output(TypedDict, closed=True, total=False):
     pressure: np.float64
     reference_curve_pressure: np.float64 | None
     pressure_difference: np.float64 | None
-    ph: np.float64
     log_fo2: np.float64
     log_activity_water: np.float64
-    eh: np.float64
     log_ionic_strength: np.float64
     solute_mass: np.float64
     solvent_mass: np.float64
@@ -422,8 +474,9 @@ class Eq3Output(TypedDict, closed=True, total=False):
     redox_reactions: list[RedoxReaction]
     mole_fraction_water: np.float64
     log_gamma_water: np.float64
-    pe: np.float64
-    Ah: np.float64
+    redox_properties: dict[str, RedoxProperties]
+    pcH: np.float64 | None
+    pHCl: np.float64 | None
     log_stoichiometric_ionic_strength: np.float64
     ionic_asymmetry: np.float64
     stoichiometric_ionic_asymmetry: np.float64
@@ -435,8 +488,6 @@ class Eq3Output(TypedDict, closed=True, total=False):
     solute_fraction: np.float64
     solvent_fraction: np.float64
 
-    pcH: np.float64 | None
-    pHCl: np.float64 | None
     anions: np.float64 | None
     cations: np.float64 | None
     total_charge: np.float64 | None

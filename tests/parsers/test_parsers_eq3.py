@@ -16,11 +16,13 @@ from eq36.parsers.parsers import (
     HEADERS,
     Element,
     Header,
+    RedoxProperties,
     Section,
     parse_eq3,
     read_elemental_composition,
     read_elements_table,
     read_numerical_composition,
+    read_ph,
     read_prolog,
     read_sensible_composition,
     split_sections,
@@ -613,3 +615,240 @@ def test_parse_eq3_reads_compositions(output: str, key: str) -> None:
     assert key in parsed
     expected = read_composition_table(read_lines(output), COMPOSITIONS[key])
     assert_elements_match(cast("list[Element]", parsed[key]), expected)
+
+
+## The scales printed in every pH table, with their values with and without redox
+PH_SCALES = {
+    "NBS pH scale": (8.2233, 0.7325, 12.382, 16.8926),
+    "Mesmer pH (pmH) scale": (8.1185, 0.7387, 12.487, 17.0356),
+}
+
+## The scale of the activity coefficient model, printed first unless it is the NBS or Mesmer scale
+MODEL_SCALE = ("Pitzer pH scale", (8.2526, 0.7307, 12.353, 16.8526))
+
+
+def ph_row(scale: str, values: tuple[float, float, float, float], *, redox: bool) -> str:
+    """
+    Format a row of the pH table, as `prpheh` writes it.
+
+    @param scale  The name of the pH scale
+    @param values The pH, Eh (volts), pe- and Ah (kcal)
+    @param redox  Whether redox is defined, in which case the Eh, pe- and Ah are printed
+
+    @return The row line
+    """
+    ph, eh, pe, ah = values
+    if redox:
+        return f" {scale:<24}  {ph:8.4f}   {eh:8.4f}    {pe:11.4E}  {ah:10.4f}\n"
+    return f"      {scale:<24}   {ph:11.4f}\n"
+
+
+def ph_section(
+    *,
+    redox: bool = True,
+    model_scale: bool = False,
+    pch: float | None = 8.1238,
+    phcl: float | None = 8.6615,
+    rows: bool = True,
+) -> Section:
+    """
+    Build a pH section, starting at index 100, as `prpheh` writes it.
+
+    @param redox       Whether redox is defined, which selects the header, the columns and the number of values
+    @param model_scale Whether to print the row of the model's pH scale before the NBS and Mesmer rows
+    @param pch         The pcH, or `None` if the density is unknown and so it is not printed
+    @param phcl        The pHCl, or `None` if it is undefined because no Cl- is present
+    @param rows        Whether to print the rows of the table
+
+    @return The section
+    """
+    if redox:
+        header = "The pH, Eh, pe-, and Ah on various pH scales"
+        columns = "                               pH     Eh, volts        pe-       Ah, kcal\n"
+    else:
+        header = "The pH on various pH scales"
+        columns = "                                        pH\n"
+    scales = [MODEL_SCALE] if model_scale else []
+    scales.extend(PH_SCALES.items())
+    table = [ph_row(scale, values, redox=redox) for scale, values in scales] if rows else []
+    lines = [header_text(header), "\n", columns, "\n", *table, "\n", "\n"]
+    if pch is not None:
+        lines.append(f"      pcH= {pch:11.4f}\n")
+    if phcl is None:
+        lines.append("     The pHCl is undefined because no Cl- is present.\n")
+    else:
+        lines.append(f"     pHCl= {phcl:11.4f}\n")
+    lines += [
+        "\n",
+        "\n",
+        "   The single ion activities and activity coefficients listed below\n",
+        "   are consistent with the NBS pH scale.\n",
+        "\n",
+        "      pcH=      9.9999\n",
+    ]
+    return Section(Header(pattern=header), 100, lines)
+
+
+def assert_redox_properties_match(properties: RedoxProperties, expected: RedoxProperties) -> None:
+    """
+    Assert that redox properties match the expected properties, comparing values to a relative tolerance of `1e-12`.
+
+    @param properties The redox properties
+    @param expected   The expected redox properties
+    """
+    assert properties.scale == expected.scale
+    for field in ("ph", "Eh", "pe", "Ah"):
+        value, expected_value = getattr(properties, field), getattr(expected, field)
+        if expected_value is None:
+            assert value is None, field
+        else:
+            assert isinstance(value, np.float64), field
+            assert value == pytest.approx(expected_value, rel=1e-12), field
+
+
+def expected_redox_properties(*, redox: bool, model_scale: bool) -> dict[str, RedoxProperties]:
+    """
+    Build the redox properties of a pH section built by `ph_section`.
+
+    @param redox       Whether redox is defined
+    @param model_scale Whether the row of the model's pH scale is printed
+
+    @return The redox properties, by scale, in the order printed
+    """
+    scales = [MODEL_SCALE] if model_scale else []
+    scales.extend(PH_SCALES.items())
+    return {
+        scale: RedoxProperties(
+            scale=scale,
+            ph=np.float64(ph),
+            Eh=np.float64(eh) if redox else None,
+            pe=np.float64(pe) if redox else None,
+            Ah=np.float64(ah) if redox else None,
+        )
+        for scale, (ph, eh, pe, ah) in scales
+    }
+
+
+@pytest.mark.parametrize("model_scale", [False, True], ids=["nbs-or-mesmer", "model-scale"])
+@pytest.mark.parametrize("redox", [True, False], ids=["redox", "no-redox"])
+def test_read_ph(redox: bool, model_scale: bool) -> None:
+    """
+    Ensure that `read_ph` reads the pH, and the Eh, pe- and Ah if redox is defined, on each scale printed.
+
+    The NBS and Mesmer scales are always printed. The model's scale is printed first unless it is one of them. Without
+    redox, the Eh, pe- and Ah are `None`.
+
+    @param redox       Whether redox is defined
+    @param model_scale Whether the row of the model's pH scale is printed
+    """
+    output = cast("dict[str, object]", read_ph(ph_section(redox=redox, model_scale=model_scale)))
+    properties = cast("dict[str, RedoxProperties]", output["redox_properties"])
+    expected = expected_redox_properties(redox=redox, model_scale=model_scale)
+    assert list(properties) == list(expected)
+    for scale, expected_properties in expected.items():
+        assert_redox_properties_match(properties[scale], expected_properties)
+
+
+@pytest.mark.parametrize(
+    ("pch", "phcl", "expected"),
+    [
+        (8.1238, 8.6615, {"pcH": 8.1238, "pHCl": 8.6615}),
+        (8.1238, None, {"pcH": 8.1238}),
+        (None, 8.6615, {"pHCl": 8.6615}),
+        (None, None, {}),
+    ],
+    ids=["both", "phcl-undefined", "density-unknown", "neither"],
+)
+def test_read_ph_reads_pch_and_phcl(pch: float | None, phcl: float | None, expected: dict[str, float]) -> None:
+    """
+    Ensure that `read_ph` reads the pcH and pHCl after the table, when they are printed, and nothing after them.
+
+    The pcH is only printed if the density is known, and the pHCl is replaced by a sentence if no Cl- is present. A
+    `pcH=` line after the closing sentence is not read.
+
+    @param pch      The pcH, or `None` if it is not printed
+    @param phcl     The pHCl, or `None` if it is undefined
+    @param expected The expected pcH and pHCl, by key
+    """
+    output = cast("dict[str, object]", read_ph(ph_section(pch=pch, phcl=phcl)))
+    assert {key: output[key] for key in ("pcH", "pHCl") if key in output} == {
+        key: pytest.approx(value) for key, value in expected.items()
+    }
+
+
+def test_read_ph_rejects_empty_table() -> None:
+    """Ensure that `read_ph` raises a `ParserError`, located at the section's header, if the table has no rows."""
+    with pytest.raises(ParserError, match=re.escape("no redox properties found at line 101")):
+        _ = read_ph(ph_section(rows=False))
+
+
+@pytest.mark.parametrize("length", [1, 3, 4])
+def test_read_ph_rejects_truncated_section(length: int) -> None:
+    """
+    Ensure that `read_ph` raises a `ParserError`, located at the section's header, if the section ends before the table.
+
+    @param length The number of lines of the section that are kept
+    """
+    section = ph_section()
+    truncated = Section(section.header, section.start, section.lines[:length])
+    with pytest.raises(ParserError, match=re.escape("no redox properties found at line 101")):
+        _ = read_ph(truncated)
+
+
+def test_read_ph_of_section_ending_after_first_row() -> None:
+    """Ensure that `read_ph` reads the table of a section that ends right after its first row."""
+    section = ph_section()
+    truncated = Section(section.header, section.start, section.lines[:5])
+    output = cast("dict[str, object]", read_ph(truncated))
+    assert list(cast("dict[str, RedoxProperties]", output["redox_properties"])) == ["NBS pH scale"]
+
+
+def read_ph_table(lines: list[str]) -> tuple[dict[str, RedoxProperties], dict[str, float]]:
+    """
+    Read the pH table, pcH and pHCl of an EQ3 output independently of the parser.
+
+    @param lines The lines of the output
+
+    @return The redox properties, by scale, and the pcH and pHCl, by key, if they are printed
+    """
+    start = next(i for i, line in enumerate(lines) if "on various pH scales" in line)
+    redox = "Eh" in lines[start]
+    count = 4 if redox else 1
+    properties: dict[str, RedoxProperties] = {}
+    i = start + 4
+    while lines[i].strip():
+        fields = lines[i].split()
+        scale, values = " ".join(fields[:-count]), [np.float64(value) for value in fields[-count:]]
+        properties[scale] = RedoxProperties(
+            scale=scale,
+            ph=values[0],
+            Eh=values[1] if redox else None,
+            pe=values[2] if redox else None,
+            Ah=values[3] if redox else None,
+        )
+        i += 1
+    extra: dict[str, float] = {}
+    while not lines[i].strip() or "=" in lines[i]:
+        if "=" in lines[i]:
+            key, value = lines[i].split("=")
+            extra[key.strip()] = float(value)
+        i += 1
+    return properties, extra
+
+
+@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+def test_parse_eq3_reads_ph(output: str) -> None:
+    """
+    Ensure that `parse_eq3` reads the pH table, pcH and pHCl of an EQ3 output.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    expected_properties, expected_extra = read_ph_table(read_lines(output))
+    properties = cast("dict[str, RedoxProperties]", parsed["redox_properties"])
+    assert list(properties) == list(expected_properties)
+    for scale, expected in expected_properties.items():
+        assert_redox_properties_match(properties[scale], expected)
+    assert {key: parsed[key] for key in ("pcH", "pHCl") if key in parsed} == {
+        key: pytest.approx(value) for key, value in expected_extra.items()
+    }
