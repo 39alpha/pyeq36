@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-import math
 import re
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     CAPTURE_HEADER_PATTERN,
     HEADERS,
+    Element,
     Header,
     Section,
     parse_eq3,
@@ -307,12 +308,45 @@ def elemental_section(*lines: str) -> Section:
     return Section(Header(pattern="Elemental Composition of the Aqueous Solution"), 100, [ELEMENTAL_HEADER, *lines])
 
 
+def assert_element_matches(element: Element, expected: Element) -> None:
+    """
+    Assert that an element matches the expected element, comparing values to a relative tolerance of `1e-12`.
+
+    @param element  The element
+    @param expected The expected element
+    """
+    assert element.name == expected.name
+    for field in ("concentration", "mass_fraction", "molarity", "molality"):
+        value, expected_value = getattr(element, field), getattr(expected, field)
+        if expected_value is None:
+            assert value is None, field
+        else:
+            assert isinstance(value, np.float64), field
+            assert value == pytest.approx(expected_value, rel=1e-12), field
+
+
+## The elements in `ELEMENTAL_ROWS`, with and without a known density
+ELEMENTS = {
+    "density": [
+        Element("O", np.float64(9.04732e5), np.float64(0.863639), np.float64(56.5479), np.float64(58.0138)),
+        Element("Cl", np.float64(0.0), np.float64(0.0), np.float64(0.0), np.float64(0.0)),
+        Element("Fe", np.float64(1.14044e4), np.float64(1.08864e-2), np.float64(0.204207), np.float64(0.209501)),
+    ],
+    "no-density": [
+        Element("O", None, np.float64(0.863639), None, np.float64(58.0138)),
+        Element("Cl", None, np.float64(0.0), None, np.float64(0.0)),
+        Element("Fe", None, np.float64(1.08864e-2), None, np.float64(0.209501)),
+    ],
+}
+
+
 @pytest.mark.parametrize("layout", ["density", "no-density"])
 def test_read_elemental_composition(layout: str) -> None:
     """
     Ensure that `read_elemental_composition` reads the table whether or not the density, and so molarity, is known.
 
-    The mass fraction is converted from mg/kg.sol, and the molality is reported as its logarithm.
+    The concentration (mg/L) and molarity are only printed when the density is known, and are otherwise `None`. The
+    mass fraction is converted from mg/kg.sol.
 
     @param layout The layout of the table, `"density"` with four columns or `"no-density"` with two
     """
@@ -320,11 +354,9 @@ def test_read_elemental_composition(layout: str) -> None:
     output = read_elemental_composition(section)
     assert "elements" in output
     elements = output["elements"]
-    assert [element["name"] for element in elements] == ["O", "Cl", "Fe"]
-    assert [element["mass_fraction"] for element in elements] == pytest.approx([0.863639, 0.0, 1.08864e-2])
-    assert elements[0]["log_molality"] == pytest.approx(math.log10(58.0138))
-    assert elements[1]["log_molality"] == -math.inf
-    assert elements[2]["log_molality"] == pytest.approx(math.log10(0.209501))
+    assert len(elements) == len(ELEMENTS[layout])
+    for element, expected in zip(elements, ELEMENTS[layout], strict=True):
+        assert_element_matches(element, expected)
 
 
 def test_read_elemental_composition_without_table() -> None:
@@ -360,24 +392,32 @@ def test_read_elemental_composition_rejects_malformed_tables(lines: tuple[str, .
         _ = read_elemental_composition(elemental_section(*lines))
 
 
-def read_elemental_table(lines: list[str]) -> list[tuple[str, float, float]]:
+def read_elemental_table(lines: list[str]) -> list[Element]:
     """
     Read the elemental composition table of an EQ3 output independently of the parser.
 
     @param lines The lines of the output
 
-    @return The name, mass fraction and molality of each element
+    @return The elements, with the concentration and molarity `None` if they are not printed
     """
     start = next(i for i, line in enumerate(lines) if line.strip() == ELEMENTAL_HEADER.strip())
     columns = lines[start + 2].split()[1:]
-    rows: list[tuple[str, float, float]] = []
+    elements: list[Element] = []
     for line in lines[start + 4 :]:
         if not line.strip():
             break
         name, *values = line.split()
-        row = dict(zip(columns, map(float, values), strict=True))
-        rows.append((name, row["mg/kg.sol"] * 1e-6, row["Molality"]))
-    return rows
+        row = {column: np.float64(value) for column, value in zip(columns, values, strict=True)}
+        elements.append(
+            Element(
+                name,
+                row.get("mg/L"),
+                row["mg/kg.sol"] * np.float64(1e-6),
+                row.get("Molarity"),
+                row["Molality"],
+            )
+        )
+    return elements
 
 
 @pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
@@ -389,12 +429,7 @@ def test_parse_eq3_reads_elemental_composition(output: str) -> None:
     """
     parsed = parse_eq3(DATA_DIR / output)
     assert "elements" in parsed
-    elements = parsed["elements"]
     expected = read_elemental_table(read_lines(output))
-    assert [element["name"] for element in elements] == [name for name, _, _ in expected]
-    assert [element["mass_fraction"] for element in elements] == pytest.approx([m for _, m, _ in expected], rel=1e-12)
-    for element, (_, _, molality) in zip(elements, expected, strict=True):
-        if molality > 0:
-            assert element["log_molality"] == pytest.approx(math.log10(molality), rel=1e-12)
-        else:
-            assert element["log_molality"] == -math.inf
+    assert len(parsed["elements"]) == len(expected)
+    for element, expected_element in zip(parsed["elements"], expected, strict=True):
+        assert_element_matches(element, expected_element)

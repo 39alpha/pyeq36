@@ -13,14 +13,13 @@ import numpy as np
 from typing_extensions import TypedDict
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.utils import field_as_float, safe_log10
+from eq36.parsers.utils import field_as_float
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from eq36.parsers.models import (
         AqueousSpecies,
-        Element,
         Gas,
         PureSolid,
         RedoxReaction,
@@ -28,6 +27,17 @@ if TYPE_CHECKING:
     )
 
 CAPTURE_HEADER_PATTERN = re.compile(r"^\s*---\s*(.+)\s*---\s*$")
+
+
+@dataclass(frozen=True, slots=True)
+class Element:
+    """An element."""
+
+    name: str
+    concentration: np.float64 | None
+    mass_fraction: np.float64
+    molarity: np.float64 | None
+    molality: np.float64
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -231,11 +241,13 @@ def read_elemental_composition(section: Section) -> Eq3Output:
         warnings.filterwarnings("ignore", category=RuntimeWarning)
         for name, props in table.items():
             elements.append(
-                {
-                    "name": name,
-                    "log_molality": safe_log10(props["molality"]),
-                    "mass_fraction": props["mass_fraction"] * np.float64(1e-6),
-                }
+                Element(
+                    name=name,
+                    concentration=props.get("concentration"),
+                    mass_fraction=props["mass_fraction"] * np.float64(1e-6),
+                    molarity=props.get("molarity"),
+                    molality=props["molality"],
+                )
             )
 
     return {"elements": elements}
