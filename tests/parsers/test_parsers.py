@@ -17,13 +17,12 @@ from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     Eq3Output,
     Header,
+    Property,
     Section,
+    block_end,
     parse,
-    read_basic_property,
     read_basic_table,
-    read_key_value,
-    read_key_value_unit,
-    read_log_property,
+    read_properties_block,
     split_sections,
 )
 
@@ -81,134 +80,6 @@ def document(*sections: tuple[str | None, list[str]], epilog: tuple[str, ...] = 
             lines.append(header_line(header))
         lines.extend(body)
     return [*lines, SEPARATOR, *epilog]
-
-
-@pytest.mark.parametrize(
-    ("line", "key", "value"),
-    [
-        ("Activity of water= 0.98698", "Activity of water", 0.98698),
-        ("              Log activity of water= -5.69361E-03\n", "Log activity of water", -5.69361e-3),
-        ("Charge imbalance=   -1.2345678901E-08", "Charge imbalance", -1.2345678901e-8),
-        ("x= 3.90882-146", "x", 3.90882e-146),
-    ],
-)
-def test_read_key_value(line: str, key: str, value: float) -> None:
-    """
-    Ensure that `read_key_value` splits a line into a key and a floating-point value.
-
-    @param line  The line to read
-    @param key   The expected key
-    @param value The expected value
-    """
-    read_key, read_value = read_key_value(line)
-    assert read_key == key
-    assert isinstance(read_value, np.float64)
-    assert read_value == pytest.approx(value, rel=1e-12)
-
-
-@pytest.mark.parametrize("line", ["Activity of water 0.98698", "a= 1= 2"])
-def test_read_key_value_rejects_lines_without_one_equals_sign(line: str) -> None:
-    """
-    Ensure that `read_key_value` raises a `ValueError` unless the line has exactly one `=`.
-
-    @param line The line to read
-    """
-    with pytest.raises(ValueError, match="values to unpack"):
-        _ = read_key_value(line)
-
-
-@given(
-    st.text(alphabet=string.ascii_letters + " ()", min_size=1, max_size=30).map(str.strip).filter(bool),
-    st.floats(allow_nan=False, allow_infinity=False, width=32),
-    st.sampled_from(FLOAT_FORMATS),
-    st.integers(min_value=0, max_value=30),
-)
-def test_read_key_value_round_trips(key: str, value: float, fmt: str, indent: int) -> None:
-    """
-    Ensure that `read_key_value` recovers the key and value from which a line was formatted.
-
-    @param key    The key
-    @param value  The value
-    @param fmt    The format of the value
-    @param indent The number of spaces before the key
-    """
-    text = fmt.format(value)
-    read_key, read_value = read_key_value(f"{' ' * indent}{key}= {text}\n")
-    assert read_key == key
-    assert read_value == pytest.approx(float(text), rel=1e-12)
-
-
-@pytest.mark.parametrize(
-    ("line", "key", "value", "unit"),
-    [
-        ("Oxygen fugacity= 2.60827E-37 bars", "Oxygen fugacity", 2.60827e-37, "bars"),
-        ("   Pressure=   300.00     bars (data file reference curve value)\n", "Pressure", 300.0, "bars"),
-        ("Solvent fraction= 0.93046 kg.H2O/kg.sol", "Solvent fraction", 0.93046, "kg.H2O/kg.sol"),
-    ],
-)
-def test_read_key_value_unit(line: str, key: str, value: float, unit: str) -> None:
-    """
-    Ensure that `read_key_value_unit` splits a line into a key, a value and a unit, ignoring trailing text.
-
-    @param line  The line to read
-    @param key   The expected key
-    @param value The expected value
-    @param unit  The expected unit
-    """
-    read_key, read_value, read_unit = read_key_value_unit(line)
-    assert read_key == key
-    assert read_value == pytest.approx(value, rel=1e-12)
-    assert read_unit == unit
-
-
-def test_read_key_value_unit_rejects_missing_unit() -> None:
-    """Ensure that `read_key_value_unit` raises a `ValueError` if the value has no unit."""
-    with pytest.raises(ValueError, match="values to unpack"):
-        _ = read_key_value_unit("Pressure= 300.00")
-
-
-@pytest.mark.parametrize(
-    ("line", "name", "units", "value"),
-    [
-        ("  Activity of water= 0.98698\n", "Activity of water", None, 0.98698),
-        ("Activity of water= 0.98698", "Activity of water", [], 0.98698),
-        ("Temperature= 25.50 C", "Temperature", ["c"], 25.5),
-        ("Ionic strength (I)= 1.2E-01 molal", "Ionic strength (I)", ["molal"], 0.12),
-        ("Solvent mass= 1000.0 g", "Solvent mass", ["grams", "gram", "g"], 1000.0),
-    ],
-)
-def test_read_basic_property(line: str, name: str, units: list[str] | None, value: float) -> None:
-    """
-    Ensure that `read_basic_property` reads the value of a named property, checking its unit case-insensitively.
-
-    @param line  The line to read
-    @param name  The name of the property
-    @param units The accepted units, in lower case, or `None` for a property without a unit
-    @param value The expected value
-    """
-    assert read_basic_property(line, name, units=units) == pytest.approx(value, rel=1e-12)
-
-
-@pytest.mark.parametrize(
-    ("line", "name", "units", "message"),
-    [
-        ("Activity of water= 0.98698", "Mole fraction of water", None, "expected Mole fraction of water entry"),
-        ("Activity of water 0.98698", "Activity of water", None, "expected Activity of water entry"),
-        ("Temperature= 25.50 K", "Temperature", ["c"], "expected Temperature in c"),
-        ("Solvent mass= 1.0 kg", "Solvent mass", ["grams", "g"], "expected Solvent mass in grams"),
-    ],
-)
-def test_read_basic_property_rejects_mismatches(line: str, name: str, units: list[str] | None, message: str) -> None:
-    """
-    Ensure that `read_basic_property` raises a `ParserError` if the name or the unit does not match.
-
-    @param line    The line to read
-    @param name    The name of the property
-    @param units   The accepted units
-    @param message The expected error message
-    """
-    with pytest.raises(ParserError, match=re.escape(message)):
-        _ = read_basic_property(line, name, units=units)
 
 
 TABLE = [
@@ -301,36 +172,253 @@ def test_read_basic_table_round_trips(rows: dict[str, list[float]], fmt: str) ->
         assert [table[name][c] for c in "abc"] == pytest.approx([float(t) for t in row], rel=1e-12)
 
 
-def test_read_log_property() -> None:
-    """Ensure that `read_log_property` reads a property and its logarithm from consecutive lines."""
-    lines = [
-        "\n",
-        "                    Oxygen fugacity= 2.60827E-37 bars\n",
-        "                Log oxygen fugacity= -36.584\n",
-    ]
-    value, log_value = read_log_property(lines, 1, "Oxygen fugacity", units=["bars"])
-    assert value == pytest.approx(2.60827e-37, rel=1e-12)
-    assert log_value == pytest.approx(-36.584)
+@pytest.mark.parametrize(
+    ("lines", "start", "stop"),
+    [
+        ([" a= 1\n", "\n", " b= 2 bars\n", " text\n", " c= 3\n"], 0, 3),
+        ([" a= 1\n", "\n", " b= 2 bars\n", " text\n", " c= 3\n"], 1, 3),
+        ([" a= 1\n", "\n", " b= 2 bars\n", " text\n", " c= 3\n"], 3, 3),
+        ([" a= 1\n", "\n", " b= 2 bars\n", " text\n", " c= 3\n"], 4, 5),
+        ([" a= 1\n", "   \n", "\n"], 0, 3),
+        ([" a= 1\n"], 1, 1),
+        ([], 0, 0),
+    ],
+    ids=["from-first", "from-blank", "at-text", "to-end", "trailing-blanks", "at-end", "empty"],
+)
+def test_block_end(lines: list[str], start: int, stop: int) -> None:
+    """
+    Ensure that `block_end` finds the end of the run of blank and `=` lines starting at `start`.
+
+    @param lines The lines
+    @param start The index at which the block starts
+    @param stop  The expected index one past the end of the block
+    """
+    assert block_end(lines, start) == stop
+
+
+## Kinds of line, for `test_block_end_stops_at_first_other_line`.
+LINE_KINDS = {"property": " Activity of water= 0.98698\n", "blank": "\n", "other": " The above data have meaning.\n"}
+
+
+@given(st.lists(st.sampled_from(list(LINE_KINDS))), st.integers(min_value=0, max_value=20))
+def test_block_end_stops_at_first_other_line(kinds: list[str], start: int) -> None:
+    """
+    Ensure that `block_end` returns the index of the first line at or after `start` that is neither blank nor has `=`.
+
+    @param kinds The kind of each line
+    @param start The index at which the block starts
+    """
+    start = min(start, len(kinds))
+    expected = next((i for i in range(start, len(kinds)) if kinds[i] == "other"), len(kinds))
+    assert block_end([LINE_KINDS[kind] for kind in kinds], start) == expected
+
+
+## The conditions as `echox` writes them for `jpres3 = 2`, with a preceding line and a trailing table.
+CONDITIONS = [
+    " calculated using the B-dot equation.\n",
+    " Temperature=  25.50 C\n",
+    "\n",
+    " jpres3=    2 (Pressure option switch)\n",
+    "\n",
+    "   Pressure=   500.00     bars (specified value)\n",
+    "   Data file reference curve pressure=   1.0132     bars\n",
+    "   Pressure difference=   498.99     bars\n",
+    "\n",
+    " Species       Molality\n",
+    " Pressure=   1.0 bars\n",
+]
+
+PRESSURES = [
+    Property("pressure", "Pressure", ["bar", "bars"]),
+    Property("pressure_difference", "Pressure difference", ["bar", "bars"]),
+    Property("temperature", "Temperature", ["c"]),
+    Property("reference_curve_pressure", "Data file reference curve pressure", ["bar", "bars"]),
+]
+
+
+def properties_section(lines: list[str], start: int = 100) -> Section:
+    """
+    Build a section of the given lines.
+
+    @param lines The lines of the section
+    @param start The index of the section's first line in the file
+
+    @return The section
+    """
+    return Section(Header(pattern="A"), start, lines)
+
+
+def test_read_properties_block() -> None:
+    """Ensure that `read_properties_block` reads properties by name, in any order, up to the end of the block."""
+    output = read_properties_block(properties_section(CONDITIONS), 1, PRESSURES)
+    assert output == {
+        "temperature": pytest.approx(25.5),
+        "pressure": pytest.approx(500.0),
+        "reference_curve_pressure": pytest.approx(1.0132),
+        "pressure_difference": pytest.approx(498.99),
+    }
+    assert all(isinstance(value, np.float64) for value in output.values())
+
+
+def test_read_properties_block_omits_absent_properties() -> None:
+    """Ensure that `read_properties_block` leaves out requested properties that are not in the block."""
+    props = [*PRESSURES, Property("density", "Solution density", ["g/ml"])]
+    assert "density" not in read_properties_block(properties_section(CONDITIONS), 1, props)
+
+
+def test_read_properties_block_ignores_lines_after_block() -> None:
+    """Ensure that `read_properties_block` does not read a property that follows the end of the block."""
+    output = read_properties_block(properties_section(CONDITIONS[:5] + CONDITIONS[9:]), 1, PRESSURES)
+    assert output == {"temperature": pytest.approx(25.5)}
 
 
 @pytest.mark.parametrize(
-    ("lines", "name", "message"),
-    [
-        (["Activity of water= 0.98698", "Log activity of water= -5.7E-03"], "", "expected name to be a non-empty"),
-        (["Activity of water= 0.98698", "Log mole fraction of water= -5.7E-03"], "Activity of water", "expected Log"),
-        (["Mole fraction of water= 0.98", "Log mole fraction of water= -5.7E-03"], "Activity of water", "expected"),
-    ],
+    ("stop", "expected"),
+    [(5, {"temperature"}), (7, {"temperature", "pressure", "reference_curve_pressure"}), (11, set())],
+    ids=["before-pressure", "partway", "to-end"],
 )
-def test_read_log_property_rejects_mismatches(lines: list[str], name: str, message: str) -> None:
+def test_read_properties_block_with_stop(stop: int, expected: set[str]) -> None:
     """
-    Ensure that `read_log_property` raises a `ParserError` for an empty name or mismatched lines.
+    Ensure that `read_properties_block` reads up to, but not including, an explicit `stop`.
 
-    @param lines   The lines to read
-    @param name    The name of the property
-    @param message The start of the expected error message
+    Reading to the end of the section reads the stray `Pressure=` after the table, which duplicates the first.
+
+    @param stop     The index one past the last line to read
+    @param expected The keys expected to be read, or the empty set if reading should raise a duplicate error
+    """
+    section = properties_section(CONDITIONS)
+    if not expected:
+        with pytest.raises(ParserError, match=re.escape("duplicate Pressure entry at line 111")):
+            _ = read_properties_block(section, 1, PRESSURES, stop=stop)
+    else:
+        assert set(read_properties_block(section, 1, PRESSURES, stop=stop)) == expected
+
+
+def test_read_properties_block_rejects_stop_past_section() -> None:
+    """Ensure that `read_properties_block` raises a `ParserError` if `stop` is past the end of the section."""
+    with pytest.raises(ParserError, match=re.escape("property block stop overruns the section length at line 102")):
+        _ = read_properties_block(properties_section(CONDITIONS), 1, PRESSURES, stop=len(CONDITIONS) + 1)
+
+
+@pytest.mark.parametrize(
+    ("line", "prop", "value"),
+    [
+        (" Temperature=  25.50 C\n", Property("t", "Temperature", ["c"]), 25.5),
+        (
+            "   Pressure=   1.0132     bars (data file reference curve value)\n",
+            Property("p", "Pressure", ["bars"]),
+            1.0132,
+        ),
+        ("         Abar = 0.5\n", Property("abar", "Abar"), 0.5),
+        ("   Log oxygen fugacity= -36.584\n", Property("f", "Log oxygen fugacity"), -36.584),
+        ("   Oxygen fugacity= 2.60827E-37 bars\n", Property("f", "Oxygen fugacity"), 2.60827e-37),
+        ("   Oxygen fugacity= 2.60827-137 bars\n", Property("f", "Oxygen fugacity", ["bars"]), 2.60827e-137),
+        ("   Solution density= 1.04760 g/mL\n", Property("d", "Solution density", ["g/ml"]), 1.0476),
+    ],
+    ids=["unit", "trailing-text", "space-before-equals", "no-unit", "unit-unchecked", "fortran-exponent", "mixed-case"],
+)
+def test_read_properties_block_reads_line(line: str, prop: Property, value: float) -> None:
+    """
+    Ensure that `read_properties_block` reads a property's value, matching its unit case-insensitively.
+
+    @param line  The line of the property
+    @param prop  The property
+    @param value The expected value
+    """
+    output = read_properties_block(properties_section([line]), 0, [prop])
+    assert output == {prop.key: pytest.approx(value, rel=1e-12)}
+
+
+def test_read_properties_block_distinguishes_units() -> None:
+    """Ensure that `read_properties_block` tells apart properties with the same name by their units."""
+    lines = ["                                TDS=  1000.0 mg/L\n", "                                TDS=  1.0 g/L\n"]
+    props = [Property("tds_g", "TDS", ["g/l"]), Property("tds_mg", "TDS", ["mg/l"])]
+    assert read_properties_block(properties_section(lines), 0, props) == {
+        "tds_mg": pytest.approx(1000.0),
+        "tds_g": pytest.approx(1.0),
+    }
+
+
+@pytest.mark.parametrize(
+    ("lines", "props", "message"),
+    [
+        (
+            [" Temperature=  25.50 K\n"],
+            [Property("t", "Temperature", ["c"])],
+            "expected Temperature in ['c'] at line 101",
+        ),
+        (
+            [" Temperature=  25.50\n"],
+            [Property("t", "Temperature", ["c"])],
+            "expected Temperature in ['c'] at line 101",
+        ),
+        (
+            ["\n", " TDS=  1.0 kg/L\n"],
+            [Property("a", "TDS", ["mg/l", "g/l"]), Property("b", "TDS", ["g/l", "kg/m3"])],
+            "expected TDS in ['mg/l', 'g/l', 'kg/m3'] at line 102",
+        ),
+        (
+            [" Temperature=  25.50 C\n", "\n", " Temperature=  30.00 C\n"],
+            [Property("t", "Temperature", ["c"])],
+            "duplicate Temperature entry at line 103",
+        ),
+    ],
+    ids=["wrong-unit", "missing-unit", "units-of-all-properties", "duplicate"],
+)
+def test_read_properties_block_rejects_lines(lines: list[str], props: list[Property], message: str) -> None:
+    """
+    Ensure that `read_properties_block` raises a `ParserError`, located by file line, for a wrong unit or a repeat.
+
+    A wrong unit is reported with the accepted units of every property of that name, in order and without repeats.
+
+    @param lines   The lines of the section, which starts at index 100
+    @param props   The properties to read
+    @param message The expected error message
     """
     with pytest.raises(ParserError, match=re.escape(message)):
-        _ = read_log_property(lines, 0, name)
+        _ = read_properties_block(properties_section(lines), 0, props)
+
+
+## Properties for `test_read_properties_block_round_trips`.
+ROUND_TRIP_PROPERTIES = [
+    Property("t", "Temperature", ["c"]),
+    Property("p", "Pressure", ["bars"]),
+    Property("a", "Activity of water"),
+    Property("i", "Ionic strength (I)", ["molal"]),
+    Property("x", "Log activity coefficient of water"),
+]
+
+
+@given(
+    st.permutations(ROUND_TRIP_PROPERTIES).flatmap(
+        lambda props: st.tuples(
+            st.just(props[: len(props) // 2 + 1]),
+            st.lists(st.floats(allow_nan=False, allow_infinity=False, width=32), min_size=5, max_size=5),
+            st.lists(st.integers(min_value=0, max_value=2), min_size=5, max_size=5),
+        )
+    ),
+    st.sampled_from(FLOAT_FORMATS),
+)
+def test_read_properties_block_round_trips(
+    case: tuple[list[Property], list[float], list[int]],
+    fmt: str,
+) -> None:
+    """
+    Ensure that `read_properties_block` recovers the values of properties written in any order, with blank lines.
+
+    @param case The properties written, their values, and the number of blank lines after each
+    @param fmt  The format of the values
+    """
+    props, values, blanks = case
+    lines: list[str] = []
+    expected: dict[str, float] = {}
+    for prop, value, blank in zip(props, values, blanks, strict=False):
+        text = fmt.format(value)
+        unit = f" {prop.units[0]}" if prop.units else ""
+        lines.extend([f"{' ' * 10}{prop.name}= {text}{unit}\n", *["\n"] * blank])
+        expected[prop.key] = float(text)
+    output = read_properties_block(properties_section(lines), 0, ROUND_TRIP_PROPERTIES)
+    assert output == {key: pytest.approx(value, rel=1e-12) for key, value in expected.items()}
 
 
 @pytest.mark.parametrize(

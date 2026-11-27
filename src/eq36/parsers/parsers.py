@@ -7,7 +7,7 @@ import re
 import warnings
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, TypeAlias
+from typing import TYPE_CHECKING, TypeAlias, cast
 
 import numpy as np
 from typing_extensions import TypedDict
@@ -29,35 +29,6 @@ if TYPE_CHECKING:
 
 BLANK_LINE = re.compile(r"^\s*$")
 CAPTURE_HEADER_PATTERN = re.compile(r"^\s*---\s*(.+)\s*---\s*$")
-
-
-def read_key_value(line: str) -> tuple[str, np.float64]:
-    """Read a key value pair."""
-    key, value = line.strip().split("=")
-    return key, field_as_float(value)
-
-
-def read_key_value_unit(line: str) -> tuple[str, np.float64, str]:
-    """Read a key value pair with a unit."""
-    key, value = line.strip().split("=")
-    value, unit, *_ = value.strip().split()
-    return key, field_as_float(value), unit
-
-
-def read_basic_property(line: str, name: str, units: list[str] | None = None) -> np.float64:
-    """Read a basic property."""
-    line = line.strip()
-    if not line.startswith(f"{name}="):
-        msg = f"expected {name} entry"
-        raise ParserError(msg)
-    if units is None or len(units) == 0:
-        _default_key, value = read_key_value(line)
-    else:
-        _default_key, value, unit = read_key_value_unit(line)
-        if unit.lower() not in units:
-            msg = f"expected {name} in {units[0]}"
-            raise ParserError(msg)
-    return value
 
 
 def read_basic_table(
@@ -89,22 +60,6 @@ def read_basic_table(
         raise ParserError(msg, linenum=line_num + 1)
 
     return table
-
-
-def read_log_property(
-    lines: list[str],
-    start: int,
-    name: str,
-    units: list[str] | None = None,
-) -> tuple[np.float64, np.float64]:
-    """Read a log-valued property."""
-    if len(name) == 0:
-        msg = "expected name to be a non-empty string"
-        raise ParserError(msg)
-    log_name = "Log " + name.lower()
-    value = read_basic_property(lines[start], name, units=units)
-    log_value = read_basic_property(lines[start + 1], log_name)
-    return value, log_value
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -151,12 +106,83 @@ class Section:
         return None
 
 
-def read_prolog(section: Section) -> Eq3Output:
+@dataclass(frozen=True, slots=True)
+class Property:
+    """A key-value property."""
+
+    key: str
+    name: str
+    units: list[str] | None = None
+
+
+def block_end(lines: list[str], start: int) -> int:
+    """Find the end of a block of key-value pair properties."""
+    stop = start
+    while stop < len(lines) and (not lines[stop].strip() or "=" in lines[stop]):
+        stop += 1
+    return stop
+
+
+def read_properties_block(
+    section: Section,
+    start: int,
+    props: list[Property],
+    stop: int | None = None,
+) -> dict[str, np.float64]:
+    """Read the properties in a block."""
+    props_by_name: dict[str, list[Property]] = {}
+    for prop in props:
+        props_by_name.setdefault(prop.name, []).append(prop)
+
+    if stop is None:
+        stop = block_end(section.lines, start)
+    elif stop > len(section.lines):
+        msg = "property block stop overruns the section length"
+        raise ParserError(msg, linenum=section.start + start + 1)
+
+    output: dict[str, np.float64] = {}
+    for i in range(start, stop):
+        line = section.lines[i]
+        name, sep, rest = line.strip().partition("=")
+        name = name.strip()
+        if not sep or name not in props_by_name:
+            continue
+        fields = rest.split()
+        unit = fields[1].lower() if len(fields) > 1 else None
+        for prop in props_by_name[name]:
+            if prop.units is None or unit in prop.units:
+                if prop.key in output:
+                    msg = f"duplicate {prop.name} entry"
+                    raise ParserError(msg, linenum=section.start + i + 1)
+                output[prop.key] = field_as_float(fields[0])
+                break
+        else:
+            units = list(dict.fromkeys(u for prop in props_by_name[name] for u in prop.units or []))
+            msg = f"expected {name} in {units!r}"
+            raise ParserError(msg, linenum=section.start + i + 1)
+
+    return output
+
+
+def read_temperature_pressure(section: Section) -> Eq3Output:
     """Read the prolog."""
-    return {
-        "temperature": read_basic_property(section.lines[-8], "Temperature", units=["c"]),
-        "pressure": read_basic_property(section.lines[-3], "Pressure", units=["bars"]),
-    }
+    output: dict[str, np.float64] = {}
+    for i, line in enumerate(reversed(section.lines)):
+        if line.strip().startswith("Temperature"):
+            output.update(
+                **read_properties_block(
+                    section,
+                    len(section.lines) - i - 1,
+                    [
+                        Property("temperature", "Temperature", ["c"]),
+                        Property("pressure", "Pressure", ["bar", "bars"]),
+                        Property("reference_curve_pressure", "Data file reference curve pressure", ["bar", "bars"]),
+                        Property("pressure_difference", "Pressure difference", ["bar", "bars"]),
+                    ],
+                )
+            )
+            break
+    return cast("Eq3Output", output)
 
 
 def read_elemental_composition(section: Section) -> Eq3Output:
@@ -185,19 +211,22 @@ def read_elemental_composition(section: Section) -> Eq3Output:
 
 def read_bulk_properties(section: Section) -> Eq3Output:
     """Read the bulk properties."""
-    i = 0
-    while not section.lines[i].strip().startswith("Oxygen fugacity"):
-        i += 1
-
-    _, log_fo2 = read_log_property(section.lines, i, "Oxygen fugacity", units=["bars", "bar"])
-    _, log_activity_water = read_log_property(section.lines, i + 3, "Activity of water")
-    mole_fraction_water, _ = read_log_property(section.lines, i + 6, "Mole fraction of water")
-
-    return {
-        "log_fo2": log_fo2,
-        "log_activity_water": log_activity_water,
-        "mole_fraction_water": mole_fraction_water,
-    }
+    output: dict[str, np.float64] = {}
+    for start, line in enumerate(section.lines):
+        if line.strip().startswith("Oxygen fugacity"):
+            output.update(
+                **read_properties_block(
+                    section,
+                    start,
+                    [
+                        Property("log_fo2", "Log oxygen fugacity"),
+                        Property("log_activity_water", "Log activity of water"),
+                        Property("mole_fraction_water", "Mole fraction of water"),
+                    ],
+                )
+            )
+            break
+    return cast("Eq3Output", output)
 
 
 def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
@@ -250,10 +279,10 @@ def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  #
 
 
 HEADERS = [
-    Header(pattern="_prolog_", handler=read_prolog),
-    Header(pattern="Pitzer Interaction Coefficient Summary"),
-    Header(pattern="Pitzer Interaction Coefficient Sets"),
-    Header(pattern="Generic Ion Exchange Phase Setup", is_container=True),
+    Header(pattern="_prolog_", handler=read_temperature_pressure),
+    Header(pattern="Pitzer Interaction Coefficient Summary", handler=read_temperature_pressure),
+    Header(pattern="Pitzer Interaction Coefficient Sets", handler=read_temperature_pressure),
+    Header(pattern="Generic Ion Exchange Phase Setup", is_container=True, handler=read_temperature_pressure),
     Header(pattern="Numbers of Phases, Species, and Groups Thereof"),
     Header(pattern="Original Input Constraints"),
     Header(pattern="Input Solid Solution Compositions"),
@@ -301,6 +330,8 @@ class Eq3Output(TypedDict, closed=True, total=False):
 
     temperature: np.float64
     pressure: np.float64
+    reference_curve_pressure: np.float64 | None
+    pressure_difference: np.float64 | None
     ph: np.float64
     log_fo2: np.float64
     log_activity_water: np.float64

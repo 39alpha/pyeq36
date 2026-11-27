@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import CAPTURE_HEADER_PATTERN, HEADERS, parse_eq3, split_sections
+from eq36.parsers.parsers import (
+    CAPTURE_HEADER_PATTERN,
+    HEADERS,
+    Header,
+    Section,
+    parse_eq3,
+    read_temperature_pressure,
+    split_sections,
+)
 
 DATA_DIR = Path(__file__).parent.parent / "data" / "parsers"
 
@@ -16,20 +25,6 @@ OUTPUTS = sorted(path.relative_to(DATA_DIR).as_posix() for path in DATA_DIR.rglo
 
 MULTIPLE_PROBLEMS = {"eq36/eq3nr/cmp/bo3bufs.3o", "eq36/eq3nr/ymp/bo3bufs.3o"}
 """Files with more than one problem, which `split_sections` does not support."""
-
-PROLOG_ENDS_EARLY = {
-    *(
-        f"eq36/eq3nr/{db}/{name}.3o"
-        for db in ("cmp", "ymp")
-        for name in ("sw2vxch", "swg1sx", "swv1sx", "swv1sxca", "swv2sx")
-    ),
-    "eq36/eq3nr/hmw/canshbr.3o",
-    "eq36/eq3nr/hmw/swv1sxk.3o",
-}
-"""
-Files in which a known header (ion exchange setup or Pitzer tables) ends the prolog before the temperature and pressure.
-"""
-
 
 ALWAYS_PRINTED = {
     "Numbers of Phases, Species, and Groups Thereof",
@@ -124,10 +119,7 @@ def test_split_sections_finds_epilog(output: str) -> None:
 
 @pytest.mark.parametrize(
     "output",
-    outputs(
-        (MULTIPLE_PROBLEMS, "multiple problems"),
-        (PROLOG_ENDS_EARLY, "the prolog ends before the temperature and pressure"),
-    ),
+    outputs((MULTIPLE_PROBLEMS, "multiple problems")),
 )
 def test_parse_eq3(output: str) -> None:
     """
@@ -139,3 +131,107 @@ def test_parse_eq3(output: str) -> None:
     assert {"temperature", "pressure", "elements", "log_fo2", "log_activity_water", "mole_fraction_water"} <= set(
         parsed
     )
+
+
+## The line of an EQ3 output giving the temperature, in C
+TEMPERATURE_LINE = re.compile(r"^ Temperature=\s*(\S+) C$")
+
+## The line of an EQ3 output giving the pressure, in bars
+PRESSURE_LINE = re.compile(r"^\s+Pressure=\s*(\S+)\s+bars")
+
+
+@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+def test_parse_eq3_reads_temperature_and_pressure(output: str) -> None:
+    """
+    Ensure that `parse_eq3` reads the temperature and pressure that EQ3NR echoes before the body of the output.
+
+    The expected values are taken from the only `Temperature=` and `Pressure=` lines of the file.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    parsed = parse_eq3(DATA_DIR / output)
+
+    lines = read_lines(output)
+    temperatures = [float(m[1]) for line in lines if (m := TEMPERATURE_LINE.match(line))]
+    pressures = [float(m[1]) for line in lines if (m := PRESSURE_LINE.match(line))]
+    assert len(temperatures) == 1
+    assert len(pressures) == 1
+    assert parsed.get("temperature") == pytest.approx(temperatures[0])
+    assert parsed.get("pressure") == pytest.approx(pressures[0])
+
+
+def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
+    """
+    Build the end of the section before `Numbers of Phases, Species, and Groups Thereof`, as `echox` writes it.
+
+    @param jpres3         The pressure option
+    @param pressure_lines The lines that `echox` writes for the pressure, which depend on `jpres3`
+
+    @return The lines, with a temperature of 25.50 C
+    """
+    return [
+        " The activity coefficients of aqueous species will be\n",
+        " calculated using the B-dot equation.\n",
+        "\n",
+        "\n",
+        " Temperature=  25.50 C\n",
+        "\n",
+        "\n",
+        f" jpres3=    {jpres3} (Pressure option switch)\n",
+        "\n",
+        *pressure_lines,
+        "\n",
+        "\n",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("lines", "pressures"),
+    [
+        (
+            conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n"),
+            {"pressure": 1.0132},
+        ),
+        (
+            conditions(
+                1,
+                "   Pressure=   1.0132     bars (1.013-bar/steam-saturation curve value)\n",
+                "   Data file reference curve pressure=   1.0132     bars\n",
+                "   Pressure difference=   0.0000     bars\n",
+            ),
+            {"pressure": 1.0132, "reference_curve_pressure": 1.0132, "pressure_difference": 0.0},
+        ),
+        (
+            conditions(
+                2,
+                "   Pressure=   500.00     bars (specified value)\n",
+                "   Data file reference curve pressure=   1.0132     bars\n",
+                "   Pressure difference=   498.99     bars\n",
+            ),
+            {"pressure": 500.0, "reference_curve_pressure": 1.0132, "pressure_difference": 498.99},
+        ),
+    ],
+    ids=["jpres3=0", "jpres3=1", "jpres3=2"],
+)
+def test_read_temperature_pressure(lines: list[str], pressures: dict[str, float]) -> None:
+    """
+    Ensure that `read_temperature_pressure` reads the temperature and pressures for each pressure option.
+
+    The reference curve pressure and the pressure difference are only printed when the pressure is not the reference
+    curve value, i.e. when `jpres3` is nonzero.
+
+    @param lines     The lines of the section
+    @param pressures The expected pressures, in bars, by key
+    """
+    section = Section(Header(pattern="_prolog_"), 0, lines)
+    expected = {"temperature": 25.5, **pressures}
+    assert read_temperature_pressure(section) == {key: pytest.approx(value) for key, value in expected.items()}
+
+
+def test_read_temperature_pressure_of_other_sections() -> None:
+    """Ensure that `read_temperature_pressure` reads nothing from a section without the temperature and pressure."""
+    lines = [
+        "           --- Pitzer Interaction Coefficient Sets ---\n",
+        *(f" line {i}\n" for i in range(10)),
+    ]
+    assert read_temperature_pressure(Section(Header(pattern="Pitzer Interaction Coefficient Sets"), 0, lines)) == {}
