@@ -4,12 +4,10 @@ from __future__ import annotations
 
 import io
 import re
-import warnings
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeAlias, cast
 
-import numpy as np
 from typing_extensions import TypedDict
 
 from eq36.parsers.exceptions import ParserError
@@ -17,6 +15,8 @@ from eq36.parsers.utils import field_as_float
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    import numpy as np
 
     from eq36.parsers.models import (
         AqueousSpecies,
@@ -156,15 +156,12 @@ def read_basic_table(
     column_names: list[str],
     row_names: list[str] | None = None,
     stop: int | None = None,
-) -> dict[str, dict[str, np.float64]]:
+) -> tuple[int, dict[str, dict[str, np.float64]]]:
     """Read a table of values."""
     table: dict[str, dict[str, np.float64]] = {}
 
-    if stop is None:
-        stop = block_end(section.lines, start)
-    elif stop > len(section.lines):
-        msg = "basic table block stop overruns the section length"
-        raise ParserError(msg, linenum=section.start + start + 1)
+    end = block_end(section.lines, start)
+    stop = end if stop is None else min(stop, end)
 
     if row_names is not None and stop - start != len(row_names):
         msg = f"expected {len(row_names)} rows, got {stop - start}"
@@ -184,7 +181,7 @@ def read_basic_table(
         msg = f"expected {len(row_names)} rows, got {len(table)}"
         raise ParserError(msg, linenum=section.start + start + 1)
 
-    return table
+    return stop, table
 
 
 def read_prolog(section: Section) -> Eq3Output:
@@ -208,11 +205,17 @@ def read_prolog(section: Section) -> Eq3Output:
     return cast("Eq3Output", output)
 
 
-def read_elemental_composition(section: Section) -> Eq3Output:
-    """Read elemental compositions."""
+def read_elements_table(
+    section: Section, key: str, *, start: int | None = None, stop: int | None = None
+) -> tuple[int, list[Element]]:
+    """Read an elemental composition table."""
+    start = start if start is not None else 0
+    stop = stop if stop is not None else len(section.lines)
+
     table: dict[str, dict[str, np.float64]] = {}
-    for i, line in enumerate(section.lines):
-        if line.strip().startswith("Element"):
+    for i in range(start, stop):
+        line = section.lines[i].strip()
+        if line.strip().startswith(key):
             if i + 2 >= len(section.lines):
                 msg = "no elements table data found"
                 raise ParserError(msg, linenum=section.start + i + 1)
@@ -230,27 +233,60 @@ def read_elemental_composition(section: Section) -> Eq3Output:
                     msg = "unexpected table width"
                     raise ParserError(msg, linenum=section.start + i + 1)
 
-            table = read_basic_table(section, i + 2, columns)
+            stop, table = read_basic_table(section, i + 2, columns, stop=stop)
             if not table:
                 msg = "no elements table data found"
                 raise ParserError(msg, linenum=section.start + i + 1)
-            break
 
-    elements: list[Element] = []
-    with warnings.catch_warnings():
-        warnings.filterwarnings("ignore", category=RuntimeWarning)
-        for name, props in table.items():
-            elements.append(
+            return stop, [
                 Element(
                     name=name,
                     concentration=props.get("concentration"),
-                    mass_fraction=props["mass_fraction"] * np.float64(1e-6),
+                    mass_fraction=props["mass_fraction"],
                     molarity=props.get("molarity"),
                     molality=props["molality"],
                 )
-            )
+                for name, props in table.items()
+            ]
 
-    return {"elements": elements}
+    msg = "section does not contain an elements table"
+    raise ParserError(msg, linenum=section.start + start + 1)
+
+
+def read_elemental_composition(section: Section) -> Eq3Output:
+    """Read elemental compositions."""
+    _, elements = read_elements_table(section, "Element")
+    return {"elemental_composition": elements}
+
+
+def read_numerical_composition(section: Section) -> Eq3Output:
+    """Read numerical compositions."""
+    _, elements = read_elements_table(section, "Species")
+    return {"numerical_composition": elements}
+
+
+def read_sensible_composition(section: Section) -> Eq3Output:
+    """Read sensible composition."""
+    end_elements, elements = read_elements_table(section, "Species")
+
+    output: dict[str, object] = {"sensible_composition": elements}
+    for start in range(end_elements, len(section.lines)):
+        line = section.lines[start]
+        if line.strip().startswith("Oxygen fugacity"):
+            output.update(
+                **read_properties_block(
+                    section,
+                    start,
+                    [
+                        Property("log_fo2", "Log oxygen fugacity"),
+                        Property("log_activity_water", "Log activity of water"),
+                        Property("mole_fraction_water", "Mole fraction of water"),
+                    ],
+                )
+            )
+            break
+
+    return cast("Eq3Output", output)
 
 
 def read_bulk_properties(section: Section) -> Eq3Output:
@@ -325,8 +361,8 @@ def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  #
 HEADERS = [
     Header(pattern="_prolog_", is_container=True, handler=read_prolog),
     Header(pattern="Elemental Composition of the Aqueous Solution", handler=read_elemental_composition),
-    Header(pattern="Numerical Composition of the Aqueous Solution"),
-    Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_bulk_properties),
+    Header(pattern="Numerical Composition of the Aqueous Solution", handler=read_numerical_composition),
+    Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_sensible_composition),
     Header(pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"]),
     Header(pattern="HCO3-CO3-OH Total Alkalinity"),
     Header(pattern="Extended Total Alkalinity"),
@@ -376,7 +412,9 @@ class Eq3Output(TypedDict, closed=True, total=False):
     solvent_mass: np.float64
     solution_mass: np.float64
     tds: np.float64
-    elements: list[Element]
+    elemental_composition: list[Element]
+    numerical_composition: list[Element]
+    sensible_composition: list[Element]
     aqueous_species: list[AqueousSpecies]
     pure_solids: list[PureSolid]
     solid_solutions: list[SolidSolution]

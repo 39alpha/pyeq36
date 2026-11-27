@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 import pytest
@@ -17,9 +19,17 @@ from eq36.parsers.parsers import (
     Section,
     parse_eq3,
     read_elemental_composition,
+    read_elements_table,
+    read_numerical_composition,
     read_prolog,
+    read_sensible_composition,
     split_sections,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from eq36.parsers.parsers import Eq3Output
 
 DATA_DIR = Path(__file__).parent.parent / "data" / "parsers"
 
@@ -127,9 +137,16 @@ def test_parse_eq3(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     parsed = parse_eq3(DATA_DIR / output)
-    assert {"temperature", "pressure", "elements", "log_fo2", "log_activity_water", "mole_fraction_water"} <= set(
-        parsed
-    )
+    assert {
+        "temperature",
+        "pressure",
+        "elemental_composition",
+        "numerical_composition",
+        "sensible_composition",
+        "log_fo2",
+        "log_activity_water",
+        "mole_fraction_water",
+    } <= set(parsed)
 
 
 ## The line of an EQ3 output giving the temperature, in C
@@ -273,39 +290,133 @@ def test_read_prolog_without_conditions() -> None:
     assert read_prolog(Section(Header(pattern="_prolog_"), 0, PROLOG_SUBSECTIONS)) == {}
 
 
-## The header of the elemental composition section
-ELEMENTAL_HEADER = "           --- Elemental Composition of the Aqueous Solution ---\n"
+@dataclass(frozen=True)
+class Composition:
+    """A composition section of an EQ3 output, i.e. elemental, numerical or sensible."""
 
-## The column headers of the elemental composition table, with and without a known density
-ELEMENTAL_COLUMNS = {
-    "density": "   Element        mg/L       mg/kg.sol    Molarity     Molality\n",
-    "no-density": "   Element      mg/kg.sol    Molality\n",
+    ## The key of the composition in the output
+    key: str
+    ## The text of the section's header
+    header: str
+    ## The label of the first column of the table
+    label: str
+    ## The handler of the section
+    handler: Callable[[Section], Eq3Output]
+    ## The names of the rows in the example tables
+    names: tuple[str, str, str]
+
+
+COMPOSITIONS = {
+    composition.key: composition
+    for composition in [
+        Composition(
+            "elemental_composition",
+            "Elemental Composition of the Aqueous Solution",
+            "Element",
+            read_elemental_composition,
+            ("O", "Cl", "Fe"),
+        ),
+        Composition(
+            "numerical_composition",
+            "Numerical Composition of the Aqueous Solution",
+            "Species",
+            read_numerical_composition,
+            ("H2O", "Cl-", "Fe+++"),
+        ),
+        Composition(
+            "sensible_composition",
+            "Sensible Composition of the Aqueous Solution",
+            "Species",
+            read_sensible_composition,
+            ("Al+++", "Cl-", "O2(aq)"),
+        ),
+    ]
 }
 
-## The rows of the elemental composition table, with and without a known density
-ELEMENTAL_ROWS = {
-    "density": [
-        "     O         9.04732E+05  8.63639E+05  5.65479E+01  5.80138E+01\n",
-        "     Cl        0.00000E+00  0.00000E+00  0.00000E+00  0.00000E+00\n",
-        "     Fe        1.14044E+04  1.08864E+04  2.04207E-01  2.09501E-01\n",
-    ],
-    "no-density": [
-        "     O         8.63639E+05  5.80138E+01\n",
-        "     Cl        0.00000E+00  0.00000E+00\n",
-        "     Fe        1.08864E+04  2.09501E-01\n",
-    ],
-}
+## The values in mg/L, mg/kg.sol, molarity and molality of the rows of the example tables
+ROW_VALUES = [
+    (9.04732e5, 8.63639e5, 5.65479e1, 5.80138e1),
+    (0.0, 0.0, 0.0, 0.0),
+    (1.14044e4, 1.08864e4, 2.04207e-1, 2.09501e-1),
+]
+
+LAYOUTS = ["density", "no-density"]
+"""The layouts of a composition table: with all four columns, or without the mg/L and molarity (unknown density)."""
 
 
-def elemental_section(*lines: str) -> Section:
+def header_text(text: str) -> str:
     """
-    Build an elemental composition section, starting at index 100, from the lines after its header.
+    Format a section header as EQ3NR writes it.
 
-    @param lines The lines after the header
+    @param text The text of the header
+
+    @return The header line
+    """
+    return f"           --- {text} ---\n"
+
+
+def column_header(composition: Composition, layout: str) -> str:
+    """
+    Format the column header of a composition table, as `prteca`, `prtnca` and `prtsca` write it.
+
+    @param composition The composition
+    @param layout      The layout of the table
+
+    @return The column header line
+    """
+    if layout == "density":
+        return f"   {composition.label:<24}mg/L       mg/kg.sol    Molarity     Molality\n"
+    return f"   {composition.label:<22}mg/kg.sol    Molality\n"
+
+
+def rows(composition: Composition, layout: str) -> list[str]:
+    """
+    Format the rows of an example composition table.
+
+    @param composition The composition
+    @param layout      The layout of the table
+
+    @return The row lines
+    """
+    lines: list[str] = []
+    for name, values in zip(composition.names, ROW_VALUES, strict=True):
+        columns = values if layout == "density" else (values[1], values[3])
+        lines.append(f" {name:<24} " + " ".join(f"{value:.5E}" for value in columns) + "\n")
+    return lines
+
+
+def expected_elements(composition: Composition, layout: str) -> list[Element]:
+    """
+    Build the elements of an example composition table.
+
+    @param composition The composition
+    @param layout      The layout of the table
+
+    @return The elements, with the concentration and molarity `None` if the density is unknown
+    """
+    density = layout == "density"
+    return [
+        Element(
+            name,
+            np.float64(mg_l) if density else None,
+            np.float64(mg_kg),
+            np.float64(molarity) if density else None,
+            np.float64(molality),
+        )
+        for name, (mg_l, mg_kg, molarity, molality) in zip(composition.names, ROW_VALUES, strict=True)
+    ]
+
+
+def composition_section(composition: Composition, *lines: str) -> Section:
+    """
+    Build a composition section, starting at index 100, from the lines after its header.
+
+    @param composition The composition
+    @param lines       The lines after the header
 
     @return The section
     """
-    return Section(Header(pattern="Elemental Composition of the Aqueous Solution"), 100, [ELEMENTAL_HEADER, *lines])
+    return Section(Header(pattern=composition.header), 100, [header_text(composition.header), *lines])
 
 
 def assert_element_matches(element: Element, expected: Element) -> None:
@@ -325,111 +436,180 @@ def assert_element_matches(element: Element, expected: Element) -> None:
             assert value == pytest.approx(expected_value, rel=1e-12), field
 
 
-## The elements in `ELEMENTAL_ROWS`, with and without a known density
-ELEMENTS = {
-    "density": [
-        Element("O", np.float64(9.04732e5), np.float64(0.863639), np.float64(56.5479), np.float64(58.0138)),
-        Element("Cl", np.float64(0.0), np.float64(0.0), np.float64(0.0), np.float64(0.0)),
-        Element("Fe", np.float64(1.14044e4), np.float64(1.08864e-2), np.float64(0.204207), np.float64(0.209501)),
-    ],
-    "no-density": [
-        Element("O", None, np.float64(0.863639), None, np.float64(58.0138)),
-        Element("Cl", None, np.float64(0.0), None, np.float64(0.0)),
-        Element("Fe", None, np.float64(1.08864e-2), None, np.float64(0.209501)),
-    ],
-}
-
-
-@pytest.mark.parametrize("layout", ["density", "no-density"])
-def test_read_elemental_composition(layout: str) -> None:
+def assert_elements_match(elements: list[Element], expected: list[Element]) -> None:
     """
-    Ensure that `read_elemental_composition` reads the table whether or not the density, and so molarity, is known.
+    Assert that a list of elements matches the expected elements, in order.
 
-    The concentration (mg/L) and molarity are only printed when the density is known, and are otherwise `None`. The
-    mass fraction is converted from mg/kg.sol.
-
-    @param layout The layout of the table, `"density"` with four columns or `"no-density"` with two
+    @param elements The elements
+    @param expected The expected elements
     """
-    section = elemental_section("\n", ELEMENTAL_COLUMNS[layout], "\n", *ELEMENTAL_ROWS[layout], "\n")
-    output = read_elemental_composition(section)
-    assert "elements" in output
-    elements = output["elements"]
-    assert len(elements) == len(ELEMENTS[layout])
-    for element, expected in zip(elements, ELEMENTS[layout], strict=True):
-        assert_element_matches(element, expected)
+    assert [element.name for element in elements] == [element.name for element in expected]
+    for element, expected_element in zip(elements, expected, strict=True):
+        assert_element_matches(element, expected_element)
 
 
-def test_read_elemental_composition_without_table() -> None:
-    """Ensure that `read_elemental_composition` reads no elements from a section without the table."""
-    assert read_elemental_composition(elemental_section("\n", " Some other text.\n", "\n")) == {"elements": []}
+@pytest.mark.parametrize("layout", LAYOUTS)
+@pytest.mark.parametrize("key", list(COMPOSITIONS))
+def test_read_composition(key: str, layout: str) -> None:
+    """
+    Ensure that each composition handler reads its table, whether or not the density, and so molarity, is known.
+
+    The mg/L concentration and the molarity are only printed when the density is known, and are otherwise `None`. The
+    values are as printed, e.g. the mass fraction is in mg/kg.sol.
+
+    @param key    The key of the composition
+    @param layout The layout of the table
+    """
+    composition = COMPOSITIONS[key]
+    lines = ["\n", column_header(composition, layout), "\n", *rows(composition, layout), "\n", " A note.\n"]
+    output = cast("dict[str, object]", composition.handler(composition_section(composition, *lines)))
+    assert key in output
+    assert_elements_match(cast("list[Element]", output[key]), expected_elements(composition, layout))
+
+
+## The bulk properties that follow the sensible composition table, abridged
+BULK_PROPERTIES = [
+    "   The above data have physical significance, but some may be\n",
+    "   inconsistent with certain analytical methods or reporting schemes.\n",
+    "\n",
+    "\n",
+    "\n",
+    "                    Oxygen fugacity= 2.60827E-37 bars\n",
+    "                Log oxygen fugacity= -36.584\n",
+    "\n",
+    "                  Activity of water= 0.98698\n",
+    "              Log activity of water= -5.69361E-03\n",
+    "\n",
+    "             Mole fraction of water= 0.98506\n",
+    "         Log mole fraction of water= -6.53809E-03\n",
+    "\n",
+]
+
+
+def test_read_sensible_composition_reads_bulk_properties() -> None:
+    """Ensure that `read_sensible_composition` reads the bulk properties that follow the table."""
+    composition = COMPOSITIONS["sensible_composition"]
+    lines = ["\n", column_header(composition, "density"), "\n", *rows(composition, "density"), "\n", *BULK_PROPERTIES]
+    output = read_sensible_composition(composition_section(composition, *lines))
+    assert output.get("log_fo2") == pytest.approx(-36.584)
+    assert output.get("log_activity_water") == pytest.approx(-5.69361e-3)
+    assert output.get("mole_fraction_water") == pytest.approx(0.98506)
+
+
+@pytest.mark.parametrize("key", list(COMPOSITIONS))
+def test_read_composition_without_table(key: str) -> None:
+    """
+    Ensure that each composition handler raises a `ParserError`, located at the section's first line, without a table.
+
+    @param key The key of the composition
+    """
+    composition = COMPOSITIONS[key]
+    with pytest.raises(ParserError, match=re.escape("section does not contain an elements table at line 101")):
+        _ = composition.handler(composition_section(composition, "\n", " Some other text.\n", "\n"))
+
+
+def malformed_table(case: str, composition: Composition) -> tuple[str, ...]:
+    """
+    Build the lines after the header of a composition section with a malformed table.
+
+    @param case        The kind of malformation
+    @param composition The composition
+
+    @return The lines
+    """
+    columns = column_header(composition, "density")
+    table_rows = rows(composition, "density")
+    return {
+        "no-rows": ("\n", columns, "\n"),
+        "ends-at-header": ("\n", columns),
+        "empty-table": ("\n", columns, "\n", "\n"),
+        "no-blank-line": ("\n", columns, *table_rows),
+        "unknown-columns": ("\n", f"   {composition.label}  mg/L  mg/kg.sol  Molality\n", "\n", *table_rows),
+    }[case]
 
 
 @pytest.mark.parametrize(
-    ("lines", "message"),
+    ("case", "message"),
     [
-        (("\n", ELEMENTAL_COLUMNS["density"], "\n"), "no elements table data found at line 103"),
-        (("\n", ELEMENTAL_COLUMNS["density"]), "no elements table data found at line 103"),
-        (("\n", ELEMENTAL_COLUMNS["density"], "\n", "\n"), "no elements table data found at line 103"),
-        (
-            ("\n", ELEMENTAL_COLUMNS["density"], *ELEMENTAL_ROWS["density"]),
-            "expected a blank line between the table header and contents at line 104",
-        ),
-        (
-            ("\n", "   Element        mg/L       mg/kg.sol    Molality\n", "\n", *ELEMENTAL_ROWS["density"]),
-            "unexpected table width at line 103",
-        ),
+        ("no-rows", "no elements table data found at line 103"),
+        ("ends-at-header", "no elements table data found at line 103"),
+        ("empty-table", "no elements table data found at line 103"),
+        ("no-blank-line", "expected a blank line between the table header and contents at line 104"),
+        ("unknown-columns", "unexpected table width at line 103"),
     ],
-    ids=["no-rows", "ends-at-header", "empty-table", "no-blank-line", "unknown-columns"],
 )
-def test_read_elemental_composition_rejects_malformed_tables(lines: tuple[str, ...], message: str) -> None:
+@pytest.mark.parametrize("key", list(COMPOSITIONS))
+def test_read_composition_rejects_malformed_tables(key: str, case: str, message: str) -> None:
     """
-    Ensure that `read_elemental_composition` raises a `ParserError`, located by file line, for a malformed table.
+    Ensure that each composition handler raises a `ParserError`, located by file line, for a malformed table.
 
-    @param lines   The lines of the section after its header, which is at index 100
-    @param message The expected error message
+    @param key     The key of the composition
+    @param case    The kind of malformation, see `malformed_table`
+    @param message The expected error message, for a section whose header is at index 100
     """
+    composition = COMPOSITIONS[key]
     with pytest.raises(ParserError, match=re.escape(message)):
-        _ = read_elemental_composition(elemental_section(*lines))
+        _ = composition.handler(composition_section(composition, *malformed_table(case, composition)))
 
 
-def read_elemental_table(lines: list[str]) -> list[Element]:
+def test_read_elements_table_within_bounds() -> None:
     """
-    Read the elemental composition table of an EQ3 output independently of the parser.
+    Ensure that `read_elements_table` reads the table between `start` and `stop`, and returns where the table ends.
 
-    @param lines The lines of the output
+    The search for the column header starts at `start`, and the table ends at `stop` or its first blank line.
+    """
+    composition = COMPOSITIONS["elemental_composition"]
+    table = ["\n", column_header(composition, "density"), "\n", *rows(composition, "density"), "\n"]
+    section = composition_section(composition, *table, *table)
+    end, elements = read_elements_table(section, "Element", start=len(table) + 1, stop=len(table) + 6)
+    assert end == len(table) + 6
+    assert_elements_match(elements, expected_elements(composition, "density")[:2])
+
+
+def test_read_elements_table_rejects_header_past_stop() -> None:
+    """Ensure that `read_elements_table` does not find a column header at or after `stop`."""
+    composition = COMPOSITIONS["elemental_composition"]
+    section = composition_section(
+        composition, "\n", column_header(composition, "density"), "\n", *rows(composition, "density")
+    )
+    with pytest.raises(ParserError, match=re.escape("section does not contain an elements table at line 101")):
+        _ = read_elements_table(section, "Element", stop=2)
+
+
+def read_composition_table(lines: list[str], composition: Composition) -> list[Element]:
+    """
+    Read a composition table of an EQ3 output independently of the parser.
+
+    @param lines       The lines of the output
+    @param composition The composition
 
     @return The elements, with the concentration and molarity `None` if they are not printed
     """
-    start = next(i for i, line in enumerate(lines) if line.strip() == ELEMENTAL_HEADER.strip())
+    start = next(i for i, line in enumerate(lines) if line.strip() == header_text(composition.header).strip())
     columns = lines[start + 2].split()[1:]
     elements: list[Element] = []
     for line in lines[start + 4 :]:
         if not line.strip():
             break
-        name, *values = line.split()
+        fields = line.split()
+        name, values = fields[: -len(columns)], fields[-len(columns) :]
         row = {column: np.float64(value) for column, value in zip(columns, values, strict=True)}
         elements.append(
-            Element(
-                name,
-                row.get("mg/L"),
-                row["mg/kg.sol"] * np.float64(1e-6),
-                row.get("Molarity"),
-                row["Molality"],
-            )
+            Element(" ".join(name), row.get("mg/L"), row["mg/kg.sol"], row.get("Molarity"), row["Molality"])
         )
     return elements
 
 
+@pytest.mark.parametrize("key", list(COMPOSITIONS))
 @pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
-def test_parse_eq3_reads_elemental_composition(output: str) -> None:
+def test_parse_eq3_reads_compositions(output: str, key: str) -> None:
     """
-    Ensure that `parse_eq3` reads the elemental composition of an EQ3 output.
+    Ensure that `parse_eq3` reads the elemental, numerical and sensible compositions of an EQ3 output.
 
     @param output The path of the output file, relative to `DATA_DIR`
+    @param key    The key of the composition
     """
-    parsed = parse_eq3(DATA_DIR / output)
-    assert "elements" in parsed
-    expected = read_elemental_table(read_lines(output))
-    assert len(parsed["elements"]) == len(expected)
-    for element, expected_element in zip(parsed["elements"], expected, strict=True):
-        assert_element_matches(element, expected_element)
+    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    assert key in parsed
+    expected = read_composition_table(read_lines(output), COMPOSITIONS[key])
+    assert_elements_match(cast("list[Element]", parsed[key]), expected)

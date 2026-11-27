@@ -108,8 +108,13 @@ TABLE = [
 
 
 def test_read_basic_table() -> None:
-    """Ensure that `read_basic_table` reads named rows of floats, from `start` up to the first blank line."""
-    table = read_basic_table(section_of(TABLE), 2, ["a", "b"])
+    """
+    Ensure that `read_basic_table` reads named rows of floats, from `start` up to the first blank line.
+
+    It also returns the index one past the last row read.
+    """
+    stop, table = read_basic_table(section_of(TABLE), 2, ["a", "b"])
+    assert stop == 5
     assert list(table) == ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]
     assert table["H+"] == {"a": pytest.approx(1e-3), "b": pytest.approx(2e-3)}
     assert table["Fe+++"]["b"] == pytest.approx(3.90882e-146, rel=1e-12)
@@ -118,30 +123,43 @@ def test_read_basic_table() -> None:
 
 def test_read_basic_table_with_row_names() -> None:
     """Ensure that `read_basic_table` names the rows with `row_names`, in order, when they are given."""
-    table = read_basic_table(section_of(TABLE), 2, ["a", "b"], row_names=["first", "second", "third"])
+    _, table = read_basic_table(section_of(TABLE), 2, ["a", "b"], row_names=["first", "second", "third"])
     assert list(table) == ["first", "second", "third"]
     assert table["second"]["a"] == pytest.approx(2.58304e3)
 
 
-@pytest.mark.parametrize(("stop", "rows"), [(2, []), (3, ["H+"]), (5, ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"])])
-def test_read_basic_table_with_stop(stop: int, rows: list[str]) -> None:
+@pytest.mark.parametrize(
+    ("stop", "end", "rows"),
+    [
+        (2, 2, []),
+        (3, 3, ["H+"]),
+        (5, 5, ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]),
+        (7, 5, ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]),
+        (len(TABLE) + 1, 5, ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]),
+    ],
+    ids=["at-start", "within", "at-block-end", "past-block-end", "past-section-end"],
+)
+def test_read_basic_table_with_stop(stop: int, end: int, rows: list[str]) -> None:
     """
-    Ensure that `read_basic_table` reads up to, but not including, an explicit `stop`.
+    Ensure that `read_basic_table` reads up to, but not including, `stop` or the first blank line, whichever is first.
 
-    @param stop The index one past the last row to read
+    @param stop The limit on the index one past the last row to read
+    @param end  The expected index one past the last row read
     @param rows The names of the rows expected to be read
     """
-    assert list(read_basic_table(section_of(TABLE), 2, ["a", "b"], stop=stop)) == rows
+    read_end, table = read_basic_table(section_of(TABLE), 2, ["a", "b"], stop=stop)
+    assert read_end == end
+    assert list(table) == rows
 
 
 @pytest.mark.parametrize("start", [1, len(TABLE)], ids=["at-blank", "at-end"])
 def test_read_basic_table_of_no_rows(start: int) -> None:
     """
-    Ensure that `read_basic_table` returns an empty table if it starts at a blank line or the end of the section.
+    Ensure that `read_basic_table` returns an empty table, ending where it starts, at a blank line or the section end.
 
     @param start The index at which the table starts
     """
-    assert read_basic_table(section_of(TABLE), start, ["a", "b"]) == {}
+    assert read_basic_table(section_of(TABLE), start, ["a", "b"]) == (start, {})
 
 
 @pytest.mark.parametrize(
@@ -176,13 +194,6 @@ def test_read_basic_table_rejects_mismatched_shapes(
         _ = read_basic_table(section_of(lines), start, column_names, row_names=row_names)
 
 
-def test_read_basic_table_rejects_stop_past_section() -> None:
-    """Ensure that `read_basic_table` raises a `ParserError` if `stop` is past the end of the section."""
-    message = "basic table block stop overruns the section length at line 103"
-    with pytest.raises(ParserError, match=re.escape(message)):
-        _ = read_basic_table(section_of(TABLE), 2, ["a", "b"], stop=len(TABLE) + 1)
-
-
 ## Names of rows, which may contain single spaces, e.g. `Aqueous H2SO4, 0.1 N`
 ROW_NAMES = st.lists(
     st.text(alphabet=string.ascii_letters + string.digits + "+-(),.", min_size=1, max_size=8),
@@ -208,7 +219,7 @@ def test_read_basic_table_round_trips(rows: dict[str, list[float]], fmt: str) ->
     """
     texts = {name: [fmt.format(v) for v in values] for name, values in rows.items()}
     lines = [f" {name:<24} {'  '.join(row)}\n" for name, row in texts.items()]
-    table = read_basic_table(section_of([*lines, "\n"]), 0, ["a", "b", "c"])
+    _, table = read_basic_table(section_of([*lines, "\n"]), 0, ["a", "b", "c"])
     assert list(table) == list(rows)
     for name, row in texts.items():
         assert [table[name][c] for c in "abc"] == pytest.approx([float(t) for t in row], rel=1e-12)
