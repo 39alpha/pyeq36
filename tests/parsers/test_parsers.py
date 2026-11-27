@@ -19,11 +19,13 @@ from eq36.parsers.parsers import (
     Header,
     Property,
     Section,
+    Value,
     block_end,
     parse,
     property_block_end,
     read_basic_table,
     read_properties_block,
+    read_value_list,
     split_sections,
 )
 
@@ -499,6 +501,85 @@ def test_read_properties_block_round_trips(
         expected[prop.key] = float(text)
     output = read_properties_block(section_of(lines), 0, ROUND_TRIP_PROPERTIES)
     assert output == {key: pytest.approx(value, rel=1e-12) for key, value in expected.items()}
+
+
+## A list of values, preceded by a line that is not read, followed by a blank line and a line that is not read
+VALUES = [
+    " Alkalinity\n",
+    "                 2.00357E-13 eq/kg.H2O\n",
+    "                  112.13     mg/kg.sol CaCO3\n",
+    "                 3.90882-146 mg/kg.sol HCO3-\n",
+    "\n",
+    "                 1.0 eq/L\n",
+]
+
+## The values in `VALUES`
+VALUE_ROWS = [
+    Value("a", "eq/kg.H2O"),
+    Value("b", "mg/kg.sol CaCO3"),
+    Value("c", "mg/kg.sol HCO3-"),
+]
+
+
+def test_read_value_list() -> None:
+    """
+    Ensure that `read_value_list` reads one value per line, in order, from `start` up to the first blank line.
+
+    It also returns the index one past the last value read.
+    """
+    stop, output = read_value_list(section_of(VALUES), 1, VALUE_ROWS)
+    assert stop == 4
+    assert output == {"a": pytest.approx(2.00357e-13), "b": pytest.approx(112.13), "c": pytest.approx(3.90882e-146)}
+    assert all(isinstance(value, np.float64) for value in output.values())
+
+
+def test_read_value_list_without_unit() -> None:
+    """Ensure that `read_value_list` does not check the unit of a value whose unit is `None`."""
+    _, output = read_value_list(section_of(VALUES), 1, [Value("a", None), Value("b", None), Value("c", None)])
+    assert list(output) == ["a", "b", "c"]
+
+
+@pytest.mark.parametrize(
+    ("stop", "end"),
+    [(3, 3), (4, 4), (6, 4), (len(VALUES) + 1, 4)],
+    ids=["within", "at-block-end", "past-block-end", "past-section-end"],
+)
+def test_read_value_list_with_stop(stop: int, end: int) -> None:
+    """
+    Ensure that `read_value_list` reads up to, but not including, `stop` or the first blank line, whichever is first.
+
+    @param stop The limit on the index one past the last value to read
+    @param end  The expected index one past the last value read
+    """
+    read_end, output = read_value_list(section_of(VALUES), 1, VALUE_ROWS[: end - 1], stop=stop)
+    assert read_end == end
+    assert list(output) == [row.key for row in VALUE_ROWS[: end - 1]]
+
+
+@pytest.mark.parametrize(
+    ("start", "rows", "message"),
+    [
+        (1, VALUE_ROWS[:2], "expected 2 rows, got 3 at line 102"),
+        (1, [*VALUE_ROWS, Value("d", "eq/L")], "expected 4 rows, got 3 at line 102"),
+        (4, VALUE_ROWS[:1], "expected 1 rows, got 0 at line 105"),
+        (1, [VALUE_ROWS[0], Value("b", "mg/L CaCO3"), VALUE_ROWS[2]], "got 'mg/kg.sol CaCO3' at line 103"),
+        (5, [Value("d", "eq/l")], "expected value with units 'eq/l'; got 'eq/L' at line 106"),
+    ],
+    ids=["too-many-lines", "too-few-lines", "no-lines", "wrong-unit", "unit-case"],
+)
+def test_read_value_list_rejects_lines(start: int, rows: list[Value], message: str) -> None:
+    """
+    Ensure that `read_value_list` raises a `ParserError` for a miscounted list or a value in the wrong unit.
+
+    A miscounted list is located at its first line, and a wrong unit at its line, numbering file lines from 1. Units
+    are matched exactly.
+
+    @param start   The index at which the list starts, in a section that starts at index 100
+    @param rows    The values to read
+    @param message The expected error message
+    """
+    with pytest.raises(ParserError, match=re.escape(message)):
+        _ = read_value_list(section_of(VALUES), start, rows)
 
 
 @pytest.mark.parametrize(

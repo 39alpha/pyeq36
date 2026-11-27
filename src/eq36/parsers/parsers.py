@@ -343,6 +343,107 @@ def read_ph(section: Section) -> Eq3Output:
     return cast("Eq3Output", output)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Alkalinity:
+    """Alkalinity."""
+
+    eq_per_kg_h2o: np.float64
+    mg_per_kg_sol_caco3: np.float64
+    mg_per_kg_sol_hco3: np.float64
+    eq_per_l: np.float64 | None = None
+    mg_per_l_caco3: np.float64 | None = None
+    mg_per_l_hco3: np.float64 | None = None
+
+
+@dataclass(frozen=True, slots=False)
+class Value:
+    """A value."""
+
+    key: str
+    unit: str | None
+
+
+def read_value_list(
+    section: Section,
+    start: int,
+    rows: list[Value],
+    stop: int | None = None,
+) -> tuple[int, dict[str, np.float64]]:
+    """Read a list of values."""
+    end = block_end(section.lines, start)
+    stop = end if stop is None else min(stop, end)
+
+    if stop - start != len(rows):
+        msg = f"expected {len(rows)} rows, got {stop - start}"
+        raise ParserError(msg, linenum=section.start + start + 1)
+
+    output: dict[str, np.float64] = {}
+    for i, entry in zip(range(start, stop), rows, strict=True):
+        value, got_unit = section.lines[i].strip().split(maxsplit=1)
+        got_unit = got_unit.strip()
+        if entry.unit is not None and entry.unit != got_unit:
+            msg = f"expected value with units {entry.unit!r}; got {got_unit!r}"
+            raise ParserError(msg, linenum=section.start + i + 1)
+        output[entry.key] = field_as_float(value)
+    return stop, output
+
+
+def read_alkalinity(section: Section, key: str) -> dict[str, Alkalinity]:
+    """Read an alkalinity block."""
+    output: dict[str, np.float64] = {}
+
+    for start, line in enumerate(section.lines[1:]):
+        stripped_line = line.strip()
+        if stripped_line.startswith("Coefficients to compute"):
+            return {}
+        if stripped_line:
+            list_start = start + 1
+            stop = block_end(section.lines, list_start)
+            match stop - list_start:
+                case 3:
+                    rows = [
+                        Value("eq_per_kg_h2o", "eq/kg.H2O"),
+                        Value("mg_per_kg_sol_caco3", "mg/kg.sol CaCO3"),
+                        Value("mg_per_kg_sol_hco3", "mg/kg.sol HCO3-"),
+                    ]
+                case 6:
+                    rows = [
+                        Value("eq_per_kg_h2o", "eq/kg.H2O"),
+                        Value("eq_per_l", "eq/L"),
+                        Value("mg_per_kg_sol_caco3", "mg/kg.sol CaCO3"),
+                        Value("mg_per_kg_sol_hco3", "mg/kg.sol HCO3-"),
+                        Value("mg_per_l_caco3", "mg/L CaCO3"),
+                        Value("mg_per_l_hco3", "mg/L HCO3-"),
+                    ]
+                case _:
+                    msg = f"expected 3 or 6 entries in alkalinity section; got {stop - list_start}"
+                    raise ParserError(msg, linenum=section.start + list_start + 1)
+
+            _, output = read_value_list(section, list_start, rows)
+            break
+
+    if not output:
+        msg = "no information in alkalinity section"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    return {key: Alkalinity(**output)}
+
+
+def read_hco3_co3_oh_alkalinity(section: Section) -> Eq3Output:
+    """Read HCO3-CO3-OH total alkalinity."""
+    return cast("Eq3Output", read_alkalinity(section, "hco3_co3_oh_alkalinity"))
+
+
+def read_extended_alkalinity(section: Section) -> Eq3Output:
+    """Read extended total alkalinity."""
+    return cast("Eq3Output", read_alkalinity(section, "extended_alkalinity"))
+
+
+def read_input_alkalinity(section: Section) -> Eq3Output:
+    """Read input total alkalinity."""
+    return cast("Eq3Output", read_alkalinity(section, "input_alkalinity"))
+
+
 def read_bulk_properties(section: Section) -> Eq3Output:
     """Read the bulk properties."""
     output: dict[str, np.float64] = {}
@@ -418,9 +519,9 @@ HEADERS = [
     Header(pattern="Numerical Composition of the Aqueous Solution", handler=read_numerical_composition),
     Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_sensible_composition),
     Header(pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"], handler=read_ph),
-    Header(pattern="HCO3-CO3-OH Total Alkalinity"),
-    Header(pattern="Extended Total Alkalinity"),
-    Header(pattern="Input Total Alkalinity"),
+    Header(pattern="HCO3-CO3-OH Total Alkalinity", handler=read_hco3_co3_oh_alkalinity),
+    Header(pattern="Extended Total Alkalinity", handler=read_extended_alkalinity),
+    Header(pattern="Input Total Alkalinity", handler=read_input_alkalinity),
     Header(pattern="Electrical Balance Totals"),
     Header(pattern=re.compile(r"Electrical Balancing on (\S+)")),
     Header(
@@ -487,13 +588,15 @@ class Eq3Output(TypedDict, closed=True, total=False):
     charge_imbalance: np.float64
     solute_fraction: np.float64
     solvent_fraction: np.float64
+    hco3_co3_oh_alkalinity: Alkalinity
+    extended_alkalinity: Alkalinity
+    input_alkalinity: Alkalinity
 
     anions: np.float64 | None
     cations: np.float64 | None
     total_charge: np.float64 | None
     mean_charge: np.float64 | None
     solution_volume: np.float64 | None
-    extended_alkalinity: np.float64 | None
 
 
 OutputType: TypeAlias = Eq3Output
