@@ -484,26 +484,6 @@ def read_electrical_balance_totals(section: Section) -> Eq3Output:
         raise ParserError(msg, linenum=section.start + 1) from err
 
 
-def read_bulk_properties(section: Section) -> Eq3Output:
-    """Read the bulk properties."""
-    output: dict[str, np.float64] = {}
-    for start, line in enumerate(section.lines):
-        if line.strip().startswith("Oxygen fugacity"):
-            output.update(
-                **read_properties_block(
-                    section,
-                    start,
-                    [
-                        Property("log_fo2", "Log oxygen fugacity"),
-                        Property("log_activity_water", "Log activity of water"),
-                        Property("mole_fraction_water", "Mole fraction of water"),
-                    ],
-                )
-            )
-            break
-    return cast("Eq3Output", output)
-
-
 def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
     """Split the sections."""
     if not headers:
