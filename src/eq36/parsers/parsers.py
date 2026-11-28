@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import re
 from dataclasses import dataclass, replace
+from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeAlias, cast
 
@@ -18,11 +19,7 @@ if TYPE_CHECKING:
 
     import numpy as np
 
-    from eq36.parsers.models import (
-        Gas,
-        PureSolid,
-        SolidSolution,
-    )
+    from eq36.parsers.models import Gas, SolidSolution
 
 CAPTURE_HEADER_PATTERN = re.compile(r"^\s*---\s*(.+)\s*---\s*$")
 
@@ -167,6 +164,7 @@ def read_basic_table(
     section: Section,
     start: int,
     column_names: list[str],
+    *,
     row_names: list[str] | None = None,
     stop: int | None = None,
 ) -> tuple[int, dict[str, dict[str, np.float64]]]:
@@ -182,12 +180,13 @@ def read_basic_table(
 
     for i in range(start, stop):
         line = section.lines[i].strip()
-        name, *columns = line.strip().rsplit(maxsplit=len(column_names))
+        name, *columns = line.rsplit(maxsplit=len(column_names))
         if row_names is not None:
             name = row_names[len(table)]
         if len(column_names) != len(columns):
             msg = f"expected {len(column_names)} columns, got {len(columns)}"
             raise ParserError(msg, linenum=section.start + i + 1)
+
         table[name] = dict(zip(column_names, map(field_as_float, columns), strict=True))
 
     if row_names is not None and len(table) != len(row_names):
@@ -634,6 +633,80 @@ def read_unfixed_reactions(section: Section) -> Eq3Output:
     raise ParserError(msg, linenum=section.start + 1)
 
 
+class SaturationState(str, Enum):
+    """A saturation state."""
+
+    UNDERSATURATED = "USATD"
+    SATURATED = "SATD"
+    SUPERSATURATED = "SSATD"
+
+
+@dataclass(frozen=True, slots=True)
+class PureSolidSaturation:
+    """A pure solid."""
+
+    name: str
+    log_qk: np.float64
+    affinity: np.float64
+    saturation_state: SaturationState
+
+
+def read_saturation_table(
+    section: Section,
+    start: int,
+    column_names: list[str],
+    stop: int | None = None,
+) -> tuple[int, list[tuple[str, dict[str, np.float64], SaturationState]]]:
+    """Read a table of values."""
+    table: list[tuple[str, dict[str, np.float64], SaturationState]] = []
+
+    end = block_end(section.lines, start)
+    stop = end if stop is None else min(stop, end)
+
+    for i in range(start, stop):
+        line = section.lines[i].strip()
+        head, _, last = line.rpartition(" ")
+        if last in {"SATD", "SSATD"}:
+            state = SaturationState(last)
+            line = head
+        else:
+            state = SaturationState.UNDERSATURATED
+
+        name, *columns = line.rsplit(maxsplit=len(column_names))
+        if len(columns) != len(column_names):
+            msg = f"expected {len(column_names)} columns, got {len(columns)}"
+            raise ParserError(msg, linenum=section.start + i + 1)
+
+        props = dict(zip(column_names, map(field_as_float, columns), strict=True))
+        table.append((name, props, state))
+
+    return stop, table
+
+
+def read_pure_solids_saturations(section: Section) -> Eq3Output:
+    """Read the saturation states of pure solids."""
+    for start in range(len(section.lines)):
+        if start < 4:  # noqa: PLR2004
+            continue
+
+        if section.lines[start].strip() == "None":
+            return {"pure_solids": []}
+
+        _, table = read_saturation_table(section, start, ["log_qk", "affinity"])
+
+        if not table:
+            msg = "no pure solid saturation states found"
+            raise ParserError(msg, linenum=section.start + 1)
+
+        solids: list[PureSolidSaturation] = []
+        for name, props, state in table:
+            solids.append(PureSolidSaturation(name=name, saturation_state=state, **props))
+        return {"pure_solids": solids}
+
+    msg = "section does not contain any pure solid saturation states"
+    raise ParserError(msg, linenum=section.start + 1)
+
+
 def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
     """Split the sections."""
     if not headers:
@@ -707,7 +780,7 @@ HEADERS = [
     Header(pattern=re.compile(r"(Major )?Species by Contribution to Aqueous Mass Balances")),
     Header(pattern="Aqueous Redox Reactions", handler=read_redox_reactions),
     Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium", handler=read_unfixed_reactions),
-    Header(pattern="Saturation States of Pure Solids"),
+    Header(pattern="Saturation States of Pure Solids", handler=read_pure_solids_saturations),
     Header(pattern="Saturation States of Pure Liquids"),
     Header(pattern="Saturation States of Solid Solutions"),
     Header(pattern="Saturation States of Generic Ion Exchangers"),
@@ -739,7 +812,7 @@ class Eq3Output(TypedDict, closed=True, total=False):
     numerical_composition: list[Element]
     sensible_composition: list[Element]
     aqueous_species: dict[str, AqueousSpecies]
-    pure_solids: list[PureSolid]
+    pure_solids: list[PureSolidSaturation]
     solid_solutions: list[SolidSolution]
     gases: list[Gas]
     redox_reactions: list[RedoxReaction]

@@ -18,6 +18,7 @@ from eq36.parsers.parsers import (
     Eq3Output,
     Header,
     Property,
+    SaturationState,
     Section,
     Value,
     block_end,
@@ -25,6 +26,7 @@ from eq36.parsers.parsers import (
     property_block_end,
     read_basic_table,
     read_properties_block,
+    read_saturation_table,
     read_value_list,
     split_sections,
 )
@@ -544,6 +546,85 @@ def test_read_properties_block_round_trips(
         expected[prop.key] = float(text)
     output = read_properties_block(section_of(lines), 0, ROUND_TRIP_PROPERTIES)
     assert output == {key: pytest.approx(value, rel=1e-12) for key, value in expected.items()}
+
+
+## A saturation table as EQ3/6 writes it, preceded by its column header, followed by a blank line and a line that is
+## not read
+SATURATION_TABLE = [
+    "       Phase                      Log Q/K    Affinity, kcal\n",
+    "\n",
+    "     Albite                      -1.23456     -1.68420\n",
+    "     Calcite                      0.00012      0.00016     SATD\n",
+    "     Quartz                       0.52731      0.71933     SSATD\n",
+    "     antigorite                 -757.80781   **********\n",
+    "     Fe(OH)3 (ppd)                3.10000      4.22000     SSATD\n",
+    "\n",
+    "     ignored                      1.0          2.0\n",
+]
+
+
+def test_read_saturation_table() -> None:
+    """
+    Ensure that `read_saturation_table` reads named rows of floats with their saturation states, up to a blank line.
+
+    A row without a status is undersaturated, an overflowed value is NaN, and names may contain spaces. It also returns
+    the index one past the last row read.
+    """
+    stop, table = read_saturation_table(section_of(SATURATION_TABLE), 2, ["log_qk", "affinity"])
+    assert stop == 7
+    assert [(name, state) for name, _, state in table] == [
+        ("Albite", SaturationState.UNDERSATURATED),
+        ("Calcite", SaturationState.SATURATED),
+        ("Quartz", SaturationState.SUPERSATURATED),
+        ("antigorite", SaturationState.UNDERSATURATED),
+        ("Fe(OH)3 (ppd)", SaturationState.SUPERSATURATED),
+    ]
+    assert table[1][1] == {"log_qk": pytest.approx(0.00012), "affinity": pytest.approx(0.00016)}
+    assert table[3][1]["log_qk"] == pytest.approx(-757.80781)
+    assert np.isnan(table[3][1]["affinity"])
+    assert all(isinstance(value, np.float64) for _, row, _ in table for value in row.values())
+
+
+@pytest.mark.parametrize(
+    ("stop", "end", "count"),
+    [(2, 2, 0), (4, 4, 2), (7, 7, 5), (9, 7, 5), (len(SATURATION_TABLE) + 1, 7, 5)],
+    ids=["at-start", "within", "at-block-end", "past-block-end", "past-section-end"],
+)
+def test_read_saturation_table_with_stop(stop: int, end: int, count: int) -> None:
+    """
+    Ensure that `read_saturation_table` reads up to, but not including, `stop` or the first blank line.
+
+    @param stop  The limit on the index one past the last row to read
+    @param end   The expected index one past the last row read
+    @param count The expected number of rows read
+    """
+    read_end, table = read_saturation_table(section_of(SATURATION_TABLE), 2, ["log_qk", "affinity"], stop=stop)
+    assert read_end == end
+    assert len(table) == count
+
+
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        ("     Albite                      -1.23456\n", "expected 2 columns, got 1 at line 103"),
+        ("     Calcite                      0.00016     SATD\n", "expected 2 columns, got 1 at line 103"),
+        ("     Calcite\n", "expected 2 columns, got 0 at line 103"),
+        ("     Calcite     0.00012      0.00016     XSATD\n", "failed to read 'XSATD' as float"),
+    ],
+    ids=["short-row", "short-row-with-status", "name-only", "unknown-status"],
+)
+def test_read_saturation_table_rejects_rows(line: str, message: str) -> None:
+    """
+    Ensure that `read_saturation_table` raises a `ParserError` for a row with too few values or an unknown status.
+
+    A short row is located at its line, not counting the status as a column. An unknown status is read as a value.
+
+    @param line    The row
+    @param message The expected error message
+    """
+    lines = [*SATURATION_TABLE[:2], line, "\n"]
+    with pytest.raises(ParserError, match=re.escape(message)):
+        _ = read_saturation_table(section_of(lines), 2, ["log_qk", "affinity"])
 
 
 ## A list of values, preceded by a line that is not read, followed by a blank line and a line that is not read
