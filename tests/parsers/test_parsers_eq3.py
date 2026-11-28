@@ -154,6 +154,7 @@ def test_parse_eq3(output: str) -> None:
         "redox_properties",
         "electrical_balance_totals",
         "aqueous_species",
+        "redox_reactions",
     } <= set(parsed)
 
 

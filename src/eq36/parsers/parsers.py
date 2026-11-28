@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from eq36.parsers.models import (
         Gas,
         PureSolid,
-        RedoxReaction,
         SolidSolution,
     )
 
@@ -562,6 +561,42 @@ def read_mean_ionic_properties(section: Section) -> Eq3Output:
     return {"mean_ionic_props": read_mean_ionic_props_table(section)}
 
 
+@dataclass(frozen=True, slots=True)
+class RedoxReaction:
+    """A redox reaction."""
+
+    couple: str | tuple[str, str]
+    Eh: np.float64
+    pe: np.float64
+    log_fo2: np.float64
+    Ah: np.float64
+
+
+def read_redox_reactions(section: Section) -> Eq3Output:
+    """Read mean ionic properties species."""
+    for start in range(len(section.lines)):
+        if start < 4:  # noqa: PLR2004
+            continue
+
+        _, table = read_basic_table(section, start, ["Eh", "pe", "log_fo2", "Ah"])
+
+        if not table:
+            msg = "no redox reactions found"
+            raise ParserError(msg, linenum=section.start + 1)
+
+        redox_reactions: list[RedoxReaction] = []
+        for i, (name, props) in enumerate(table.items()):
+            couple = name if name == "DEFAULT" else tuple(name.split("/"))
+            if not isinstance(couple, str) and len(couple) != 2:  # noqa: PLR2004
+                msg = f"redox couple {name!r} does not have a '/' separator"
+                raise ParserError(msg, linenum=section.start + start + i + 1)
+            redox_reactions.append(RedoxReaction(couple=couple, **props))
+        return {"redox_reactions": redox_reactions}
+
+    msg = "section does not contain any redox reactions"
+    raise ParserError(msg, linenum=section.start + 1)
+
+
 def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
     """Split the sections."""
     if not headers:
@@ -633,7 +668,7 @@ HEADERS = [
     Header(pattern="Stoichiometric Mean Ionic Properties", handler=read_stoichiometric_ionic_props),
     Header(pattern="Mean Ionic Properties", handler=read_mean_ionic_properties),
     Header(pattern=re.compile(r"(Major )?Species by Contribution to Aqueous Mass Balances")),
-    Header(pattern="Aqueous Redox Reactions"),
+    Header(pattern="Aqueous Redox Reactions", handler=read_redox_reactions),
     Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium"),
     Header(pattern="Saturation States of Pure Solids"),
     Header(pattern="Saturation States of Pure Liquids"),
