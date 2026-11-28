@@ -255,6 +255,24 @@ def test_block_end(lines: list[str], start: int, stop: int) -> None:
     assert block_end(lines, start) == stop
 
 
+@pytest.mark.parametrize(
+    ("start", "stop", "end"),
+    [(0, 0, 0), (0, 1, 1), (0, 2, 2), (0, 3, 3), (0, 10, 3), (2, 1, 2), (3, 3, 3)],
+    ids=["at-start", "within", "partway", "at-block-end", "past-end", "before-start", "at-end"],
+)
+def test_block_end_with_stop(start: int, stop: int, end: int) -> None:
+    """
+    Ensure that `block_end` finds the end of the block, but no further than `stop`, which may be past the end.
+
+    A `stop` before `start` gives an empty block.
+
+    @param start The index at which the block starts
+    @param stop  The limit on the end of the block
+    @param end   The expected index one past the end of the block
+    """
+    assert block_end([" a 1\n", " b 2\n", " c 3\n"], start, stop=stop) == end
+
+
 @given(st.lists(st.sampled_from(["\n", "  \n", " row 1.0\n", " a= 1\n"])), st.integers(min_value=0, max_value=20))
 def test_block_end_stops_at_first_blank_line(lines: list[str], start: int) -> None:
     """
@@ -266,6 +284,23 @@ def test_block_end_stops_at_first_blank_line(lines: list[str], start: int) -> No
     start = min(start, len(lines))
     expected = next((i for i in range(start, len(lines)) if not lines[i].strip()), len(lines))
     assert block_end(lines, start) == expected
+
+
+@given(
+    st.lists(st.sampled_from(["\n", "  \n", " row 1.0\n", " a= 1\n"])),
+    st.integers(min_value=0, max_value=20),
+    st.integers(min_value=0, max_value=25),
+)
+def test_block_end_never_passes_stop(lines: list[str], start: int, stop: int) -> None:
+    """
+    Ensure that `block_end` with `stop` is the end of the block without it, limited to `stop` but not before `start`.
+
+    @param lines The lines
+    @param start The index at which the block starts
+    @param stop  The limit on the end of the block
+    """
+    start = min(start, len(lines))
+    assert block_end(lines, start, stop=stop) == max(start, min(block_end(lines, start), stop))
 
 
 @pytest.mark.parametrize(
@@ -290,6 +325,23 @@ def test_property_block_end(lines: list[str], start: int, stop: int) -> None:
     @param stop  The expected index one past the end of the block
     """
     assert property_block_end(lines, start) == stop
+
+
+@pytest.mark.parametrize(
+    ("start", "stop", "end"),
+    [(0, 0, 0), (0, 1, 1), (0, 2, 2), (0, 3, 3), (0, 10, 3), (2, 1, 2)],
+    ids=["at-start", "within", "partway", "at-block-end", "past-end", "before-start"],
+)
+def test_property_block_end_with_stop(start: int, stop: int, end: int) -> None:
+    """
+    Ensure that `property_block_end` finds the end of the block, but no further than `stop`, which may be past the end.
+
+    @param start The index at which the block starts
+    @param stop  The limit on the end of the block
+    @param end   The expected index one past the end of the block
+    """
+    lines = [" a= 1\n", "\n", " b= 2 bars\n", " text\n", " c= 3\n"]
+    assert property_block_end(lines, start, stop=stop) == end
 
 
 @pytest.mark.parametrize(
@@ -329,6 +381,24 @@ def test_property_block_end_stops_at_first_other_line(kinds: list[str], start: i
     assert property_block_end([LINE_KINDS[kind] for kind in kinds], start) == expected
 
 
+@given(
+    st.lists(st.sampled_from(list(LINE_KINDS))),
+    st.integers(min_value=0, max_value=20),
+    st.integers(min_value=0, max_value=25),
+)
+def test_property_block_end_never_passes_stop(kinds: list[str], start: int, stop: int) -> None:
+    """
+    Ensure that `property_block_end` with `stop` is the end without it, limited to `stop` but not before `start`.
+
+    @param kinds The kind of each line
+    @param start The index at which the block starts
+    @param stop  The limit on the end of the block
+    """
+    lines = [LINE_KINDS[kind] for kind in kinds]
+    start = min(start, len(lines))
+    assert property_block_end(lines, start, stop=stop) == max(start, min(property_block_end(lines, start), stop))
+
+
 ## The conditions as `echox` writes them for `jpres3 = 2`, with a preceding line and a trailing table.
 CONDITIONS = [
     " calculated using the B-dot equation.\n",
@@ -353,8 +423,13 @@ PRESSURES = [
 
 
 def test_read_properties_block() -> None:
-    """Ensure that `read_properties_block` reads properties by name, in any order, up to the end of the block."""
-    output = read_properties_block(section_of(CONDITIONS), 1, PRESSURES)
+    """
+    Ensure that `read_properties_block` reads properties by name, in any order, up to the end of the block.
+
+    It also returns the index one past the end of the block.
+    """
+    stop, output = read_properties_block(section_of(CONDITIONS), 1, PRESSURES)
+    assert stop == 9
     assert output == {
         "temperature": pytest.approx(25.5),
         "pressure": pytest.approx(500.0),
@@ -367,41 +442,48 @@ def test_read_properties_block() -> None:
 def test_read_properties_block_omits_absent_properties() -> None:
     """Ensure that `read_properties_block` leaves out requested properties that are not in the block."""
     props = [*PRESSURES, Property("density", "Solution density", ["g/ml"])]
-    assert "density" not in read_properties_block(section_of(CONDITIONS), 1, props)
+    _, output = read_properties_block(section_of(CONDITIONS), 1, props)
+    assert "density" not in output
+    assert "pressure" in output
 
 
 def test_read_properties_block_ignores_lines_after_block() -> None:
     """Ensure that `read_properties_block` does not read a property that follows the end of the block."""
-    output = read_properties_block(section_of(CONDITIONS[:5] + CONDITIONS[9:]), 1, PRESSURES)
+    stop, output = read_properties_block(section_of(CONDITIONS[:5] + CONDITIONS[9:]), 1, PRESSURES)
+    assert stop == 5
     assert output == {"temperature": pytest.approx(25.5)}
 
 
+## The keys of all of `PRESSURES`
+ALL_PRESSURES = {"temperature", "pressure", "reference_curve_pressure", "pressure_difference"}
+
+
 @pytest.mark.parametrize(
-    ("stop", "expected"),
-    [(5, {"temperature"}), (7, {"temperature", "pressure", "reference_curve_pressure"}), (11, set())],
-    ids=["before-pressure", "partway", "to-end"],
+    ("stop", "end", "expected"),
+    [
+        (1, 1, set()),
+        (5, 5, {"temperature"}),
+        (7, 7, {"temperature", "pressure", "reference_curve_pressure"}),
+        (9, 9, ALL_PRESSURES),
+        (11, 9, ALL_PRESSURES),
+        (len(CONDITIONS) + 1, 9, ALL_PRESSURES),
+    ],
+    ids=["at-start", "before-pressure", "partway", "at-block-end", "past-block-end", "past-section-end"],
 )
-def test_read_properties_block_with_stop(stop: int, expected: set[str]) -> None:
+def test_read_properties_block_with_stop(stop: int, end: int, expected: set[str]) -> None:
     """
-    Ensure that `read_properties_block` reads up to, but not including, an explicit `stop`.
+    Ensure that `read_properties_block` reads up to, but not including, `stop` or the end of the block.
 
-    Reading to the end of the section reads the stray `Pressure=` after the table, which duplicates the first.
+    A `stop` past the end of the block is clamped to it, so the stray `Pressure=` after the table is not read, and a
+    `stop` past the end of the section is not an error. It returns the index one past the last line read.
 
-    @param stop     The index one past the last line to read
-    @param expected The keys expected to be read, or the empty set if reading should raise a duplicate error
+    @param stop     The limit on the index one past the last line to read
+    @param end      The expected index one past the last line read
+    @param expected The keys expected to be read
     """
-    section = section_of(CONDITIONS)
-    if not expected:
-        with pytest.raises(ParserError, match=re.escape("duplicate Pressure entry at line 111")):
-            _ = read_properties_block(section, 1, PRESSURES, stop=stop)
-    else:
-        assert set(read_properties_block(section, 1, PRESSURES, stop=stop)) == expected
-
-
-def test_read_properties_block_rejects_stop_past_section() -> None:
-    """Ensure that `read_properties_block` raises a `ParserError` if `stop` is past the end of the section."""
-    with pytest.raises(ParserError, match=re.escape("property block stop overruns the section length at line 102")):
-        _ = read_properties_block(section_of(CONDITIONS), 1, PRESSURES, stop=len(CONDITIONS) + 1)
+    read_stop, output = read_properties_block(section_of(CONDITIONS), 1, PRESSURES, stop=stop)
+    assert read_stop == end
+    assert set(output) == expected
 
 
 def test_read_properties_block_with_separator() -> None:
@@ -412,7 +494,8 @@ def test_read_properties_block_with_separator() -> None:
     """
     lines = [" Temperature: 25.50 C\n", "\n", " Pressure: 500.00 bars\n", " Pressure difference= 498.99 bars\n"]
     lines.append(" Data file reference curve pressure: 1.0132 bars\n")
-    output = read_properties_block(section_of(lines), 0, PRESSURES, separator=":")
+    stop, output = read_properties_block(section_of(lines), 0, PRESSURES, separator=":")
+    assert stop == 3
     assert output == {"temperature": pytest.approx(25.5), "pressure": pytest.approx(500.0)}
 
 
@@ -420,11 +503,10 @@ def test_read_properties_block_with_space_separator() -> None:
     """Ensure that `read_properties_block` reads names and values separated by spaces, as in a table of rows."""
     lines = ["     Input        7.0000\n", "     Final        6.0786\n", "     Adj         -0.9214\n", "\n"]
     props = [Property("input", "Input"), Property("final", "Final"), Property("adjustment", "Adj")]
-    assert read_properties_block(section_of(lines), 0, props, separator=" ") == {
-        "input": pytest.approx(7.0),
-        "final": pytest.approx(6.0786),
-        "adjustment": pytest.approx(-0.9214),
-    }
+    assert read_properties_block(section_of(lines), 0, props, separator=" ") == (
+        4,
+        {"input": pytest.approx(7.0), "final": pytest.approx(6.0786), "adjustment": pytest.approx(-0.9214)},
+    )
 
 
 @pytest.mark.parametrize(
@@ -452,7 +534,7 @@ def test_read_properties_block_reads_line(line: str, prop: Property, value: floa
     @param prop  The property
     @param value The expected value
     """
-    output = read_properties_block(section_of([line]), 0, [prop])
+    _, output = read_properties_block(section_of([line]), 0, [prop])
     assert output == {prop.key: pytest.approx(value, rel=1e-12)}
 
 
@@ -460,10 +542,8 @@ def test_read_properties_block_distinguishes_units() -> None:
     """Ensure that `read_properties_block` tells apart properties with the same name by their units."""
     lines = ["                                TDS=  1000.0 mg/L\n", "                                TDS=  1.0 g/L\n"]
     props = [Property("tds_g", "TDS", ["g/l"]), Property("tds_mg", "TDS", ["mg/l"])]
-    assert read_properties_block(section_of(lines), 0, props) == {
-        "tds_mg": pytest.approx(1000.0),
-        "tds_g": pytest.approx(1.0),
-    }
+    _, output = read_properties_block(section_of(lines), 0, props)
+    assert output == {"tds_mg": pytest.approx(1000.0), "tds_g": pytest.approx(1.0)}
 
 
 @pytest.mark.parametrize(
@@ -544,7 +624,8 @@ def test_read_properties_block_round_trips(
         unit = f" {prop.units[0]}" if prop.units else ""
         lines.extend([f"{' ' * 10}{prop.name}= {text}{unit}\n", *["\n"] * blank])
         expected[prop.key] = float(text)
-    output = read_properties_block(section_of(lines), 0, ROUND_TRIP_PROPERTIES)
+    stop, output = read_properties_block(section_of(lines), 0, ROUND_TRIP_PROPERTIES)
+    assert stop == len(lines)
     assert output == {key: pytest.approx(value, rel=1e-12) for key, value in expected.items()}
 
 
@@ -772,10 +853,10 @@ def test_section_parse_calls_handler() -> None:
 
     def handler(section: Section) -> Eq3Output:
         seen.append(section)
-        return {"temperature": np.float64(25.0)}
+        return {"pcH": np.float64(25.0)}
 
     section = Section(Header(pattern="A", handler=handler), 3, ["--- A ---\n"])
-    assert section.parse() == {"temperature": 25.0}
+    assert section.parse() == {"pcH": 25.0}
     assert seen == [section]
 
 
@@ -1003,9 +1084,9 @@ def parse_headers(a: Callable[[Section], Eq3Output] | None = None) -> list[Heade
     @return The headers
     """
     return [
-        Header(pattern="_prolog_", handler=handler_returning({"temperature": np.float64(25.0)})),
+        Header(pattern="_prolog_", handler=handler_returning({"pcH": np.float64(25.0)})),
         Header(pattern="A", handler=a),
-        Header(pattern="B", handler=handler_returning({"pressure": np.float64(1.0)})),
+        Header(pattern="B", handler=handler_returning({"pHCl": np.float64(1.0)})),
         Header(pattern="C", handler=handler_returning({})),
         Header(pattern="_epilog_"),
     ]
@@ -1042,7 +1123,7 @@ def test_parse_merges_handler_outputs(tmp_path: Path, kind: SourceKind) -> None:
     @param kind     The kind of source
     """
     output = parse(source(kind, tmp_path / "problem.3o"), parse_headers(), Eq3Output)
-    assert output == {"temperature": 25.0, "pressure": 1.0}
+    assert output == {"pcH": 25.0, "pHCl": 1.0}
 
 
 def test_parse_rejects_missing_file(tmp_path: Path) -> None:

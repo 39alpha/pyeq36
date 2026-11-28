@@ -14,9 +14,11 @@ from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     CAPTURE_HEADER_PATTERN,
     HEADERS,
+    Conditions,
     Element,
     Header,
     RedoxProperties,
+    ReferenceCurve,
     Section,
     parse_eq3,
     read_elemental_composition,
@@ -143,14 +145,12 @@ def test_parse_eq3(output: str) -> None:
     """
     parsed = parse_eq3(DATA_DIR / output)
     assert {
-        "temperature",
-        "pressure",
+        "conditions",
         "elemental_composition",
         "numerical_composition",
         "sensible_composition",
-        "log_fo2",
-        "log_activity_water",
-        "mole_fraction_water",
+        "oxygen_fugacity",
+        "aqueous_properties",
         "redox_properties",
         "electrical_balance_totals",
         "aqueous_species",
@@ -165,13 +165,17 @@ TEMPERATURE_LINE = re.compile(r"^ Temperature=\s*(\S+) C$")
 ## The line of an EQ3 output giving the pressure, in bars
 PRESSURE_LINE = re.compile(r"^\s+Pressure=\s*(\S+)\s+bars")
 
+## The line of an EQ3 output giving the data file reference curve pressure, in bars
+REFERENCE_CURVE_LINE = re.compile(r"^\s+Data file reference curve pressure=\s*(\S+)\s+bars")
+
 
 @pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
 def test_parse_eq3_reads_temperature_and_pressure(output: str) -> None:
     """
-    Ensure that `parse_eq3` reads the temperature and pressure that EQ3NR echoes before the body of the output.
+    Ensure that `parse_eq3` reads the conditions that EQ3NR echoes before the body of the output.
 
-    The expected values are taken from the only `Temperature=` and `Pressure=` lines of the file.
+    The expected values are taken from the only `Temperature=` and `Pressure=` lines of the file, and the reference
+    curve is expected only if the file gives a reference curve pressure.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
@@ -182,8 +186,10 @@ def test_parse_eq3_reads_temperature_and_pressure(output: str) -> None:
     pressures = [float(m[1]) for line in lines if (m := PRESSURE_LINE.match(line))]
     assert len(temperatures) == 1
     assert len(pressures) == 1
-    assert parsed.get("temperature") == pytest.approx(temperatures[0])
-    assert parsed.get("pressure") == pytest.approx(pressures[0])
+    conditions = cast("Conditions", cast("dict[str, object]", parsed)["conditions"])
+    assert conditions.temperature == pytest.approx(temperatures[0])
+    assert conditions.pressure == pytest.approx(pressures[0])
+    assert (conditions.reference_curve is None) == (not any(REFERENCE_CURVE_LINE.match(line) for line in lines))
 
 
 def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
@@ -212,11 +218,11 @@ def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
 
 
 @pytest.mark.parametrize(
-    ("lines", "pressures"),
+    ("lines", "expected"),
     [
         (
             conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n"),
-            {"pressure": 1.0132},
+            Conditions(np.float64(25.5), np.float64(1.0132), None),
         ),
         (
             conditions(
@@ -225,7 +231,7 @@ def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
                 "   Data file reference curve pressure=   1.0132     bars\n",
                 "   Pressure difference=   0.0000     bars\n",
             ),
-            {"pressure": 1.0132, "reference_curve_pressure": 1.0132, "pressure_difference": 0.0},
+            Conditions(np.float64(25.5), np.float64(1.0132), ReferenceCurve(np.float64(1.0132), np.float64(0.0))),
         ),
         (
             conditions(
@@ -234,25 +240,47 @@ def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
                 "   Data file reference curve pressure=   1.0132     bars\n",
                 "   Pressure difference=   498.99     bars\n",
             ),
-            {"pressure": 500.0, "reference_curve_pressure": 1.0132, "pressure_difference": 498.99},
+            Conditions(np.float64(25.5), np.float64(500.0), ReferenceCurve(np.float64(1.0132), np.float64(498.99))),
         ),
     ],
     ids=["jpres3=0", "jpres3=1", "jpres3=2"],
 )
-def test_read_prolog(lines: list[str], pressures: dict[str, float]) -> None:
+def test_read_prolog(lines: list[str], expected: Conditions) -> None:
     """
-    Ensure that `read_prolog` reads the temperature and pressures from the prolog for each pressure option.
+    Ensure that `read_prolog` reads the conditions from the prolog for each pressure option.
 
     The reference curve pressure and the pressure difference are only printed when the pressure is not the reference
     curve value, i.e. when `jpres3` is nonzero. The prolog continues past the conditions with lines that also contain
     `=`, which must not be read as part of them.
 
-    @param lines     The lines of the prolog
-    @param pressures The expected pressures, in bars, by key
+    @param lines    The lines of the prolog
+    @param expected The expected conditions
     """
     section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST])
-    expected = {"temperature": 25.5, **pressures}
-    assert read_prolog(section) == {key: pytest.approx(value) for key, value in expected.items()}
+    output = read_prolog(section)
+    assert list(output) == ["conditions"]
+    assert_conditions_match(cast("Conditions", output.get("conditions")), expected)
+
+
+def assert_conditions_match(conditions: Conditions, expected: Conditions) -> None:
+    """
+    Assert that conditions match the expected conditions, to a relative tolerance of `1e-12`.
+
+    @param conditions The conditions
+    @param expected   The expected conditions
+    """
+    assert isinstance(conditions.temperature, np.float64)
+    assert isinstance(conditions.pressure, np.float64)
+    assert conditions.temperature == pytest.approx(expected.temperature, rel=1e-12)
+    assert conditions.pressure == pytest.approx(expected.pressure, rel=1e-12)
+    if expected.reference_curve is None:
+        assert conditions.reference_curve is None
+    else:
+        assert conditions.reference_curve is not None
+        assert conditions.reference_curve.pressure == pytest.approx(expected.reference_curve.pressure, rel=1e-12)
+        assert conditions.reference_curve.pressure_difference == pytest.approx(
+            expected.reference_curve.pressure_difference, rel=1e-12
+        )
 
 
 ## The rest of the prolog after the conditions, abridged: the input options and constraints, ending with an iteration
@@ -292,12 +320,62 @@ def test_read_prolog_after_subsections() -> None:
         *PROLOG_REST,
     ]
     section = Section(Header(pattern="_prolog_"), 0, lines)
-    assert read_prolog(section) == {"temperature": pytest.approx(25.5), "pressure": pytest.approx(1.0132)}
+    output = read_prolog(section)
+    assert_conditions_match(
+        cast("Conditions", output.get("conditions")), Conditions(np.float64(25.5), np.float64(1.0132), None)
+    )
 
 
 def test_read_prolog_without_conditions() -> None:
-    """Ensure that `read_prolog` reads nothing from a prolog without the temperature and pressure."""
-    assert read_prolog(Section(Header(pattern="_prolog_"), 0, PROLOG_SUBSECTIONS)) == {}
+    """Ensure that `read_prolog` raises a `ParserError`, located at the prolog's first line, without the conditions."""
+    with pytest.raises(ParserError, match=re.escape("no conditions found in prolog at line 1")):
+        _ = read_prolog(Section(Header(pattern="_prolog_"), 0, PROLOG_SUBSECTIONS))
+
+
+@pytest.mark.parametrize(
+    ("pressure_lines", "message"),
+    [
+        ([], "no pressure found in prolog"),
+        (
+            [
+                "   Pressure=   500.00     bars (specified value)\n",
+                "   Data file reference curve pressure=   1.0132     bars\n",
+            ],
+            "found reference curve pressure but no pressure difference",
+        ),
+        (
+            [
+                "   Pressure=   500.00     bars (specified value)\n",
+                "   Pressure difference=   498.99     bars\n",
+            ],
+            "found pressure difference but no reference curve pressure",
+        ),
+    ],
+    ids=["no-pressure", "no-pressure-difference", "no-reference-curve-pressure"],
+)
+def test_read_prolog_rejects_incomplete_conditions(pressure_lines: list[str], message: str) -> None:
+    """
+    Ensure that `read_prolog` raises a `ParserError`, located at the prolog's first line, for incomplete conditions.
+
+    The reference curve pressure and the pressure difference are printed together or not at all.
+
+    @param pressure_lines The lines of the pressure
+    @param message        The expected error message
+    """
+    section = Section(Header(pattern="_prolog_"), 0, [*conditions(2, *pressure_lines), *PROLOG_REST])
+    with pytest.raises(ParserError, match=re.escape(f"{message} at line 1")):
+        _ = read_prolog(section)
+
+
+def test_read_prolog_rejects_temperature_without_value() -> None:
+    """Ensure that `read_prolog` raises a `ParserError` if the line starting with `Temperature` has no value."""
+    lines = [
+        line.replace(" Temperature=  25.50 C", " Temperature not given")
+        for line in conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n")
+    ]
+    section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST])
+    with pytest.raises(ParserError, match=re.escape("no temperature found in prolog at line 1")):
+        _ = read_prolog(section)
 
 
 @dataclass(frozen=True)
@@ -458,6 +536,96 @@ def assert_elements_match(elements: list[Element], expected: list[Element]) -> N
         assert_element_matches(element, expected_element)
 
 
+## The lines between the sensible composition table and the oxygen fugacity
+PREAMBLE_LINES = [
+    "   The above data have physical significance, but some may be\n",
+    "   inconsistent with certain analytical methods or reporting schemes.\n",
+    "\n",
+]
+
+## The oxygen fugacity, as `prtvpa` writes it (format 1000)
+OXYGEN_LINES = [
+    "\n",
+    "\n",
+    "                    Oxygen fugacity= 2.60827E-37 bars\n",
+    "                Log oxygen fugacity= -36.584\n",
+]
+
+## The oxygen fugacity when it is not defined (format 1010)
+UNDEFINED_OXYGEN_LINES = ["\n", "        Oxygen fugacity is not defined.\n"]
+
+## The aqueous properties that `prtvpa` always writes (formats 1020 to 1080, 1100, 1120 and 1140), split around the
+## volume, which is only written if the density is known
+AQUEOUS_LINES = [
+    "\n",
+    "                  Activity of water= 0.98698\n",
+    "              Log activity of water= -5.69361E-03\n",
+    "\n",
+    "             Mole fraction of water= 0.98506\n",
+    "         Log mole fraction of water= -6.53809E-03\n",
+    "\n",
+    "      Activity coefficient of water= 1.0019\n",
+    "  Log activity coefficient of water= 8.44484E-04\n",
+    "\n",
+    "                Osmotic coefficient= 0.86430\n",
+    " Stoichiometric osmotic coefficient= 0.55727\n",
+    "\n",
+    "                  Sum of molalities= 0.84197\n",
+    "   Sum of stoichiometric molalities= 1.3058\n",
+    "\n",
+    "                 Ionic strength (I)= 0.92575 molal\n",
+    "      Stoichiometric ionic strength= 2.2779 molal\n",
+    "\n",
+    "                Ionic asymmetry (J)= 7.77526E-02 molal\n",
+    "     Stoichiometric ionic asymmetry= -6.21570E-02 molal\n",
+    "\n",
+    "                       Solvent mass= 1000.0 g\n",
+    "                 Solutes (TDS) mass= 74.738 g\n",
+    "              Aqueous solution mass= 1074.7 g\n",
+]
+
+## The volume, as `prtvpa` writes it if the density is known (format 1110)
+VOLUME_LINES = ["\n", "            Aqueous solution volume= 1.0259 L\n"]
+
+## The fractions and the TDS per mass of solution that `prtvpa` always writes (formats 1120 and 1140)
+FRACTION_LINES = [
+    "\n",
+    "                   Solvent fraction= 0.93046 kg.H2O/kg.sol\n",
+    "                    Solute fraction= 6.95406E-02 kg.tds/kg.sol\n",
+    "\n",
+    "      Total dissolved solutes (TDS)= 69541. mg/kg.sol\n",
+]
+
+## The properties that `prtvpa` writes after the TDS if the density is known (formats 1210, 1220 and 1240)
+DENSITY_LINES = [
+    "                                TDS= 72849. mg/L\n",
+    "                                TDS= 72.849 g/L\n",
+    "\n",
+    "                   Solution density= 1.0476 g/mL\n",
+    "                   Solution density= 1047.6 g/L\n",
+    "\n",
+    "                  Molarity/molality= 0.97473 kg.H2O/L\n",
+    "                  Molality/molarity= 1.0259 L/kg.H2O\n",
+]
+
+## The lines that follow the aqueous properties to the end of the section
+TRAILING_LINES = ["\n", "\n"]
+
+
+def properties_lines(*, oxygen: list[str] = OXYGEN_LINES, density: bool = True) -> list[str]:
+    """
+    Build the lines that `prtvpa` writes after the sensible composition table.
+
+    @param oxygen  The lines of the oxygen fugacity
+    @param density Whether the density is known, so that the volumetric properties are written
+
+    @return The lines
+    """
+    volume = VOLUME_LINES if density else []
+    tds = DENSITY_LINES if density else []
+    return [*PREAMBLE_LINES, *oxygen, *AQUEOUS_LINES, *volume, *FRACTION_LINES, *tds, *TRAILING_LINES]
+
+
 @pytest.mark.parametrize("layout", LAYOUTS)
 @pytest.mark.parametrize("key", list(COMPOSITIONS))
 def test_read_composition(key: str, layout: str) -> None:
@@ -467,43 +635,20 @@ def test_read_composition(key: str, layout: str) -> None:
     The mg/L concentration and the molarity are only printed when the density is known, and are otherwise `None`. The
     values are as printed, e.g. the mass fraction is in mg/kg.sol.
 
+    The sensible composition is followed by the oxygen fugacity and aqueous properties, without which it is malformed.
+
     @param key    The key of the composition
     @param layout The layout of the table
     """
     composition = COMPOSITIONS[key]
-    lines = ["\n", column_header(composition, layout), "\n", *rows(composition, layout), "\n", " A note.\n"]
+    lines = ["\n", column_header(composition, layout), "\n", *rows(composition, layout), "\n"]
+    if key == "sensible_composition":
+        lines.extend(properties_lines(density=layout == "density"))
+    else:
+        lines.append(" A note.\n")
     output = cast("dict[str, object]", composition.handler(composition_section(composition, *lines)))
     assert key in output
     assert_elements_match(cast("list[Element]", output[key]), expected_elements(composition, layout))
-
-
-## The bulk properties that follow the sensible composition table, abridged
-BULK_PROPERTIES = [
-    "   The above data have physical significance, but some may be\n",
-    "   inconsistent with certain analytical methods or reporting schemes.\n",
-    "\n",
-    "\n",
-    "\n",
-    "                    Oxygen fugacity= 2.60827E-37 bars\n",
-    "                Log oxygen fugacity= -36.584\n",
-    "\n",
-    "                  Activity of water= 0.98698\n",
-    "              Log activity of water= -5.69361E-03\n",
-    "\n",
-    "             Mole fraction of water= 0.98506\n",
-    "         Log mole fraction of water= -6.53809E-03\n",
-    "\n",
-]
-
-
-def test_read_sensible_composition_reads_bulk_properties() -> None:
-    """Ensure that `read_sensible_composition` reads the bulk properties that follow the table."""
-    composition = COMPOSITIONS["sensible_composition"]
-    lines = ["\n", column_header(composition, "density"), "\n", *rows(composition, "density"), "\n", *BULK_PROPERTIES]
-    output = read_sensible_composition(composition_section(composition, *lines))
-    assert output.get("log_fo2") == pytest.approx(-36.584)
-    assert output.get("log_activity_water") == pytest.approx(-5.69361e-3)
-    assert output.get("mole_fraction_water") == pytest.approx(0.98506)
 
 
 @pytest.mark.parametrize("key", list(COMPOSITIONS))
