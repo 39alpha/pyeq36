@@ -498,10 +498,7 @@ class AqueousSpecies:
 
 def read_aqueous_species(section: Section) -> Eq3Output:
     """Read aqueous species."""
-    for start in range(len(section.lines)):
-        if start < 4:  # noqa: PLR2004
-            continue
-
+    for start in range(4, len(section.lines)):
         _, table = read_basic_table(section, start, ["molality", "log_molality", "log_gamma", "log_activity"])
 
         if not table:
@@ -527,10 +524,7 @@ class IonicProperty:
 
 def read_mean_ionic_props_table(section: Section) -> list[IonicProperty]:
     """Read mean ionic properties species."""
-    for start in range(len(section.lines)):
-        if start < 4:  # noqa: PLR2004
-            continue
-
+    for start in range(4, len(section.lines)):
         _, table = read_basic_table(section, start, ["log_activity", "log_molality", "log_gamma", "gamma"])
 
         if not table:
@@ -573,10 +567,7 @@ class RedoxReaction:
 
 def read_redox_reactions(section: Section) -> Eq3Output:
     """Read mean ionic properties species."""
-    for start in range(len(section.lines)):
-        if start < 4:  # noqa: PLR2004
-            continue
-
+    for start in range(4, len(section.lines)):
         _, table = read_basic_table(section, start, ["Eh", "pe", "log_fo2", "Ah"])
 
         if not table:
@@ -607,10 +598,7 @@ class UnfixedReaction:
 
 def read_unfixed_reactions(section: Section) -> Eq3Output:
     """Read mean ionic properties species."""
-    for start in range(len(section.lines)):
-        if start < 4:  # noqa: PLR2004
-            continue
-
+    for start in range(4, len(section.lines)):
         if section.lines[start].strip() == "None":
             return {"unfixed_reactions": []}
 
@@ -685,10 +673,7 @@ def read_saturation_table(
 
 def read_pure_solids_saturations(section: Section) -> Eq3Output:
     """Read the saturation states of pure solids."""
-    for start in range(len(section.lines)):
-        if start < 4:  # noqa: PLR2004
-            continue
-
+    for start in range(4, len(section.lines)):
         if section.lines[start].strip() == "None":
             return {"pure_solids": []}
 
