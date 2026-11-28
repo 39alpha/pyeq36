@@ -14,6 +14,9 @@ _NUMERIC_FALLBACK_RE: re.Pattern[str] = re.compile(r"[0-9Ee\+\.-]+")
 def field_as_float(field: str) -> np.float64:
     """Parse a string from an EQ3/6 output file as a `float`."""
     field = field.strip()
+    if field == "N/A" or "*" in field:
+        return np.float64(np.nan)
+
     try:
         return np.float64(field)
     except ValueError:
@@ -22,6 +25,7 @@ def field_as_float(field: str) -> np.float64:
     match = _FORTRAN_FLOAT_RE.match(field)
     if match:
         return np.float64(match[1] + "e" + match[3])
+
     fallback = _NUMERIC_FALLBACK_RE.search(field)
     if fallback is not None:
         try:

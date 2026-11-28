@@ -41,7 +41,26 @@ def test_field_as_float(field: str, expected: float) -> None:
     assert value == pytest.approx(expected, rel=1e-12)
 
 
-@pytest.mark.parametrize("field", ["", "abc", "**********", "1.2.3"])
+@pytest.mark.parametrize(
+    "field",
+    ["**********", "*", "  *********  ", "1.0*", "N/A", "    N/A   "],
+    ids=["overflow", "one-asterisk", "padded-overflow", "partial-overflow", "unavailable", "padded-unavailable"],
+)
+def test_field_as_float_reads_unavailable_values_as_nan(field: str) -> None:
+    """
+    Ensure that `field_as_float` reads a field with an asterisk, or `N/A`, as NaN.
+
+    Fortran fills a field with asterisks when a value overflows its format, and EQ3/6 writes `N/A` for some values
+    that cannot be computed.
+
+    @param field The field to read
+    """
+    value = field_as_float(field)
+    assert isinstance(value, np.float64)
+    assert np.isnan(value)
+
+
+@pytest.mark.parametrize("field", ["", "abc", "n/a", "NA", "1.2.3"])
 def test_field_as_float_rejects_non_numeric_fields(field: str) -> None:
     """
     Ensure that `field_as_float` raises a `ParserError` for fields that are not numbers.
