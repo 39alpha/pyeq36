@@ -516,6 +516,52 @@ def read_aqueous_species(section: Section) -> Eq3Output:
     raise ParserError(msg, linenum=section.start + 1)
 
 
+@dataclass(frozen=True, slots=True)
+class IonicProperty:
+    """An ionic property."""
+
+    species: tuple[str, str]
+    log_activity: np.float64
+    log_molality: np.float64
+    log_gamma: np.float64
+    gamma: np.float64
+
+
+def read_mean_ionic_props_table(section: Section) -> list[IonicProperty]:
+    """Read mean ionic properties species."""
+    for start in range(len(section.lines)):
+        if start < 4:  # noqa: PLR2004
+            continue
+
+        _, table = read_basic_table(section, start, ["log_activity", "log_molality", "log_gamma", "gamma"])
+
+        if not table:
+            msg = "no ionic properties data found"
+            raise ParserError(msg, linenum=section.start + 1)
+
+        ionic_properties: list[IonicProperty] = []
+        for i, (name, props) in enumerate(table.items()):
+            species = tuple(name.split("/"))
+            if len(species) != 2:  # noqa: PLR2004
+                msg = f"species {name!r} pair does not have a '/' separator"
+                raise ParserError(msg, linenum=section.start + start + i + 1)
+            ionic_properties.append(IonicProperty(species=species, **props))
+        return ionic_properties
+
+    msg = "section does not contain a table of ionic properties"
+    raise ParserError(msg, linenum=section.start + 1)
+
+
+def read_stoichiometric_ionic_props(section: Section) -> Eq3Output:
+    """Read stoichiometric mean ionic properties."""
+    return {"stoichiometric_mean_ionic_props": read_mean_ionic_props_table(section)}
+
+
+def read_mean_ionic_properties(section: Section) -> Eq3Output:
+    """Read mean ionic properties."""
+    return {"mean_ionic_props": read_mean_ionic_props_table(section)}
+
+
 def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
     """Split the sections."""
     if not headers:
@@ -584,8 +630,8 @@ HEADERS = [
         ],
     ),
     Header(pattern="Distribution of Aqueous Solute Species", handler=read_aqueous_species),
-    Header(pattern="Stoichiometric Mean Ionic Properties"),
-    Header(pattern="Mean Ionic Properties"),
+    Header(pattern="Stoichiometric Mean Ionic Properties", handler=read_stoichiometric_ionic_props),
+    Header(pattern="Mean Ionic Properties", handler=read_mean_ionic_properties),
     Header(pattern=re.compile(r"(Major )?Species by Contribution to Aqueous Mass Balances")),
     Header(pattern="Aqueous Redox Reactions"),
     Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium"),
@@ -643,6 +689,8 @@ class Eq3Output(TypedDict, closed=True, total=False):
     extended_alkalinity: Alkalinity
     input_alkalinity: Alkalinity
     electrical_balance_totals: ElectricalBalanceTotals
+    stoichiometric_mean_ionic_props: list[IonicProperty]
+    mean_ionic_props: list[IonicProperty]
 
     solution_volume: np.float64 | None
 
