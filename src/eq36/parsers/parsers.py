@@ -19,7 +19,6 @@ if TYPE_CHECKING:
     import numpy as np
 
     from eq36.parsers.models import (
-        AqueousSpecies,
         Gas,
         PureSolid,
         RedoxReaction,
@@ -488,6 +487,35 @@ def read_electrical_balance_totals(section: Section) -> Eq3Output:
         raise ParserError(msg, linenum=section.start + 1) from err
 
 
+@dataclass(frozen=True, slots=True)
+class AqueousSpecies:
+    """An aqueous species."""
+
+    name: str
+    molality: np.float64
+    log_molality: np.float64
+    log_gamma: np.float64
+    log_activity: np.float64
+
+
+def read_aqueous_species(section: Section) -> Eq3Output:
+    """Read aqueous species."""
+    for start in range(len(section.lines)):
+        if start < 4:  # noqa: PLR2004
+            continue
+
+        _, table = read_basic_table(section, start, ["molality", "log_molality", "log_gamma", "log_activity"])
+
+        if not table:
+            msg = "no aqueous species data found"
+            raise ParserError(msg, linenum=section.start + 1)
+
+        return {"aqueous_species": {name: AqueousSpecies(name=name, **props) for name, props in table.items()}}
+
+    msg = "section does not contain an aqueous species table"
+    raise ParserError(msg, linenum=section.start + 1)
+
+
 def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
     """Split the sections."""
     if not headers:
@@ -555,7 +583,7 @@ HEADERS = [
             "Ion-H+ Activity Ratios and Neutral Species Activities",
         ],
     ),
-    Header(pattern="Distribution of Aqueous Solute Species"),
+    Header(pattern="Distribution of Aqueous Solute Species", handler=read_aqueous_species),
     Header(pattern="Stoichiometric Mean Ionic Properties"),
     Header(pattern="Mean Ionic Properties"),
     Header(pattern=re.compile(r"(Major )?Species by Contribution to Aqueous Mass Balances")),
@@ -592,7 +620,7 @@ class Eq3Output(TypedDict, closed=True, total=False):
     elemental_composition: list[Element]
     numerical_composition: list[Element]
     sensible_composition: list[Element]
-    aqueous_species: list[AqueousSpecies]
+    aqueous_species: dict[str, AqueousSpecies]
     pure_solids: list[PureSolid]
     solid_solutions: list[SolidSolution]
     gases: list[Gas]

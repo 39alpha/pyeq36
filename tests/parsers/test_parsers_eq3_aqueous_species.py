@@ -1,0 +1,160 @@
+"""Test the aqueous species handler of the section-based EQ3 output parser, `eq36.parsers.parsers`."""
+
+from __future__ import annotations
+
+import re
+from dataclasses import fields
+from typing import cast
+
+import numpy as np
+import pytest
+
+from eq36.parsers.exceptions import ParserError
+from eq36.parsers.parsers import AqueousSpecies, Header, Section, parse_eq3, read_aqueous_species
+from tests.parsers.test_parsers_eq3 import DATA_DIR, MULTIPLE_PROBLEMS, header_text, outputs, read_lines
+
+## The header of the distribution of aqueous species
+SPECIES_HEADER = "Distribution of Aqueous Solute Species"
+
+## The column header of the distribution of aqueous species, as `prtaqs` writes it (format 1010)
+COLUMN_LINES = [
+    "\n",
+    "    Species                  Molality    Log Molality   Log Gamma  Log Activity\n",
+    "\n",
+]
+
+## Rows of the distribution of aqueous species, as `prtaqs` writes them (format 1020), in order of decreasing
+## molality, with three-digit exponents and the sentinel row of `O2(g)`
+ROW_LINES = [
+    " Na+                        5.6662E-03      -2.2467      -0.0390      -2.2857\n",
+    " B(OH)3(aq)                 4.4326E-02      -1.3533       0.0000      -1.3533\n",
+    " S4-2                       4.4612-262    -261.3505      -0.2320    -261.5826\n",
+    " S5-2                       7.4327-320    -319.1289      -0.2320    -319.3609\n",
+    " O2(g)                      0.0000E+00  -99999.0000       0.0000      -3.0000\n",
+]
+
+## The species in `ROW_LINES`
+SPECIES = [
+    AqueousSpecies("Na+", np.float64(5.6662e-03), np.float64(-2.2467), np.float64(-0.0390), np.float64(-2.2857)),
+    AqueousSpecies("B(OH)3(aq)", np.float64(4.4326e-02), np.float64(-1.3533), np.float64(0.0), np.float64(-1.3533)),
+    AqueousSpecies("S4-2", np.float64(4.4612e-262), np.float64(-261.3505), np.float64(-0.2320), np.float64(-261.5826)),
+    AqueousSpecies("S5-2", np.float64(7.4327e-320), np.float64(-319.1289), np.float64(-0.2320), np.float64(-319.3609)),
+    AqueousSpecies("O2(g)", np.float64(0.0), np.float64(-99999.0), np.float64(0.0), np.float64(-3.0)),
+]
+
+## The note that follows the table when species are cut off (format 1030)
+CUT_OFF_LINES = ["\n", "    Species with molalities less than  1.000-100 are not listed.\n", "\n"]
+
+
+def species_section(*lines: str) -> Section:
+    """
+    Build a distribution of aqueous species section, starting at index 100.
+
+    @param lines The lines of the section after its header
+
+    @return The section
+    """
+    return Section(Header(pattern=SPECIES_HEADER), 100, [header_text(SPECIES_HEADER), *lines])
+
+
+def assert_species_match(species: dict[str, AqueousSpecies], expected: list[AqueousSpecies]) -> None:
+    """
+    Assert that aqueous species match the expected species, in order, to a relative tolerance of `1e-12`.
+
+    @param species  The aqueous species, by name
+    @param expected The expected aqueous species
+    """
+    assert list(species) == [entry.name for entry in expected]
+    for entry in expected:
+        assert species[entry.name].name == entry.name
+        for field in fields(AqueousSpecies)[1:]:
+            value = getattr(species[entry.name], field.name)
+            assert isinstance(value, np.float64), (entry.name, field.name)
+            assert value == pytest.approx(getattr(entry, field.name), rel=1e-12), (entry.name, field.name)
+
+
+@pytest.mark.parametrize(
+    "trailing",
+    [CUT_OFF_LINES, ["\n"], []],
+    ids=["cut-off", "all-listed", "at-section-end"],
+)
+def test_read_aqueous_species(trailing: list[str]) -> None:
+    """
+    Ensure that `read_aqueous_species` reads each species, in the order printed, however the table ends.
+
+    The table is followed by a note if species are cut off, by a blank line if all are listed, and by nothing if none
+    are cut off despite a cut-off. Values may have three-digit exponents, and the sentinel row of `O2(g)` is kept.
+
+    @param trailing The lines that follow the table
+    """
+    output = read_aqueous_species(species_section(*COLUMN_LINES, *ROW_LINES, *trailing))
+    assert list(output) == ["aqueous_species"]
+    assert_species_match(cast("dict[str, AqueousSpecies]", output.get("aqueous_species")), SPECIES)
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [[], COLUMN_LINES, [*COLUMN_LINES[:2], ROW_LINES[0]]],
+    ids=["header-only", "column-header-only", "no-blank-after-column-header"],
+)
+def test_read_aqueous_species_without_table(lines: list[str]) -> None:
+    """
+    Ensure that `read_aqueous_species` raises a `ParserError` at the section's header if it ends before the first row.
+
+    @param lines The lines of the section after its header
+    """
+    with pytest.raises(ParserError, match=re.escape("section does not contain an aqueous species table at line 101")):
+        _ = read_aqueous_species(species_section(*lines))
+
+
+def test_read_aqueous_species_rejects_empty_table() -> None:
+    """Ensure that `read_aqueous_species` raises a `ParserError` at the section's header if the table has no rows."""
+    with pytest.raises(ParserError, match=re.escape("no aqueous species data found at line 101")):
+        _ = read_aqueous_species(species_section(*COLUMN_LINES, *CUT_OFF_LINES))
+
+
+@pytest.mark.parametrize("row", range(len(ROW_LINES)))
+def test_read_aqueous_species_rejects_short_row(row: int) -> None:
+    """
+    Ensure that `read_aqueous_species` raises a `ParserError` at the line of a row with too few values.
+
+    @param row The index of the short row
+    """
+    lines = [*ROW_LINES]
+    lines[row] = lines[row].rsplit(maxsplit=1)[0] + "\n"
+    with pytest.raises(ParserError, match=re.escape(f"expected 4 columns, got 3 at line {105 + row}")):
+        _ = read_aqueous_species(species_section(*COLUMN_LINES, *lines, *CUT_OFF_LINES))
+
+
+## A three-digit exponent written without the `E`, as `1pe11.4` writes it
+FORTRAN_EXPONENT = re.compile(r"(?<=\d)([-+]\d{3})$")
+
+
+def read_species_table(lines: list[str]) -> list[AqueousSpecies]:
+    """
+    Read the distribution of aqueous species of an EQ3 output independently of the parser.
+
+    @param lines The lines of the output
+
+    @return The aqueous species, in the order printed
+    """
+    start = next(i for i, line in enumerate(lines) if line.strip() == header_text(SPECIES_HEADER).strip())
+    species: list[AqueousSpecies] = []
+    for line in lines[start + 4 :]:
+        if not line.strip():
+            break
+        name, *values = line.split()
+        species.append(AqueousSpecies(name, *(np.float64(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values)))
+    return species
+
+
+@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+def test_parse_eq3_reads_aqueous_species(output: str) -> None:
+    """
+    Ensure that `parse_eq3` reads the distribution of aqueous species of an EQ3 output.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    expected = read_species_table(read_lines(output))
+    assert_species_match(cast("dict[str, AqueousSpecies]", parsed["aqueous_species"]), expected)
