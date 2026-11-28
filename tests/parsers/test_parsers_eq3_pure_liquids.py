@@ -1,0 +1,182 @@
+"""Test the pure liquids handler of the section-based EQ3 output parser, `eq36.parsers.parsers`."""
+
+from __future__ import annotations
+
+import math
+import re
+from typing import cast
+
+import numpy as np
+import pytest
+
+from eq36.parsers.exceptions import ParserError
+from eq36.parsers.parsers import (
+    Header,
+    PureLiquidSaturation,
+    SaturationState,
+    Section,
+    parse_eq3,
+    read_pure_liquids,
+)
+from tests.parsers.test_parsers_eq3 import DATA_DIR, MULTIPLE_PROBLEMS, header_text, outputs, read_lines
+from tests.parsers.test_parsers_eq3_pure_solids import COLUMN_LINES, NONE_LINE, NOTE_LINES, STATUSES
+
+## The header of the saturation states of pure liquids
+LIQUIDS_HEADER = "Saturation States of Pure Liquids"
+
+## Rows of the saturation states, as `prtsip` writes them (formats 1010, 1020 and 1030), with a saturated negative zero
+## and an overflowed affinity
+ROW_LINES = [
+    "     H2O                          -0.00000     -0.00000     SATD\n",
+    "     Hg(l)                        -0.00569     -0.00778\n",
+    "     Br2(l)                        0.52731      0.71933     SSATD\n",
+    "     Ga(l)                      -757.80781   **********\n",
+]
+
+## The saturation states in `ROW_LINES`
+LIQUIDS = [
+    PureLiquidSaturation("H2O", np.float64(-0.0), np.float64(-0.0), SaturationState.SATURATED),
+    PureLiquidSaturation("Hg(l)", np.float64(-0.00569), np.float64(-0.00778), SaturationState.UNDERSATURATED),
+    PureLiquidSaturation("Br2(l)", np.float64(0.52731), np.float64(0.71933), SaturationState.SUPERSATURATED),
+    PureLiquidSaturation("Ga(l)", np.float64(-757.80781), np.float64(np.nan), SaturationState.UNDERSATURATED),
+]
+
+
+def liquids_section(*lines: str) -> Section:
+    """
+    Build a section of the saturation states of pure liquids, starting at index 100.
+
+    @param lines The lines of the section after its header
+
+    @return The section
+    """
+    return Section(Header(pattern=LIQUIDS_HEADER), 100, [header_text(LIQUIDS_HEADER), *lines])
+
+
+def assert_liquids_match(liquids: list[PureLiquidSaturation], expected: list[PureLiquidSaturation]) -> None:
+    """
+    Assert that saturation states match the expected states, in order, to a relative tolerance of `1e-12`.
+
+    NaN matches NaN.
+
+    @param liquids  The saturation states
+    @param expected The expected saturation states
+    """
+    assert [(liquid.name, liquid.saturation_state) for liquid in liquids] == [
+        (liquid.name, liquid.saturation_state) for liquid in expected
+    ]
+    for liquid, expected_liquid in zip(liquids, expected, strict=True):
+        for field in ("log_qk", "affinity"):
+            value = getattr(liquid, field)
+            assert isinstance(value, np.float64), (liquid.name, field)
+            assert value == pytest.approx(getattr(expected_liquid, field), rel=1e-12, nan_ok=True), (liquid.name, field)
+
+
+@pytest.mark.parametrize("trailing", [NOTE_LINES, ["\n"], []], ids=["with-note", "all-listed", "at-section-end"])
+def test_read_pure_liquids(trailing: list[str]) -> None:
+    """
+    Ensure that `read_pure_liquids` reads each phase, in the order printed, with its saturation state.
+
+    A saturated `-0.00000` keeps its sign, and an overflowed value is read as NaN.
+
+    @param trailing The lines that follow the table
+    """
+    output = read_pure_liquids(liquids_section(*COLUMN_LINES, *ROW_LINES, *trailing))
+    assert list(output) == ["liquids"]
+    liquids = cast("list[PureLiquidSaturation]", output.get("liquids"))
+    assert_liquids_match(liquids, LIQUIDS)
+    assert math.copysign(1.0, liquids[0].affinity) == -1.0
+
+
+@pytest.mark.parametrize("trailing", [NOTE_LINES, ["\n"], []], ids=["with-note", "all-listed", "at-section-end"])
+def test_read_pure_liquids_of_none(trailing: list[str]) -> None:
+    """
+    Ensure that `read_pure_liquids` reads no phases, under its own key, if the table is `None`.
+
+    @param trailing The lines that follow the table
+    """
+    assert read_pure_liquids(liquids_section(*COLUMN_LINES, NONE_LINE, *trailing)) == {"liquids": []}
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [[], COLUMN_LINES, [*COLUMN_LINES[:2], ROW_LINES[0]]],
+    ids=["header-only", "column-header-only", "no-blank-after-column-header"],
+)
+def test_read_pure_liquids_without_table(lines: list[str]) -> None:
+    """
+    Ensure that `read_pure_liquids` raises a `ParserError` at the section's header if it ends before the first row.
+
+    @param lines The lines of the section after its header
+    """
+    message = "section does not contain any pure liquid saturation states at line 101"
+    with pytest.raises(ParserError, match=re.escape(message)):
+        _ = read_pure_liquids(liquids_section(*lines))
+
+
+def test_read_pure_liquids_rejects_empty_table() -> None:
+    """Ensure that `read_pure_liquids` raises a `ParserError` at the section's header if the table has no rows."""
+    with pytest.raises(ParserError, match=re.escape("no pure liquid saturation states found at line 101")):
+        _ = read_pure_liquids(liquids_section(*COLUMN_LINES, *NOTE_LINES))
+
+
+@pytest.mark.parametrize("row", range(len(ROW_LINES)))
+def test_read_pure_liquids_rejects_short_row(row: int) -> None:
+    """
+    Ensure that `read_pure_liquids` raises a `ParserError` at the line of a row with too few values.
+
+    The status of a row, if any, is not counted as a column.
+
+    @param row The index of the short row
+    """
+    lines = [*ROW_LINES]
+    head, _, status = lines[row].rstrip().rpartition(" ")
+    if status in STATUSES:
+        lines[row] = f"{head.rsplit(maxsplit=1)[0]}     {status}\n"
+    else:
+        lines[row] = lines[row].rsplit(maxsplit=1)[0] + "\n"
+    with pytest.raises(ParserError, match=re.escape(f"expected 2 columns, got 1 at line {105 + row}")):
+        _ = read_pure_liquids(liquids_section(*COLUMN_LINES, *lines, *NOTE_LINES))
+
+
+def read_liquids_table(lines: list[str]) -> list[PureLiquidSaturation] | None:
+    """
+    Read the saturation states of pure liquids of an EQ3 output independently of the parser.
+
+    An overflowed value is read as NaN.
+
+    @param lines The lines of the output
+
+    @return The saturation states, in the order printed, or `None` if the section is absent
+    """
+    header = header_text(LIQUIDS_HEADER).strip()
+    start = next((i for i, line in enumerate(lines) if line.strip() == header), None)
+    if start is None:
+        return None
+    liquids: list[PureLiquidSaturation] = []
+    for line in lines[start + 4 :]:
+        if not line.strip() or line.strip() == "None":
+            break
+        tokens = line.split()
+        state = STATUSES.get(tokens[-1], SaturationState.UNDERSATURATED)
+        if tokens[-1] in STATUSES:
+            tokens = tokens[:-1]
+        name, log_qk, affinity = tokens
+        qk, affinity_value = (np.float64(np.nan) if "*" in value else np.float64(value) for value in (log_qk, affinity))
+        liquids.append(PureLiquidSaturation(name, qk, affinity_value, state))
+    return liquids
+
+
+@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+def test_parse_eq3_reads_pure_liquids(output: str) -> None:
+    """
+    Ensure that `parse_eq3` reads the saturation states of pure liquids, and none if the table is `None`.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    expected = read_liquids_table(read_lines(output))
+    if expected is None:
+        assert "liquids" not in parsed
+    else:
+        assert_liquids_match(cast("list[PureLiquidSaturation]", parsed["liquids"]), expected)

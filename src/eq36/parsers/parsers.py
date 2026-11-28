@@ -692,6 +692,37 @@ def read_pure_solids_saturations(section: Section) -> Eq3Output:
     raise ParserError(msg, linenum=section.start + 1)
 
 
+@dataclass(frozen=True, slots=True)
+class PureLiquidSaturation:
+    """A pure liquid."""
+
+    name: str
+    log_qk: np.float64
+    affinity: np.float64
+    saturation_state: SaturationState
+
+
+def read_pure_liquids(section: Section) -> Eq3Output:
+    """Read the saturation states of pure liquids."""
+    for start in range(4, len(section.lines)):
+        if section.lines[start].strip() == "None":
+            return {"liquids": []}
+
+        _, table = read_saturation_table(section, start, ["log_qk", "affinity"])
+
+        if not table:
+            msg = "no pure liquid saturation states found"
+            raise ParserError(msg, linenum=section.start + 1)
+
+        liquids: list[PureLiquidSaturation] = []
+        for name, props, state in table:
+            liquids.append(PureLiquidSaturation(name=name, saturation_state=state, **props))
+        return {"liquids": liquids}
+
+    msg = "section does not contain any pure liquid saturation states"
+    raise ParserError(msg, linenum=section.start + 1)
+
+
 def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
     """Split the sections."""
     if not headers:
@@ -766,7 +797,7 @@ HEADERS = [
     Header(pattern="Aqueous Redox Reactions", handler=read_redox_reactions),
     Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium", handler=read_unfixed_reactions),
     Header(pattern="Saturation States of Pure Solids", handler=read_pure_solids_saturations),
-    Header(pattern="Saturation States of Pure Liquids"),
+    Header(pattern="Saturation States of Pure Liquids", handler=read_pure_liquids),
     Header(pattern="Saturation States of Solid Solutions"),
     Header(pattern="Saturation States of Generic Ion Exchangers"),
     Header(pattern="Summary of Saturated and Supersaturated Phases"),
@@ -798,6 +829,7 @@ class Eq3Output(TypedDict, closed=True, total=False):
     sensible_composition: list[Element]
     aqueous_species: dict[str, AqueousSpecies]
     pure_solids: list[PureSolidSaturation]
+    liquids: list[PureLiquidSaturation]
     solid_solutions: list[SolidSolution]
     gases: list[Gas]
     redox_reactions: list[RedoxReaction]
