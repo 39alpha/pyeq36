@@ -723,6 +723,37 @@ def read_pure_liquids(section: Section) -> Eq3Output:
     raise ParserError(msg, linenum=section.start + 1)
 
 
+@dataclass(frozen=True, slots=True)
+class IonExchangerSaturation:
+    """A pure liquid."""
+
+    name: str
+    log_qk: np.float64
+    affinity: np.float64
+    saturation_state: SaturationState
+
+
+def read_ion_exchanger_saturations(section: Section) -> Eq3Output:
+    """Read the saturation states of generic ion exchangers."""
+    for start in range(4, len(section.lines)):
+        if section.lines[start].strip() == "None":
+            return {"ion_exchangers": []}
+
+        _, table = read_saturation_table(section, start, ["log_qk", "affinity"])
+
+        if not table:
+            msg = "no generic ion exchanger saturation states found"
+            raise ParserError(msg, linenum=section.start + 1)
+
+        ion_exchangers: list[IonExchangerSaturation] = []
+        for name, props, state in table:
+            ion_exchangers.append(IonExchangerSaturation(name=name, saturation_state=state, **props))
+        return {"ion_exchangers": ion_exchangers}
+
+    msg = "section does not contain any generic ion exchanger saturation states"
+    raise ParserError(msg, linenum=section.start + 1)
+
+
 def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
     """Split the sections."""
     if not headers:
@@ -799,7 +830,7 @@ HEADERS = [
     Header(pattern="Saturation States of Pure Solids", handler=read_pure_solids_saturations),
     Header(pattern="Saturation States of Pure Liquids", handler=read_pure_liquids),
     Header(pattern="Saturation States of Solid Solutions"),
-    Header(pattern="Saturation States of Generic Ion Exchangers"),
+    Header(pattern="Saturation States of Generic Ion Exchangers", handler=read_ion_exchanger_saturations),
     Header(pattern="Summary of Saturated and Supersaturated Phases"),
     Header(pattern="Saturation States of Input Solid Solutions", is_container=True),
     Header(pattern="Saturation States of Hypothetical Solid Solutions", is_container=True),
@@ -854,6 +885,7 @@ class Eq3Output(TypedDict, closed=True, total=False):
     stoichiometric_mean_ionic_props: list[IonicProperty]
     mean_ionic_props: list[IonicProperty]
     unfixed_reactions: list[UnfixedReaction]
+    ion_exchangers: list[IonExchangerSaturation]
 
     solution_volume: np.float64 | None
 
