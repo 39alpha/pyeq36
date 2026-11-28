@@ -87,6 +87,8 @@ def test_split_sections_partitions_output(output: str) -> None:
     """
     Ensure that `split_sections` partitions an EQ3 output into sections at known headers, in order.
 
+    Each section of the body records the text of its header.
+
     @param output The path of the output file, relative to `DATA_DIR`
     """
     lines = read_lines(output)
@@ -102,6 +104,7 @@ def test_split_sections_partitions_output(output: str) -> None:
     for section in sections[1:-1]:
         match = CAPTURE_HEADER_PATTERN.match(section.lines[0])
         assert match is not None
+        assert section.header_text == match[1].strip()
         assert section.header.match(match[1].strip())
 
 

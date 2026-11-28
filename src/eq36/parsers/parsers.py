@@ -86,6 +86,8 @@ class Section:
     start: int
     ## The newline terminated lines of the section
     lines: list[str]
+    ## The captured header pattern
+    header_text: str | None = None
 
     def parse(self) -> Eq3Output | None:
         """Parse the section with the header's handler if one exists."""
@@ -112,10 +114,10 @@ def block_end(lines: list[str], start: int) -> int:
     return stop
 
 
-def property_block_end(lines: list[str], start: int) -> int:
+def property_block_end(lines: list[str], start: int, *, separator: str = "=") -> int:
     """Find the end of a block of key-value pair properties."""
     stop = start
-    while stop < len(lines) and (not lines[stop].strip() or "=" in lines[stop]):
+    while stop < len(lines) and (not lines[stop].strip() or separator in lines[stop]):
         stop += 1
     return stop
 
@@ -124,7 +126,9 @@ def read_properties_block(
     section: Section,
     start: int,
     props: list[Property],
+    *,
     stop: int | None = None,
+    separator: str = "=",
 ) -> dict[str, np.float64]:
     """Read the properties in a block."""
     props_by_name: dict[str, list[Property]] = {}
@@ -132,7 +136,7 @@ def read_properties_block(
         props_by_name.setdefault(prop.name, []).append(prop)
 
     if stop is None:
-        stop = property_block_end(section.lines, start)
+        stop = property_block_end(section.lines, start, separator=separator)
     elif stop > len(section.lines):
         msg = "property block stop overruns the section length"
         raise ParserError(msg, linenum=section.start + start + 1)
@@ -140,7 +144,7 @@ def read_properties_block(
     output: dict[str, np.float64] = {}
     for i in range(start, stop):
         line = section.lines[i]
-        name, sep, rest = line.strip().partition("=")
+        name, sep, rest = line.strip().partition(separator)
         name = name.strip()
         if not sep or name not in props_by_name:
             continue
@@ -445,7 +449,7 @@ def read_input_alkalinity(section: Section) -> Eq3Output:
 
 
 @dataclass(frozen=True, slots=True)
-class ElectricalBalance:
+class ElectricalBalanceTotals:
     """Electrical balance totals."""
 
     cations: np.float64
@@ -478,7 +482,7 @@ def read_electrical_balance_totals(section: Section) -> Eq3Output:
         raise ParserError(msg, linenum=section.start + 1)
 
     try:
-        return {"electrical_balance_totals": ElectricalBalance(**output)}
+        return {"electrical_balance_totals": ElectricalBalanceTotals(**output)}
     except TypeError as err:
         msg = "failed to parse electrical balance totals"
         raise ParserError(msg, linenum=section.start + 1) from err
@@ -512,7 +516,7 @@ def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  #
             if section_num is not None:
                 sections.append(replace(section, lines=lines[section.start : j]))
                 header = headers[section_num]
-                section = Section(header, j, [])
+                section = Section(header, j, [], header_text=next_header)
                 headers = headers[section_num + 1 :]
             elif not header.is_container:
                 msg = f"unexpected header {next_header!r}"
@@ -543,7 +547,7 @@ HEADERS = [
     Header(pattern="Extended Total Alkalinity", handler=read_extended_alkalinity),
     Header(pattern="Input Total Alkalinity", handler=read_input_alkalinity),
     Header(pattern="Electrical Balance Totals", handler=read_electrical_balance_totals),
-    Header(pattern=re.compile(r"Electrical Balancing on (\S+)")),
+    Header(pattern=re.compile(r"Electrical Balancing on (.*)")),
     Header(
         pattern=[
             "Cation/H+ Activity Ratios",
@@ -610,7 +614,7 @@ class Eq3Output(TypedDict, closed=True, total=False):
     hco3_co3_oh_alkalinity: Alkalinity
     extended_alkalinity: Alkalinity
     input_alkalinity: Alkalinity
-    electrical_balance_totals: ElectricalBalance
+    electrical_balance_totals: ElectricalBalanceTotals
 
     solution_volume: np.float64 | None
 

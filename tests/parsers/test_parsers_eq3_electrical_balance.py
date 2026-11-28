@@ -11,7 +11,7 @@ import pytest
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
-    ElectricalBalance,
+    ElectricalBalanceTotals,
     Header,
     Section,
     parse_eq3,
@@ -46,7 +46,7 @@ IMBALANCE_LINES = [
 ]
 
 ## The electrical balance totals in `TOTALS_LINES`
-TOTALS = ElectricalBalance(
+TOTALS = ElectricalBalanceTotals(
     cations=np.float64(5.6661639761e-03),
     anions=np.float64(-5.6661639063e-03),
     total_charge=np.float64(1.1332327882e-02),
@@ -66,14 +66,14 @@ def totals_section(*lines: str) -> Section:
     return Section(Header(pattern=TOTALS_HEADER), 100, [header_text(TOTALS_HEADER), *lines])
 
 
-def assert_totals_match(totals: ElectricalBalance, expected: ElectricalBalance) -> None:
+def assert_totals_match(totals: ElectricalBalanceTotals, expected: ElectricalBalanceTotals) -> None:
     """
     Assert that electrical balance totals match the expected totals, to a relative tolerance of `1e-12`.
 
     @param totals   The electrical balance totals
     @param expected The expected electrical balance totals
     """
-    for field in fields(ElectricalBalance):
+    for field in fields(ElectricalBalanceTotals):
         value = getattr(totals, field.name)
         assert isinstance(value, np.float64), field.name
         assert value == pytest.approx(getattr(expected, field.name), rel=1e-12), field.name
@@ -92,7 +92,7 @@ def test_read_electrical_balance_totals(trailing: list[str]) -> None:
     """
     output = read_electrical_balance_totals(totals_section(*TOTALS_UNITS, *TOTALS_LINES, *trailing))
     assert list(output) == ["electrical_balance_totals"]
-    assert_totals_match(cast("ElectricalBalance", output.get("electrical_balance_totals")), TOTALS)
+    assert_totals_match(cast("ElectricalBalanceTotals", output.get("electrical_balance_totals")), TOTALS)
 
 
 @pytest.mark.parametrize(
@@ -126,7 +126,7 @@ def test_read_electrical_balance_totals_rejects_incomplete_totals(lines: list[st
 
     The block of totals starts at `Sigma(mz) cations` and ends at the first line that is neither blank nor a total.
 
-    The error is chained to the `TypeError` raised constructing the `ElectricalBalance`.
+    The error is chained to the `TypeError` raised constructing the `ElectricalBalanceTotals`.
 
     @param lines The lines of the totals
     """
@@ -148,7 +148,7 @@ TOTAL_LINE = re.compile(
     r"^\s+(Sigma\(mz\) cations|Sigma\(mz\) anions|Total charge|Mean charge|Charge imbalance)=\s+(\S+)$"
 )
 
-## The fields of `ElectricalBalance` by the name of the total
+## The fields of `ElectricalBalanceTotals` by the name of the total
 TOTAL_FIELDS = {
     "Sigma(mz) cations": "cations",
     "Sigma(mz) anions": "anions",
@@ -158,7 +158,7 @@ TOTAL_FIELDS = {
 }
 
 
-def read_totals(lines: list[str]) -> ElectricalBalance:
+def read_totals(lines: list[str]) -> ElectricalBalanceTotals:
     """
     Read the electrical balance totals of an EQ3 output independently of the parser.
 
@@ -171,7 +171,7 @@ def read_totals(lines: list[str]) -> ElectricalBalance:
     for line in lines[start + 1 : start + 4 + len(TOTAL_FIELDS)]:
         if match := TOTAL_LINE.match(line):
             values[TOTAL_FIELDS[match.group(1)]] = np.float64(match.group(2))
-    return ElectricalBalance(**values)
+    return ElectricalBalanceTotals(**values)
 
 
 @pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
@@ -182,4 +182,6 @@ def test_parse_eq3_reads_electrical_balance_totals(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
-    assert_totals_match(cast("ElectricalBalance", parsed["electrical_balance_totals"]), read_totals(read_lines(output)))
+    assert_totals_match(
+        cast("ElectricalBalanceTotals", parsed["electrical_balance_totals"]), read_totals(read_lines(output))
+    )

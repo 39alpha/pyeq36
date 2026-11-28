@@ -290,6 +290,26 @@ def test_property_block_end(lines: list[str], start: int, stop: int) -> None:
     assert property_block_end(lines, start) == stop
 
 
+@pytest.mark.parametrize(
+    ("lines", "separator", "stop"),
+    [
+        ([" a: 1\n", "\n", " b: 2 bars\n", " c= 3\n"], ":", 3),
+        ([" a= 1\n", " b: 2\n"], ":", 0),
+        (["     Input        7.0000\n", "\n", "     Adj         -0.9214\n", "text\n"], " ", 3),
+    ],
+    ids=["colon", "colon-not-equals", "space"],
+)
+def test_property_block_end_with_separator(lines: list[str], separator: str, stop: int) -> None:
+    """
+    Ensure that `property_block_end` finds the end of the run of blank lines and lines with `separator`.
+
+    @param lines     The lines
+    @param separator The separator of a property's name and value
+    @param stop      The expected index one past the end of the block
+    """
+    assert property_block_end(lines, 0, separator=separator) == stop
+
+
 ## Kinds of line, for `test_property_block_end_stops_at_first_other_line`.
 LINE_KINDS = {"property": " Activity of water= 0.98698\n", "blank": "\n", "other": " The above data have meaning.\n"}
 
@@ -380,6 +400,29 @@ def test_read_properties_block_rejects_stop_past_section() -> None:
     """Ensure that `read_properties_block` raises a `ParserError` if `stop` is past the end of the section."""
     with pytest.raises(ParserError, match=re.escape("property block stop overruns the section length at line 102")):
         _ = read_properties_block(section_of(CONDITIONS), 1, PRESSURES, stop=len(CONDITIONS) + 1)
+
+
+def test_read_properties_block_with_separator() -> None:
+    """
+    Ensure that `read_properties_block` splits each line at `separator`, ending the block at a line without it.
+
+    The block ends at the first line that is neither blank nor has `separator`, so the `=` line ends it.
+    """
+    lines = [" Temperature: 25.50 C\n", "\n", " Pressure: 500.00 bars\n", " Pressure difference= 498.99 bars\n"]
+    lines.append(" Data file reference curve pressure: 1.0132 bars\n")
+    output = read_properties_block(section_of(lines), 0, PRESSURES, separator=":")
+    assert output == {"temperature": pytest.approx(25.5), "pressure": pytest.approx(500.0)}
+
+
+def test_read_properties_block_with_space_separator() -> None:
+    """Ensure that `read_properties_block` reads names and values separated by spaces, as in a table of rows."""
+    lines = ["     Input        7.0000\n", "     Final        6.0786\n", "     Adj         -0.9214\n", "\n"]
+    props = [Property("input", "Input"), Property("final", "Final"), Property("adjustment", "Adj")]
+    assert read_properties_block(section_of(lines), 0, props, separator=" ") == {
+        "input": pytest.approx(7.0),
+        "final": pytest.approx(6.0786),
+        "adjustment": pytest.approx(-0.9214),
+    }
 
 
 @pytest.mark.parametrize(
@@ -704,6 +747,37 @@ def test_split_sections_splits_epilog_at_last_separator() -> None:
     lines = document((None, []), ("A", ["a\n", SEPARATOR, "subtotal\n"]))
     sections = split_sections(lines, headers("A"))
     assert section_summary(sections) == [("_prolog_", 0, 0), ("A", 0, 4), ("_epilog_", 4, 2)]
+
+
+def test_split_sections_records_header_text() -> None:
+    """
+    Ensure that `split_sections` records the text of each section's header, stripped of its dashes and spaces.
+
+    The text is the whole header, not a group captured by its pattern. The prolog and epilog, which have no header
+    line, have no text, and a container keeps its own text after absorbing subheaders.
+    """
+    lines = document(
+        (None, ["title\n"]),
+        ("A", ["a\n"]),
+        ("biotite-ss", ["x\n"]),
+        ("Balancing on Na+", ["b\n"]),
+    )
+    lines.insert(4, "--- C---\n")
+    header_list = [
+        Header(pattern="_prolog_"),
+        Header(pattern="A", is_container=True),
+        Header(pattern="C"),
+        Header(pattern=re.compile(r"Balancing on (.*)")),
+        Header(pattern="_epilog_"),
+    ]
+    sections = split_sections(lines, header_list)
+    assert [(s.header.key, s.header_text) for s in sections] == [
+        ("_prolog_", None),
+        ("A", "A"),
+        ("C", "C"),
+        ("Balancing on (.*)", "Balancing on Na+"),
+        ("_epilog_", None),
+    ]
 
 
 @pytest.mark.parametrize(
