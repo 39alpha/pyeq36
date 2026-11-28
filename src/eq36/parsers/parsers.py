@@ -597,6 +597,43 @@ def read_redox_reactions(section: Section) -> Eq3Output:
     raise ParserError(msg, linenum=section.start + 1)
 
 
+@dataclass(frozen=True, slots=True)
+class UnfixedReaction:
+    """An unfixed reaction."""
+
+    species: tuple[str, str]
+    log_qk: np.float64
+    affinity: np.float64
+
+
+def read_unfixed_reactions(section: Section) -> Eq3Output:
+    """Read mean ionic properties species."""
+    for start in range(len(section.lines)):
+        if start < 4:  # noqa: PLR2004
+            continue
+
+        if section.lines[start].strip() == "None":
+            return {"unfixed_reactions": []}
+
+        _, table = read_basic_table(section, start, ["log_qk", "affinity"])
+
+        if not table:
+            msg = "no unfixed reactions found"
+            raise ParserError(msg, linenum=section.start + 1)
+
+        reactions: list[UnfixedReaction] = []
+        for i, (name, props) in enumerate(table.items()):
+            species = tuple(name.split("/"))
+            if len(species) != 2:  # noqa: PLR2004
+                msg = f"reaction species {name!r} does not have a '/' separator"
+                raise ParserError(msg, linenum=section.start + start + i + 1)
+            reactions.append(UnfixedReaction(species=species, **props))
+        return {"unfixed_reactions": reactions}
+
+    msg = "section does not contain any unfixed reactions"
+    raise ParserError(msg, linenum=section.start + 1)
+
+
 def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
     """Split the sections."""
     if not headers:
@@ -669,7 +706,7 @@ HEADERS = [
     Header(pattern="Mean Ionic Properties", handler=read_mean_ionic_properties),
     Header(pattern=re.compile(r"(Major )?Species by Contribution to Aqueous Mass Balances")),
     Header(pattern="Aqueous Redox Reactions", handler=read_redox_reactions),
-    Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium"),
+    Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium", handler=read_unfixed_reactions),
     Header(pattern="Saturation States of Pure Solids"),
     Header(pattern="Saturation States of Pure Liquids"),
     Header(pattern="Saturation States of Solid Solutions"),
@@ -726,6 +763,7 @@ class Eq3Output(TypedDict, closed=True, total=False):
     electrical_balance_totals: ElectricalBalanceTotals
     stoichiometric_mean_ionic_props: list[IonicProperty]
     mean_ionic_props: list[IonicProperty]
+    unfixed_reactions: list[UnfixedReaction]
 
     solution_volume: np.float64 | None
 
