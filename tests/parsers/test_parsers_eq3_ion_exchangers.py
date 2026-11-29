@@ -115,7 +115,7 @@ def test_read_ion_exchanger_saturations_without_table(lines: list[str]) -> None:
 
     @param lines The lines of the section after its header
     """
-    with pytest.raises(ParserError, match=re.escape("no generic ion exchanger saturation states found at line 101")):
+    with pytest.raises(ParserError, match=re.escape("no saturation states found at line 101")):
         _ = read_ion_exchanger_saturations(exchangers_section(*lines))
 
 
@@ -132,14 +132,15 @@ def test_read_ion_exchanger_saturations_skips_blank_lines_after_column_header(bl
     assert read_ion_exchanger_saturations(exchangers_section(*head, NONE_LINE, *NOTE_LINES)) == {"ion_exchangers": []}
 
 
-def test_read_ion_exchanger_saturations_rejects_note_as_row() -> None:
+@pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])
+def test_read_ion_exchanger_saturations_of_cut_off_note(blanks: int) -> None:
     """
-    Ensure that `read_ion_exchanger_saturations` raises a `ParserError` if the cut-off note follows the column header.
+    Ensure that `read_ion_exchanger_saturations` reads no phases, as for `None`, if the cut-off note follows the header.
 
-    The note is the first line after the column header, so it is read as a row whose values are not numbers.
+    @param blanks The number of blank lines between the column header and the note
     """
-    with pytest.raises(ParserError, match=re.escape("failed to read 'not' as float")):
-        _ = read_ion_exchanger_saturations(exchangers_section(*COLUMN_LINES, *NOTE_LINES))
+    lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *NOTE_LINES[1:]]
+    assert read_ion_exchanger_saturations(exchangers_section(*lines)) == {"ion_exchangers": []}
 
 
 def read_exchangers_table(lines: list[str]) -> list[IonExchangerSaturation] | None:

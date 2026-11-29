@@ -126,23 +126,15 @@ def test_read_basic_table() -> None:
     assert all(isinstance(value, np.float64) for row in table.values() for value in row.values())
 
 
-def test_read_basic_table_with_row_names() -> None:
-    """Ensure that `read_basic_table` names the rows with `row_names`, in order, when they are given."""
-    _, table = read_basic_table(section_of(TABLE), 2, ["a", "b"], row_names=["first", "second", "third"])
-    assert list(table) == ["first", "second", "third"]
-    assert table["second"]["a"] == pytest.approx(2.58304e3)
-
-
 @pytest.mark.parametrize(
     ("stop", "end", "rows"),
     [
-        (2, 2, []),
         (3, 3, ["H+"]),
         (5, 5, ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]),
         (7, 5, ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]),
         (len(TABLE) + 1, 5, ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]),
     ],
-    ids=["at-start", "within", "at-block-end", "past-block-end", "past-section-end"],
+    ids=["within", "at-block-end", "past-block-end", "past-section-end"],
 )
 def test_read_basic_table_with_stop(stop: int, end: int, rows: list[str]) -> None:
     """
@@ -157,46 +149,67 @@ def test_read_basic_table_with_stop(stop: int, end: int, rows: list[str]) -> Non
     assert list(table) == rows
 
 
-@pytest.mark.parametrize("start", [1, len(TABLE)], ids=["at-blank", "at-end"])
-def test_read_basic_table_of_no_rows(start: int) -> None:
+@pytest.mark.parametrize(
+    ("start", "stop"),
+    [(1, None), (len(TABLE), None), (2, 2)],
+    ids=["at-blank", "at-end", "stop-at-start"],
+)
+def test_read_basic_table_rejects_no_rows(start: int, stop: int | None) -> None:
     """
-    Ensure that `read_basic_table` returns an empty table, ending where it starts, at a blank line or the section end.
+    Ensure that `read_basic_table` raises a `ParserError`, located at the section's first line, if there are no rows.
 
     @param start The index at which the table starts
+    @param stop  The limit on the index one past the last row to read, or `None`
     """
-    assert read_basic_table(section_of(TABLE), start, ["a", "b"]) == (start, {})
+    with pytest.raises(ParserError, match=re.escape("no table entries found at line 101")):
+        _ = read_basic_table(section_of(TABLE), start, ["a", "b"], stop=stop)
 
 
 @pytest.mark.parametrize(
-    ("start", "column_names", "row_names", "message"),
-    [
-        (2, ["a", "b", "c"], None, "expected 3 columns, got 2 at line 103"),
-        (6, ["a", "b", "c"], None, "expected 3 columns, got 2 at line 107"),
-        (2, ["a", "b"], ["first"], "expected 1 rows, got 3 at line 103"),
-        (2, ["a", "b"], ["first", "second", "third", "fourth"], "expected 4 rows, got 3 at line 103"),
-        (1, ["a", "b"], ["first"], "expected 1 rows, got 0 at line 102"),
-    ],
-    ids=["short-first-row", "short-later-row", "too-many-rows", "too-few-rows", "no-rows"],
+    "line",
+    [" None\n", " Species with molalities less than  1.000-100 are not listed.\n"],
+    ids=["none", "note"],
 )
-def test_read_basic_table_rejects_mismatched_shapes(
-    start: int,
-    column_names: list[str],
-    row_names: list[str] | None,
-    message: str,
-) -> None:
+def test_read_basic_table_of_empty_sentinel(line: str) -> None:
     """
-    Ensure that `read_basic_table` raises a `ParserError` if a row has too few values or the rows are miscounted.
+    Ensure that `read_basic_table` returns an empty table, ending where it starts, if the first line is a sentinel.
 
-    A short row is located at that row, and a miscounted table at its first line, numbering file lines from 1.
+    @param line The first line of the table
+    """
+    lines = [*TABLE[:2], line, "\n"]
+    sentinels = ("None", "Species with molalities")
+    assert read_basic_table(section_of(lines), 2, ["a", "b"], empty_sentinels=sentinels) == (2, {})
 
-    @param start        The index at which the table starts, in a section that starts at index 100
-    @param column_names The names of the columns
-    @param row_names    The names of the rows, or `None`
-    @param message      The expected error message
+
+def test_read_basic_table_reads_sentinel_after_first_row() -> None:
+    """Ensure that `read_basic_table` only checks the first line for a sentinel, so a later one is read as a row."""
+    lines = [*TABLE[:3], " None                      1.0  2.0\n", "\n"]
+    _, table = read_basic_table(section_of(lines), 2, ["a", "b"], empty_sentinels=("None",))
+    assert list(table) == ["H+", "None"]
+
+
+def test_read_basic_table_without_sentinels_reads_none_as_row() -> None:
+    """Ensure that `read_basic_table`, without `empty_sentinels`, reads `None` as a row and rejects it."""
+    lines = [*TABLE[:2], " None\n", "\n"]
+    with pytest.raises(ParserError, match=re.escape("expected 2 columns, got 0 at line 103")):
+        _ = read_basic_table(section_of(lines), 2, ["a", "b"])
+
+
+@pytest.mark.parametrize(
+    ("start", "message"),
+    [(2, "expected 3 columns, got 2 at line 103"), (6, "expected 3 columns, got 2 at line 107")],
+    ids=["short-first-row", "short-later-row"],
+)
+def test_read_basic_table_rejects_short_rows(start: int, message: str) -> None:
+    """
+    Ensure that `read_basic_table` raises a `ParserError`, located at the row, if a row has too few values.
+
+    @param start   The index at which the table starts, in a section that starts at index 100
+    @param message The expected error message
     """
     lines = [*TABLE[:6], " short                     1.0  2.0\n"]
     with pytest.raises(ParserError, match=re.escape(message)):
-        _ = read_basic_table(section_of(lines), start, column_names, row_names=row_names)
+        _ = read_basic_table(section_of(lines), start, ["a", "b", "c"])
 
 
 ## Names of rows, which may contain single spaces, e.g. `Aqueous H2SO4, 0.1 N`
@@ -211,6 +224,7 @@ ROW_NAMES = st.lists(
     st.dictionaries(
         ROW_NAMES,
         st.lists(st.floats(allow_nan=False, allow_infinity=False, width=32), min_size=3, max_size=3),
+        min_size=1,
         max_size=10,
     ),
     st.sampled_from(FLOAT_FORMATS),
@@ -715,11 +729,9 @@ def test_read_saturation_table() -> None:
     """
     Ensure that `read_saturation_table` reads named rows of floats with their saturation states, up to a blank line.
 
-    A row without a status is undersaturated, an overflowed value is NaN, and names may contain spaces. It also returns
-    the index one past the last row read.
+    A row without a status is undersaturated, an overflowed value is NaN, and names may contain spaces.
     """
-    stop, table = read_saturation_table(section_of(SATURATION_TABLE), 2, ["log_qk", "affinity"])
-    assert stop == 7
+    table = read_saturation_table(section_of(SATURATION_TABLE), 2, ["log_qk", "affinity"])
     assert [(name, state) for name, _, state in table] == [
         ("Albite", SaturationState.UNDERSATURATED),
         ("Calcite", SaturationState.SATURATED),
@@ -734,21 +746,64 @@ def test_read_saturation_table() -> None:
 
 
 @pytest.mark.parametrize(
-    ("stop", "end", "count"),
-    [(2, 2, 0), (4, 4, 2), (7, 7, 5), (9, 7, 5), (len(SATURATION_TABLE) + 1, 7, 5)],
-    ids=["at-start", "within", "at-block-end", "past-block-end", "past-section-end"],
+    ("stop", "count"),
+    [(3, 1), (4, 2), (7, 5), (9, 5), (len(SATURATION_TABLE) + 1, 5)],
+    ids=["first-row", "within", "at-block-end", "past-block-end", "past-section-end"],
 )
-def test_read_saturation_table_with_stop(stop: int, end: int, count: int) -> None:
+def test_read_saturation_table_with_stop(stop: int, count: int) -> None:
     """
     Ensure that `read_saturation_table` reads up to, but not including, `stop` or the first blank line.
 
     @param stop  The limit on the index one past the last row to read
-    @param end   The expected index one past the last row read
     @param count The expected number of rows read
     """
-    read_end, table = read_saturation_table(section_of(SATURATION_TABLE), 2, ["log_qk", "affinity"], stop=stop)
-    assert read_end == end
+    table = read_saturation_table(section_of(SATURATION_TABLE), 2, ["log_qk", "affinity"], stop=stop)
     assert len(table) == count
+
+
+@pytest.mark.parametrize(
+    ("start", "stop"),
+    [(1, None), (2, 2), (len(SATURATION_TABLE), None)],
+    ids=["at-blank-line", "stop-at-start", "at-section-end"],
+)
+def test_read_saturation_table_rejects_empty_block(start: int, stop: int | None) -> None:
+    """
+    Ensure that `read_saturation_table` raises a `ParserError`, located at the section's first line, without rows.
+
+    @param start The index at which the table starts
+    @param stop  The limit on the index one past the last row to read, or `None`
+    """
+    with pytest.raises(ParserError, match=re.escape("no saturation states found at line 101")):
+        _ = read_saturation_table(section_of(SATURATION_TABLE), start, ["log_qk", "affinity"], stop=stop)
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["     None\n", "        Phases with affinities less than -10 kcal are not listed.\n"],
+    ids=["none", "cut-off-note"],
+)
+def test_read_saturation_table_of_empty_sentinel(line: str) -> None:
+    """
+    Ensure that `read_saturation_table` reads no rows if the table starts with `None` or the cut-off note.
+
+    @param line The first line of the table
+    """
+    lines = [*SATURATION_TABLE[:2], line, "\n"]
+    assert read_saturation_table(section_of(lines), 2, ["log_qk", "affinity"]) == []
+
+
+def test_read_saturation_table_with_empty_sentinels() -> None:
+    """
+    Ensure that `read_saturation_table` reads no rows only for the given `empty_sentinels`.
+
+    With other sentinels, `None` is read as a row, and rejected for having no values.
+    """
+    columns = ["log_qk", "affinity"]
+    lines = [*SATURATION_TABLE[:2], "     Nothing to see\n", "\n"]
+    assert read_saturation_table(section_of(lines), 2, columns, empty_sentinels=("Nothing",)) == []
+    lines = [*SATURATION_TABLE[:2], "     None\n", "\n"]
+    with pytest.raises(ParserError, match=re.escape("expected 2 columns, got 0 at line 103")):
+        _ = read_saturation_table(section_of(lines), 2, columns, empty_sentinels=("Nothing",))
 
 
 @pytest.mark.parametrize(

@@ -156,7 +156,7 @@ def test_read_mean_ionic_properties_without_table(key: str, lines: list[str]) ->
     @param lines The lines of the section after its header
     """
     section = SECTIONS[key]
-    with pytest.raises(ParserError, match=re.escape("no ionic properties data found at line 101")):
+    with pytest.raises(ParserError, match=re.escape("no table entries found at line 101")):
         _ = section.handler(mean_ionic_section(section, *lines))
 
 
@@ -175,18 +175,20 @@ def test_read_mean_ionic_properties_skips_blank_lines_after_column_header(key: s
     assert_properties_match(cast("list[IonicProperty]", output[key]), PROPERTIES)
 
 
+@pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])
 @pytest.mark.parametrize("key", list(SECTIONS))
-def test_read_mean_ionic_properties_rejects_note_as_row(key: str) -> None:
+def test_read_mean_ionic_properties_of_note(key: str, blanks: int) -> None:
     """
-    Ensure that each mean ionic properties handler raises a `ParserError` if its note follows the column header.
+    Ensure that each mean ionic properties handler reads no pairs if its note follows the column header.
 
-    The note is the first line after the column header, so it is read as a row whose values are not numbers.
+    `prtmip` writes the note without any rows if there is no cation/anion pair.
 
-    @param key The key of the properties
+    @param key    The key of the properties
+    @param blanks The number of blank lines between the column header and the note
     """
     section = SECTIONS[key]
-    with pytest.raises(ParserError, match=r"failed to read '\w+' as float"):
-        _ = section.handler(mean_ionic_section(section, *COLUMN_LINES, *section.note))
+    lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *section.note[1:]]
+    assert section.handler(mean_ionic_section(section, *lines)) == {key: []}
 
 
 @pytest.mark.parametrize("row", range(len(ROW_LINES)))

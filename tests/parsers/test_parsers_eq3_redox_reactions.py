@@ -108,7 +108,7 @@ def test_read_redox_reactions_without_table(lines: list[str]) -> None:
 
     @param lines The lines of the section after its header
     """
-    with pytest.raises(ParserError, match=re.escape("no redox reactions found at line 101")):
+    with pytest.raises(ParserError, match=re.escape("no table entries found at line 101")):
         _ = read_redox_reactions(redox_section(*lines))
 
 
@@ -124,14 +124,15 @@ def test_read_redox_reactions_skips_blank_lines_after_column_header(blanks: int)
     assert_reactions_match(cast("list[RedoxReaction]", output.get("redox_reactions")), [DEFAULT, *COUPLES])
 
 
-def test_read_redox_reactions_rejects_note_as_row() -> None:
+@pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])
+def test_read_redox_reactions_of_note(blanks: int) -> None:
     """
-    Ensure that `read_redox_reactions` raises a `ParserError` if the note follows the column header.
+    Ensure that `read_redox_reactions` reads no reactions if the note follows the column header.
 
-    The note is the first line after the column header, so it is read as a row whose values are not numbers.
+    @param blanks The number of blank lines between the column header and the note
     """
-    with pytest.raises(ParserError, match=re.escape("failed to read 'constraint' as float")):
-        _ = read_redox_reactions(redox_section(*COLUMN_LINES, *NOTE_LINES))
+    lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *NOTE_LINES[1:]]
+    assert read_redox_reactions(redox_section(*lines)) == {"redox_reactions": []}
 
 
 @pytest.mark.parametrize("row", range(1 + len(COUPLE_LINES)))

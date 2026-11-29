@@ -111,7 +111,7 @@ def test_read_pure_liquids_without_table(lines: list[str]) -> None:
 
     @param lines The lines of the section after its header
     """
-    with pytest.raises(ParserError, match=re.escape("no pure liquid saturation states found at line 101")):
+    with pytest.raises(ParserError, match=re.escape("no saturation states found at line 101")):
         _ = read_pure_liquids(liquids_section(*lines))
 
 
@@ -128,14 +128,15 @@ def test_read_pure_liquids_skips_blank_lines_after_column_header(blanks: int) ->
     assert read_pure_liquids(liquids_section(*head, NONE_LINE, *NOTE_LINES)) == {"liquids": []}
 
 
-def test_read_pure_liquids_rejects_note_as_row() -> None:
+@pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])
+def test_read_pure_liquids_of_cut_off_note(blanks: int) -> None:
     """
-    Ensure that `read_pure_liquids` raises a `ParserError` if the cut-off note follows the column header.
+    Ensure that `read_pure_liquids` reads no phases, as for `None`, if the cut-off note follows the header.
 
-    The note is the first line after the column header, so it is read as a row whose values are not numbers.
+    @param blanks The number of blank lines between the column header and the note
     """
-    with pytest.raises(ParserError, match=re.escape("failed to read 'not' as float")):
-        _ = read_pure_liquids(liquids_section(*COLUMN_LINES, *NOTE_LINES))
+    lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *NOTE_LINES[1:]]
+    assert read_pure_liquids(liquids_section(*lines)) == {"liquids": []}
 
 
 @pytest.mark.parametrize("row", range(len(ROW_LINES)))

@@ -117,7 +117,7 @@ def test_read_unfixed_reactions_without_table(lines: list[str]) -> None:
 
     @param lines The lines of the section after its header
     """
-    with pytest.raises(ParserError, match=re.escape("no unfixed reactions found at line 101")):
+    with pytest.raises(ParserError, match=re.escape("no table entries found at line 101")):
         _ = read_unfixed_reactions(unfixed_section(*lines))
 
 

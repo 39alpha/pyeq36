@@ -688,9 +688,9 @@ def malformed_table(case: str, composition: Composition) -> tuple[str, ...]:
 @pytest.mark.parametrize(
     ("case", "message"),
     [
-        ("no-rows", "no elements table data found at line 101"),
-        ("ends-at-header", "no elements table data found at line 101"),
-        ("empty-table", "no elements table data found at line 101"),
+        ("no-rows", "no table entries found at line 101"),
+        ("ends-at-header", "no table entries found at line 101"),
+        ("empty-table", "no table entries found at line 101"),
         ("text-after-header", "expected 4 columns, got 2 at line 105"),
         ("unknown-columns", "unexpected elements table width at line 103"),
     ],
@@ -970,16 +970,24 @@ def test_read_ph_rejects_empty_table() -> None:
         _ = read_ph(ph_section(rows=False))
 
 
-@pytest.mark.parametrize("length", [1, 3, 4])
-def test_read_ph_rejects_truncated_section(length: int) -> None:
+@pytest.mark.parametrize(
+    ("length", "message"),
+    [(1, "no redox properties found"), (3, "no table entries found"), (4, "no table entries found")],
+    ids=["header-only", "ends-at-column-header", "ends-after-column-header"],
+)
+def test_read_ph_rejects_truncated_section(length: int, message: str) -> None:
     """
     Ensure that `read_ph` raises a `ParserError`, located at the section's header, if the section ends before the table.
 
-    @param length The number of lines of the section that are kept
+    Without a column header, `read_ph` reports that there are no redox properties, and with one, that the table is
+    empty.
+
+    @param length  The number of lines of the section that are kept
+    @param message The expected error message, without its location
     """
     section = ph_section()
     truncated = Section(section.header, section.start, section.lines[:length])
-    with pytest.raises(ParserError, match=re.escape("no redox properties found at line 101")):
+    with pytest.raises(ParserError, match=re.escape(f"{message} at line 101")):
         _ = read_ph(truncated)
 
 
