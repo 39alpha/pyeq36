@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, TypeAlias, cast
+from typing import TYPE_CHECKING, TypeAlias
 
 from typing_extensions import TypedDict
 
@@ -99,6 +99,16 @@ class Property:
     key: str
     name: str
     units: list[str] | None = None
+
+
+def block_start(lines: list[str], start: int, *, stop: int | None = None) -> int:
+    """Find the start of block of non-empty lines."""
+    stop = min(stop, len(lines)) if stop is not None else len(lines)
+
+    begin = start
+    while begin < stop and not lines[begin].strip():
+        begin += 1
+    return begin
 
 
 def block_end(lines: list[str], start: int, *, stop: int | None = None) -> int:
@@ -214,6 +224,8 @@ class Conditions:
 
 def read_prolog(section: Section) -> Eq3Output:
     """Read the prolog."""
+    props: dict[str, np.float64] = {}
+    start = 0
     for i, line in enumerate(reversed(section.lines)):
         if line.strip().startswith("Temperature"):
             start = len(section.lines) - i - 1
@@ -227,94 +239,86 @@ def read_prolog(section: Section) -> Eq3Output:
                     Property("pressure_difference", "Pressure difference", ["bar", "bars"]),
                 ],
             )
+            break
 
-            for key in ["temperature", "pressure"]:
-                if key not in props:
-                    msg = f"no {key} found in prolog"
-                    raise ParserError(msg, linenum=section.start + 1)
+    missing_props = sorted({"temperature", "pressure"} - set(props))
+    if missing_props:
+        msg = f"failed to find system conditions: {missing_props!r}"
+        raise ParserError(msg, linenum=section.start + start + 1)
 
-            ref_pressure = props.get("reference_curve_pressure")
-            difference = props.get("pressure_difference")
-            reference_curve = None
-            if ref_pressure is not None:
-                if difference is not None:
-                    reference_curve = ReferenceCurve(ref_pressure, difference)
-                else:
-                    msg = "found reference curve pressure but no pressure difference"
-                    raise ParserError(msg, linenum=section.start + 1)
-            elif difference is not None:
-                msg = "found pressure difference but no reference curve pressure"
-                raise ParserError(msg, linenum=section.start + 1)
+    missing_props = sorted({"reference_curve_pressure", "pressure_difference"} - set(props))
+    if len(missing_props) == 1:
+        msg = f"failed to find system conditions: {missing_props!r}"
+        raise ParserError(msg, linenum=section.start + start + 1)
 
-            return {
-                "conditions": Conditions(
-                    temperature=props["temperature"],
-                    pressure=props["pressure"],
-                    reference_curve=reference_curve,
-                )
-            }
+    if missing_props:
+        reference_curve = None
+    else:
+        reference_curve = ReferenceCurve(props["reference_curve_pressure"], props["pressure_difference"])
 
-    msg = "no conditions found in prolog"
-    raise ParserError(msg, linenum=section.start + 1)
+    return {
+        "conditions": Conditions(
+            temperature=props["temperature"],
+            pressure=props["pressure"],
+            reference_curve=reference_curve,
+        )
+    }
 
 
 def read_elements_table(
-    section: Section, key: str, *, start: int | None = None, stop: int | None = None
+    section: Section, *, start: int | None = None, stop: int | None = None
 ) -> tuple[int, list[Element]]:
-    """Read an elemental composition table."""
+    """
+    Read an elemental composition table.
+
+    @todo Get rid of the `start` and `stop` arguments if they are not needed by
+          either the EQ3 or EQ6 parser.
+    """
     start = start if start is not None else 0
     stop = stop if stop is not None else len(section.lines)
 
     table: dict[str, dict[str, np.float64]] = {}
     for i in range(start, stop):
         line = section.lines[i].strip()
-        if line.strip().startswith(key):
-            if i + 2 >= len(section.lines):
-                msg = "no elements table data found"
-                raise ParserError(msg, linenum=section.start + i + 1)
-
-            if section.lines[i + 1].strip():
-                msg = "expected a blank line between the table header and contents"
-                raise ParserError(msg, linenum=section.start + i + 2)
-
-            match len(line.strip().split()):
+        if line.endswith("Molality"):
+            match len(line.split()):
                 case 3:
                     columns = ["mass_fraction", "molality"]
                 case 5:
                     columns = ["concentration", "mass_fraction", "molarity", "molality"]
                 case _:
-                    msg = "unexpected table width"
+                    msg = "unexpected elements table width"
                     raise ParserError(msg, linenum=section.start + i + 1)
 
-            stop, table = read_basic_table(section, i + 2, columns, stop=stop)
-            if not table:
-                msg = "no elements table data found"
-                raise ParserError(msg, linenum=section.start + i + 1)
+            table_start = block_start(section.lines, i + 1, stop=stop)
+            stop, table = read_basic_table(section, table_start, columns, stop=stop)
+            break
 
-            return stop, [
-                Element(
-                    name=name,
-                    concentration=props.get("concentration"),
-                    mass_fraction=props["mass_fraction"],
-                    molarity=props.get("molarity"),
-                    molality=props["molality"],
-                )
-                for name, props in table.items()
-            ]
+    if not table:
+        msg = "no elements table data found"
+        raise ParserError(msg, linenum=section.start + start + 1)
 
-    msg = "section does not contain an elements table"
-    raise ParserError(msg, linenum=section.start + start + 1)
+    return stop, [
+        Element(
+            name=name,
+            concentration=props.get("concentration"),
+            mass_fraction=props["mass_fraction"],
+            molarity=props.get("molarity"),
+            molality=props["molality"],
+        )
+        for name, props in table.items()
+    ]
 
 
 def read_elemental_composition(section: Section) -> Eq3Output:
     """Read elemental compositions."""
-    _, elements = read_elements_table(section, "Element")
+    _, elements = read_elements_table(section)
     return {"elemental_composition": elements}
 
 
 def read_numerical_composition(section: Section) -> Eq3Output:
     """Read numerical compositions."""
-    _, elements = read_elements_table(section, "Species")
+    _, elements = read_elements_table(section)
     return {"numerical_composition": elements}
 
 
@@ -366,126 +370,139 @@ class AqueousProperties:
     volumetric_properties: VolumetricProperties | None
 
 
+OXYGEN_PROPS = [
+    Property("fo2", "Oxygen fugacity", units=["bars", "bar"]),
+    Property("log_fo2", "Log oxygen fugacity"),
+]
+
+AQUEOUS_PROPS: list[Property] = [
+    Property("activity_water", "Activity of water"),
+    Property("log_activity_water", "Log activity of water"),
+    Property("mole_fraction_water", "Mole fraction of water"),
+    Property("log_mole_fraction_water", "Log mole fraction of water"),
+    Property("activity_coefficient_water", "Activity coefficient of water"),
+    Property("log_activity_coefficient_water", "Log activity coefficient of water"),
+    Property("osmotic_coefficient", "Osmotic coefficient"),
+    Property("stoichiometric_osmotic_coefficient", "Stoichiometric osmotic coefficient"),
+    Property("sum_of_molalities", "Sum of molalities"),
+    Property("sum_of_stoichiometric_molalities", "Sum of stoichiometric molalities"),
+    Property("ionic_strength", "Ionic strength (I)", units=["molal"]),
+    Property("stoichiometric_ionic_strength", "Stoichiometric ionic strength", units=["molal"]),
+    Property("ionic_asymmetry", "Ionic asymmetry (J)", units=["molal"]),
+    Property("stoichiometric_ionic_asymmetry", "Stoichiometric ionic asymmetry", units=["molal"]),
+    Property("solvent_mass", "Solvent mass", units=["g"]),
+    Property("solute_mass", "Solutes (TDS) mass", units=["g"]),
+    Property("solution_mass", "Aqueous solution mass", units=["g"]),
+    Property("solvent_fraction", "Solvent fraction", units=["kg.h2o/kg.sol"]),
+    Property("solute_fraction", "Solute fraction", units=["kg.tds/kg.sol"]),
+    Property("tds_mg_kg", "Total dissolved solutes (TDS)", units=["mg/kg.sol"]),
+]
+
+VOLUMETRIC_PROPS: list[Property] = [
+    Property("volume", "Aqueous solution volume", units=["l"]),
+    Property("tds_mg_l", "TDS", units=["mg/l"]),
+    Property("tds_g_l", "TDS", units=["g/l"]),
+    Property("density_g_ml", "Solution density", units=["g/ml"]),
+    Property("density_g_l", "Solution density", units=["g/l"]),
+    Property("molarity_over_molality", "Molarity/molality", units=["kg.h2o/l"]),
+    Property("molality_over_molarity", "Molality/molarity", units=["l/kg.h2o"]),
+]
+
+
 def read_sensible_composition(section: Section) -> Eq3Output:
     """Read sensible composition."""
-    end_elements, elements = read_elements_table(section, "Species")
+    end_elements, elements = read_elements_table(section)
+
+    oxygen: dict[str, np.float64] = {}
+    aqueous_volume_props: dict[str, np.float64] = {}
+    end_oxygen = None
+    oxygen_fugacity = None
 
     for start in range(end_elements, len(section.lines)):
         line = section.lines[start].strip()
         if line.startswith("Oxygen fugacity"):
             if line.endswith("is not defined."):
                 end_oxygen = start + 1
-                oxygen_fugacity = None
             else:
-                oxygen_props = [
-                    Property("fo2", "Oxygen fugacity", units=["bars", "bar"]),
-                    Property("log_fo2", "Log oxygen fugacity"),
-                ]
-
-                end_oxygen, props = read_properties_block(section, start, oxygen_props, stop=start + 2)
-                missing_oxygen_props = sorted({prop.key for prop in oxygen_props} - set(props))
+                end_oxygen, oxygen = read_properties_block(section, start, OXYGEN_PROPS, stop=start + 2)
+                missing_oxygen_props = sorted({prop.key for prop in OXYGEN_PROPS} - set(oxygen))
                 if missing_oxygen_props:
                     msg = f"failed to find oxygen properties: {missing_oxygen_props!r}"
                     raise ParserError(msg, linenum=section.start + start + 1)
-                oxygen_fugacity = OxygenFugacity(**props)
+                oxygen_fugacity = OxygenFugacity(**oxygen)
 
-            common_props: list[Property] = [
-                Property("activity_water", "Activity of water"),
-                Property("log_activity_water", "Log activity of water"),
-                Property("mole_fraction_water", "Mole fraction of water"),
-                Property("log_mole_fraction_water", "Log mole fraction of water"),
-                Property("activity_coefficient_water", "Activity coefficient of water"),
-                Property("log_activity_coefficient_water", "Log activity coefficient of water"),
-                Property("osmotic_coefficient", "Osmotic coefficient"),
-                Property("stoichiometric_osmotic_coefficient", "Stoichiometric osmotic coefficient"),
-                Property("sum_of_molalities", "Sum of molalities"),
-                Property("sum_of_stoichiometric_molalities", "Sum of stoichiometric molalities"),
-                Property("ionic_strength", "Ionic strength (I)", units=["molal"]),
-                Property("stoichiometric_ionic_strength", "Stoichiometric ionic strength", units=["molal"]),
-                Property("ionic_asymmetry", "Ionic asymmetry (J)", units=["molal"]),
-                Property("stoichiometric_ionic_asymmetry", "Stoichiometric ionic asymmetry", units=["molal"]),
-                Property("solvent_mass", "Solvent mass", units=["g"]),
-                Property("solute_mass", "Solutes (TDS) mass", units=["g"]),
-                Property("solution_mass", "Aqueous solution mass", units=["g"]),
-                Property("solvent_fraction", "Solvent fraction", units=["kg.h2o/kg.sol"]),
-                Property("solute_fraction", "Solute fraction", units=["kg.tds/kg.sol"]),
-                Property("tds_mg_kg", "Total dissolved solutes (TDS)", units=["mg/kg.sol"]),
-            ]
+            _, aqueous_volume_props = read_properties_block(section, end_oxygen, AQUEOUS_PROPS + VOLUMETRIC_PROPS)
+            break
 
-            volumetric_props: list[Property] = [
-                Property("volume", "Aqueous solution volume", units=["l"]),
-                Property("tds_mg_l", "TDS", units=["mg/l"]),
-                Property("tds_g_l", "TDS", units=["g/l"]),
-                Property("density_g_ml", "Solution density", units=["g/ml"]),
-                Property("density_g_l", "Solution density", units=["g/l"]),
-                Property("molarity_over_molality", "Molarity/molality", units=["kg.h2o/l"]),
-                Property("molality_over_molarity", "Molality/molarity", units=["l/kg.h2o"]),
-            ]
+    if end_oxygen is None:
+        msg = "section does not contain any aqueous solution properties"
+        raise ParserError(msg, linenum=section.start + end_elements + 1)
 
-            _, props = read_properties_block(section, end_oxygen, common_props + volumetric_props)
+    missing_aqueous_props = sorted({prop.key for prop in AQUEOUS_PROPS} - set(aqueous_volume_props))
+    if missing_aqueous_props:
+        msg = f"failed to find aqueous properties: {missing_aqueous_props!r}"
+        raise ParserError(msg, linenum=section.start + end_oxygen + 1)
+    aqueous = {prop.key: aqueous_volume_props[prop.key] for prop in AQUEOUS_PROPS}
 
-            missing_aqueous_props = sorted({prop.key for prop in common_props} - set(props))
-            if missing_aqueous_props:
-                msg = f"failed to find aqueous properties: {missing_aqueous_props!r}"
-                raise ParserError(msg, linenum=section.start + end_oxygen + 1)
-            aqueous = {prop.key: props[prop.key] for prop in common_props}
+    missing_volume_props = sorted({prop.key for prop in VOLUMETRIC_PROPS} - set(aqueous_volume_props))
+    if missing_volume_props and len(missing_volume_props) != len(VOLUMETRIC_PROPS):
+        msg = f"failed to find aqueous volumetric properties: {missing_volume_props!r}"
+        raise ParserError(msg, linenum=section.start + end_oxygen + 1)
+    volume = (
+        VolumetricProperties(**{prop.key: aqueous_volume_props[prop.key] for prop in VOLUMETRIC_PROPS})
+        if not missing_volume_props
+        else None
+    )
 
-            missing_volume_props = sorted({prop.key for prop in volumetric_props} - set(props))
-            if missing_volume_props and len(missing_volume_props) != len(volumetric_props):
-                msg = f"failed to find aqueous volumetric properties: {missing_volume_props!r}"
-                raise ParserError(msg, linenum=section.start + end_oxygen + 1)
-            volume = (
-                VolumetricProperties(**{prop.key: props[prop.key] for prop in volumetric_props})
-                if not missing_volume_props
-                else None
-            )
+    return {
+        "sensible_composition": elements,
+        "oxygen_fugacity": oxygen_fugacity,
+        "aqueous_properties": AqueousProperties(
+            **aqueous,
+            volumetric_properties=volume,
+        ),
+    }
 
-            return {
-                "sensible_composition": elements,
-                "oxygen_fugacity": oxygen_fugacity,
-                "aqueous_properties": AqueousProperties(
-                    **aqueous,
-                    volumetric_properties=volume,
-                ),
-            }
 
-    msg = "section does not contain any aqueous solution properties"
-    raise ParserError(msg, linenum=section.start + end_elements + 1)
+OPTIONAL_REDOX_PROPS = [
+    Property("pcH", "pcH"),
+    Property("pHCl", "pHCl"),
+]
 
 
 def read_ph(section: Section) -> Eq3Output:
     """Read the pH and other redox properties on various scales."""
-    start = 4
+    table: dict[str, dict[str, np.float64]] = {}
+    props: dict[str, np.float64] = {}
 
-    if len(section.lines) <= start:
-        msg = "no redox properties found"
-        raise ParserError(msg, linenum=section.start + 1)
+    table_keys = ["pH", "Eh", "pe-", "Ah"] if "Eh" in section.lines[0] else ["pH"]
 
-    output: dict[str, object] = {}
-
-    if "Eh" in section.lines[0]:
-        stop, table = read_basic_table(section, start, ["pH", "Eh", "pe-", "Ah"])
-    else:
-        stop, table = read_basic_table(section, start, ["pH"])
+    for start in range(len(section.lines)):
+        line = section.lines[start].strip()
+        if line.endswith(("Ah, kcal", "pH")):
+            table_start = block_start(section.lines, start + 1)
+            stop, table = read_basic_table(section, table_start, table_keys)
+            _, props = read_properties_block(section, stop, OPTIONAL_REDOX_PROPS)
+            break
 
     if not table:
         msg = "no redox properties found"
         raise ParserError(msg, linenum=section.start + 1)
 
-    output["redox_properties"] = {
-        scale: RedoxProperties(
-            scale=scale,
-            ph=props["pH"],
-            Eh=props.get("Eh"),
-            pe=props.get("pe-"),
-            Ah=props.get("Ah"),
-        )
-        for scale, props in table.items()
+    return {
+        "redox_properties": {
+            scale: RedoxProperties(
+                scale=scale,
+                ph=redox_props["pH"],
+                Eh=redox_props.get("Eh"),
+                pe=redox_props.get("pe-"),
+                Ah=redox_props.get("Ah"),
+            )
+            for scale, redox_props in table.items()
+        },
+        "pcH": props.get("pcH"),
+        "pHCl": props.get("pHCl"),
     }
-
-    _, props = read_properties_block(section, stop, [Property("pcH", "pcH"), Property("pHCl", "pHCl")])
-    output.update(**props)
-    return cast("Eq3Output", output)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -532,60 +549,63 @@ def read_value_list(
     return stop, output
 
 
-def read_alkalinity(section: Section, key: str) -> dict[str, Alkalinity]:
+ALKALINITY_VALUES = [
+    Value("eq_per_kg_h2o", "eq/kg.H2O"),
+    Value("mg_per_kg_sol_caco3", "mg/kg.sol CaCO3"),
+    Value("mg_per_kg_sol_hco3", "mg/kg.sol HCO3-"),
+]
+
+ALKALINITY_VALUES_WITH_DENSITY = [
+    Value("eq_per_kg_h2o", "eq/kg.H2O"),
+    Value("eq_per_l", "eq/L"),
+    Value("mg_per_kg_sol_caco3", "mg/kg.sol CaCO3"),
+    Value("mg_per_kg_sol_hco3", "mg/kg.sol HCO3-"),
+    Value("mg_per_l_caco3", "mg/L CaCO3"),
+    Value("mg_per_l_hco3", "mg/L HCO3-"),
+]
+
+
+def read_alkalinity(section: Section) -> Alkalinity | None:
     """Read an alkalinity block."""
-    output: dict[str, np.float64] = {}
+    start = block_start(section.lines, 1)
+    stop = block_end(section.lines, start)
 
-    for start, line in enumerate(section.lines[1:]):
-        stripped_line = line.strip()
-        if stripped_line.startswith("Coefficients to compute"):
-            return {}
-        if stripped_line:
-            list_start = start + 1
-            stop = block_end(section.lines, list_start)
-            match stop - list_start:
-                case 3:
-                    rows = [
-                        Value("eq_per_kg_h2o", "eq/kg.H2O"),
-                        Value("mg_per_kg_sol_caco3", "mg/kg.sol CaCO3"),
-                        Value("mg_per_kg_sol_hco3", "mg/kg.sol HCO3-"),
-                    ]
-                case 6:
-                    rows = [
-                        Value("eq_per_kg_h2o", "eq/kg.H2O"),
-                        Value("eq_per_l", "eq/L"),
-                        Value("mg_per_kg_sol_caco3", "mg/kg.sol CaCO3"),
-                        Value("mg_per_kg_sol_hco3", "mg/kg.sol HCO3-"),
-                        Value("mg_per_l_caco3", "mg/L CaCO3"),
-                        Value("mg_per_l_hco3", "mg/L HCO3-"),
-                    ]
-                case _:
-                    msg = f"expected 3 or 6 entries in alkalinity section; got {stop - list_start}"
-                    raise ParserError(msg, linenum=section.start + list_start + 1)
-
-            _, output = read_value_list(section, list_start, rows)
-            break
-
-    if not output:
+    if start >= stop:
         msg = "no information in alkalinity section"
         raise ParserError(msg, linenum=section.start + 1)
 
-    return {key: Alkalinity(**output)}
+    if section.lines[start].strip().startswith("Coefficients to compute"):
+        return None
+
+    match stop - start:
+        case 3:
+            rows = ALKALINITY_VALUES
+        case 6:
+            rows = ALKALINITY_VALUES_WITH_DENSITY
+        case _:
+            msg = f"expected 3 or 6 entries in alkalinity section; got {stop - start}"
+            raise ParserError(msg, linenum=section.start + start + 1)
+
+    _, output = read_value_list(section, start, rows)
+    return Alkalinity(**output)
 
 
 def read_hco3_co3_oh_alkalinity(section: Section) -> Eq3Output:
     """Read HCO3-CO3-OH total alkalinity."""
-    return cast("Eq3Output", read_alkalinity(section, "hco3_co3_oh_alkalinity"))
+    alkalinity = read_alkalinity(section)
+    return {"hco3_co3_oh_alkalinity": alkalinity} if alkalinity is not None else {}
 
 
 def read_extended_alkalinity(section: Section) -> Eq3Output:
     """Read extended total alkalinity."""
-    return cast("Eq3Output", read_alkalinity(section, "extended_alkalinity"))
+    alkalinity = read_alkalinity(section)
+    return {"extended_alkalinity": alkalinity} if alkalinity is not None else {}
 
 
 def read_input_alkalinity(section: Section) -> Eq3Output:
     """Read input total alkalinity."""
-    return cast("Eq3Output", read_alkalinity(section, "input_alkalinity"))
+    alkalinity = read_alkalinity(section)
+    return {"input_alkalinity": alkalinity} if alkalinity is not None else {}
 
 
 @dataclass(frozen=True, slots=True)
@@ -599,33 +619,30 @@ class ElectricalBalanceTotals:
     charge_imbalance: np.float64
 
 
+ELECTRICAL_BALANCE_PROPS = [
+    Property("cations", "Sigma(mz) cations"),
+    Property("anions", "Sigma(mz) anions"),
+    Property("total_charge", "Total charge"),
+    Property("mean_charge", "Mean charge"),
+    Property("charge_imbalance", "Charge imbalance"),
+]
+
+
 def read_electrical_balance_totals(section: Section) -> Eq3Output:
     """Read electrical balance totals."""
-    output: dict[str, np.float64] = {}
+    props: dict[str, np.float64] = {}
+
     for start, line in enumerate(section.lines):
         if line.strip().startswith("Sigma(mz) cations"):
-            _, output = read_properties_block(
-                section,
-                start,
-                [
-                    Property("cations", "Sigma(mz) cations"),
-                    Property("anions", "Sigma(mz) anions"),
-                    Property("total_charge", "Total charge"),
-                    Property("mean_charge", "Mean charge"),
-                    Property("charge_imbalance", "Charge imbalance"),
-                ],
-            )
+            _, props = read_properties_block(section, start, ELECTRICAL_BALANCE_PROPS)
             break
 
-    if not output:
-        msg = "charge balance totals not found"
+    missing_props = sorted({prop.key for prop in ELECTRICAL_BALANCE_PROPS} - set(props))
+    if missing_props:
+        msg = f"failed to find electrical balance totals: {missing_props!r}"
         raise ParserError(msg, linenum=section.start + 1)
 
-    try:
-        return {"electrical_balance_totals": ElectricalBalanceTotals(**output)}
-    except TypeError as err:
-        msg = "failed to parse electrical balance totals"
-        raise ParserError(msg, linenum=section.start + 1) from err
+    return {"electrical_balance_totals": ElectricalBalanceTotals(**props)}
 
 
 @dataclass(frozen=True, slots=True)
@@ -641,17 +658,30 @@ class AqueousSpecies:
 
 def read_aqueous_species(section: Section) -> Eq3Output:
     """Read aqueous species."""
-    for start in range(4, len(section.lines)):
-        _, table = read_basic_table(section, start, ["molality", "log_molality", "log_gamma", "log_activity"])
+    table: dict[str, dict[str, np.float64]] = {}
 
-        if not table:
-            msg = "no aqueous species data found"
-            raise ParserError(msg, linenum=section.start + 1)
+    for i, line in enumerate(section.lines):
+        if line.strip().endswith("Log Activity"):
+            table_start = block_start(section.lines, i + 1)
+            _, table = read_basic_table(section, table_start, ["molality", "log_molality", "log_gamma", "log_activity"])
+            break
 
-        return {"aqueous_species": {name: AqueousSpecies(name=name, **props) for name, props in table.items()}}
+    if not table:
+        msg = "no aqueous species data found"
+        raise ParserError(msg, linenum=section.start + 1)
 
-    msg = "section does not contain an aqueous species table"
-    raise ParserError(msg, linenum=section.start + 1)
+    return {
+        "aqueous_species": {
+            name: AqueousSpecies(
+                name=name,
+                molality=props["molality"],
+                log_molality=props["log_molality"],
+                log_gamma=props["log_gamma"],
+                log_activity=props["log_activity"],
+            )
+            for name, props in table.items()
+        },
+    }
 
 
 @dataclass(frozen=True, slots=True)
@@ -667,24 +697,27 @@ class IonicProperty:
 
 def read_mean_ionic_props_table(section: Section) -> list[IonicProperty]:
     """Read mean ionic properties species."""
-    for start in range(4, len(section.lines)):
-        _, table = read_basic_table(section, start, ["log_activity", "log_molality", "log_gamma", "gamma"])
+    table: dict[str, dict[str, np.float64]] = {}
 
-        if not table:
-            msg = "no ionic properties data found"
-            raise ParserError(msg, linenum=section.start + 1)
+    table_start = 0
+    for i, line in enumerate(section.lines):
+        if line.strip().endswith("gamma(+/-)"):
+            table_start = block_start(section.lines, i + 1)
+            _, table = read_basic_table(section, table_start, ["log_activity", "log_molality", "log_gamma", "gamma"])
+            break
 
-        ionic_properties: list[IonicProperty] = []
-        for i, (name, props) in enumerate(table.items()):
-            species = tuple(name.split("/"))
-            if len(species) != 2:  # noqa: PLR2004
-                msg = f"species {name!r} pair does not have a '/' separator"
-                raise ParserError(msg, linenum=section.start + start + i + 1)
-            ionic_properties.append(IonicProperty(species=species, **props))
-        return ionic_properties
+    if not table:
+        msg = "no ionic properties data found"
+        raise ParserError(msg, linenum=section.start + 1)
 
-    msg = "section does not contain a table of ionic properties"
-    raise ParserError(msg, linenum=section.start + 1)
+    ionic_properties: list[IonicProperty] = []
+    for i, (name, props) in enumerate(table.items()):
+        species = tuple(name.split("/"))
+        if len(species) != 2:  # noqa: PLR2004
+            msg = f"species {name!r} pair does not have exactly one '/' separator"
+            raise ParserError(msg, linenum=section.start + table_start + i + 1)
+        ionic_properties.append(IonicProperty(species=species, **props))
+    return ionic_properties
 
 
 def read_stoichiometric_ionic_props(section: Section) -> Eq3Output:
@@ -710,24 +743,27 @@ class RedoxReaction:
 
 def read_redox_reactions(section: Section) -> Eq3Output:
     """Read mean ionic properties species."""
-    for start in range(4, len(section.lines)):
-        _, table = read_basic_table(section, start, ["Eh", "pe", "log_fo2", "Ah"])
+    table: dict[str, dict[str, np.float64]] = {}
 
-        if not table:
-            msg = "no redox reactions found"
-            raise ParserError(msg, linenum=section.start + 1)
+    table_start = 0
+    for i, line in enumerate(section.lines):
+        if line.strip().endswith("Ah, kcal"):
+            table_start = block_start(section.lines, i + 1)
+            _, table = read_basic_table(section, table_start, ["Eh", "pe", "log_fo2", "Ah"])
+            break
 
-        redox_reactions: list[RedoxReaction] = []
-        for i, (name, props) in enumerate(table.items()):
-            couple = name if name == "DEFAULT" else tuple(name.split("/"))
-            if not isinstance(couple, str) and len(couple) != 2:  # noqa: PLR2004
-                msg = f"redox couple {name!r} does not have a '/' separator"
-                raise ParserError(msg, linenum=section.start + start + i + 1)
-            redox_reactions.append(RedoxReaction(couple=couple, **props))
-        return {"redox_reactions": redox_reactions}
+    if not table:
+        msg = "no redox reactions found"
+        raise ParserError(msg, linenum=section.start + 1)
 
-    msg = "section does not contain any redox reactions"
-    raise ParserError(msg, linenum=section.start + 1)
+    redox_reactions: list[RedoxReaction] = []
+    for i, (name, props) in enumerate(table.items()):
+        couple = name if name == "DEFAULT" else tuple(name.split("/"))
+        if not isinstance(couple, str) and len(couple) != 2:  # noqa: PLR2004
+            msg = f"redox couple {name!r} does not have exactly one '/' separator"
+            raise ParserError(msg, linenum=section.start + table_start + i + 1)
+        redox_reactions.append(RedoxReaction(couple=couple, **props))
+    return {"redox_reactions": redox_reactions}
 
 
 @dataclass(frozen=True, slots=True)
@@ -741,27 +777,33 @@ class UnfixedReaction:
 
 def read_unfixed_reactions(section: Section) -> Eq3Output:
     """Read mean ionic properties species."""
-    for start in range(4, len(section.lines)):
-        if section.lines[start].strip() == "None":
-            return {"unfixed_reactions": []}
+    table: dict[str, dict[str, np.float64]] = {}
 
-        _, table = read_basic_table(section, start, ["log_qk", "affinity"])
+    table_start = 0
+    for i, line in enumerate(section.lines):
+        if line.strip().endswith("Affinity, kcal"):
+            table_start = block_start(section.lines, i + 1)
+            if table_start == len(section.lines):
+                break
 
-        if not table:
-            msg = "no unfixed reactions found"
-            raise ParserError(msg, linenum=section.start + 1)
+            if section.lines[table_start].strip() == "None":
+                return {"unfixed_reactions": []}
 
-        reactions: list[UnfixedReaction] = []
-        for i, (name, props) in enumerate(table.items()):
-            species = tuple(name.split("/"))
-            if len(species) != 2:  # noqa: PLR2004
-                msg = f"reaction species {name!r} does not have a '/' separator"
-                raise ParserError(msg, linenum=section.start + start + i + 1)
-            reactions.append(UnfixedReaction(species=species, **props))
-        return {"unfixed_reactions": reactions}
+            _, table = read_basic_table(section, table_start, ["log_qk", "affinity"])
+            break
 
-    msg = "section does not contain any unfixed reactions"
-    raise ParserError(msg, linenum=section.start + 1)
+    if not table:
+        msg = "no unfixed reactions found"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    reactions: list[UnfixedReaction] = []
+    for i, (name, props) in enumerate(table.items()):
+        species = tuple(name.split("/"))
+        if len(species) != 2:  # noqa: PLR2004
+            msg = f"reaction species {name!r} does not have exactly one '/' separator"
+            raise ParserError(msg, linenum=section.start + table_start + i + 1)
+        reactions.append(UnfixedReaction(species=species, **props))
+    return {"unfixed_reactions": reactions}
 
 
 class SaturationState(str, Enum):
@@ -786,6 +828,7 @@ def read_saturation_table(
     section: Section,
     start: int,
     column_names: list[str],
+    *,
     stop: int | None = None,
 ) -> tuple[int, list[tuple[str, dict[str, np.float64], SaturationState]]]:
     """Read a table of values."""
@@ -815,23 +858,28 @@ def read_saturation_table(
 
 def read_pure_solids_saturations(section: Section) -> Eq3Output:
     """Read the saturation states of pure solids."""
-    for start in range(4, len(section.lines)):
-        if section.lines[start].strip() == "None":
-            return {"pure_solids": []}
+    table: list[tuple[str, dict[str, np.float64], SaturationState]] = []
 
-        _, table = read_saturation_table(section, start, ["log_qk", "affinity"])
+    for i, line in enumerate(section.lines):
+        if line.strip().endswith("Affinity, kcal"):
+            table_start = block_start(section.lines, i + 1)
+            if table_start == len(section.lines):
+                break
 
-        if not table:
-            msg = "no pure solid saturation states found"
-            raise ParserError(msg, linenum=section.start + 1)
+            if section.lines[table_start].strip() == "None":
+                return {"pure_solids": []}
 
-        solids: list[PureSolidSaturation] = []
-        for name, props, state in table:
-            solids.append(PureSolidSaturation(name=name, saturation_state=state, **props))
-        return {"pure_solids": solids}
+            _, table = read_saturation_table(section, table_start, ["log_qk", "affinity"])
+            break
 
-    msg = "section does not contain any pure solid saturation states"
-    raise ParserError(msg, linenum=section.start + 1)
+    if not table:
+        msg = "no pure solid saturation states found"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    solids: list[PureSolidSaturation] = []
+    for name, props, state in table:
+        solids.append(PureSolidSaturation(name=name, saturation_state=state, **props))
+    return {"pure_solids": solids}
 
 
 @dataclass(frozen=True, slots=True)
@@ -846,23 +894,28 @@ class PureLiquidSaturation:
 
 def read_pure_liquids(section: Section) -> Eq3Output:
     """Read the saturation states of pure liquids."""
-    for start in range(4, len(section.lines)):
-        if section.lines[start].strip() == "None":
-            return {"liquids": []}
+    table: list[tuple[str, dict[str, np.float64], SaturationState]] = []
 
-        _, table = read_saturation_table(section, start, ["log_qk", "affinity"])
+    for i, line in enumerate(section.lines):
+        if line.strip().endswith("Affinity, kcal"):
+            table_start = block_start(section.lines, i + 1)
+            if table_start == len(section.lines):
+                break
 
-        if not table:
-            msg = "no pure liquid saturation states found"
-            raise ParserError(msg, linenum=section.start + 1)
+            if section.lines[table_start].strip() == "None":
+                return {"liquids": []}
 
-        liquids: list[PureLiquidSaturation] = []
-        for name, props, state in table:
-            liquids.append(PureLiquidSaturation(name=name, saturation_state=state, **props))
-        return {"liquids": liquids}
+            _, table = read_saturation_table(section, table_start, ["log_qk", "affinity"])
+            break
 
-    msg = "section does not contain any pure liquid saturation states"
-    raise ParserError(msg, linenum=section.start + 1)
+    if not table:
+        msg = "no pure liquid saturation states found"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    liquids: list[PureLiquidSaturation] = []
+    for name, props, state in table:
+        liquids.append(PureLiquidSaturation(name=name, saturation_state=state, **props))
+    return {"liquids": liquids}
 
 
 @dataclass(frozen=True, slots=True)
@@ -877,23 +930,28 @@ class IonExchangerSaturation:
 
 def read_ion_exchanger_saturations(section: Section) -> Eq3Output:
     """Read the saturation states of generic ion exchangers."""
-    for start in range(4, len(section.lines)):
-        if section.lines[start].strip() == "None":
-            return {"ion_exchangers": []}
+    table: list[tuple[str, dict[str, np.float64], SaturationState]] = []
 
-        _, table = read_saturation_table(section, start, ["log_qk", "affinity"])
+    for i, line in enumerate(section.lines):
+        if line.strip().endswith("Affinity, kcal"):
+            table_start = block_start(section.lines, i + 1)
+            if table_start == len(section.lines):
+                break
 
-        if not table:
-            msg = "no generic ion exchanger saturation states found"
-            raise ParserError(msg, linenum=section.start + 1)
+            if section.lines[table_start].strip() == "None":
+                return {"ion_exchangers": []}
 
-        ion_exchangers: list[IonExchangerSaturation] = []
-        for name, props, state in table:
-            ion_exchangers.append(IonExchangerSaturation(name=name, saturation_state=state, **props))
-        return {"ion_exchangers": ion_exchangers}
+            _, table = read_saturation_table(section, table_start, ["log_qk", "affinity"])
+            break
 
-    msg = "section does not contain any generic ion exchanger saturation states"
-    raise ParserError(msg, linenum=section.start + 1)
+    if not table:
+        msg = "no generic ion exchanger saturation states found"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    ion_exchangers: list[IonExchangerSaturation] = []
+    for name, props, state in table:
+        ion_exchangers.append(IonExchangerSaturation(name=name, saturation_state=state, **props))
+    return {"ion_exchangers": ion_exchangers}
 
 
 def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
@@ -987,17 +1045,11 @@ class Eq3Output(TypedDict, closed=True, total=False):
     """The output of Eq3."""
 
     conditions: Conditions
-    oxygen_fugacity: OxygenFugacity | None
-    aqueous_properties: AqueousProperties
     elemental_composition: list[Element]
     numerical_composition: list[Element]
     sensible_composition: list[Element]
-    aqueous_species: dict[str, AqueousSpecies]
-    pure_solids: list[PureSolidSaturation]
-    liquids: list[PureLiquidSaturation]
-    solid_solutions: list[SolidSolution]
-    gases: list[Gas]
-    redox_reactions: list[RedoxReaction]
+    oxygen_fugacity: OxygenFugacity | None
+    aqueous_properties: AqueousProperties
     redox_properties: dict[str, RedoxProperties]
     pcH: np.float64 | None
     pHCl: np.float64 | None
@@ -1005,10 +1057,16 @@ class Eq3Output(TypedDict, closed=True, total=False):
     extended_alkalinity: Alkalinity
     input_alkalinity: Alkalinity
     electrical_balance_totals: ElectricalBalanceTotals
+    aqueous_species: dict[str, AqueousSpecies]
     stoichiometric_mean_ionic_props: list[IonicProperty]
     mean_ionic_props: list[IonicProperty]
+    redox_reactions: list[RedoxReaction]
     unfixed_reactions: list[UnfixedReaction]
+    pure_solids: list[PureSolidSaturation]
+    liquids: list[PureLiquidSaturation]
     ion_exchangers: list[IonExchangerSaturation]
+    solid_solutions: list[SolidSolution]
+    gases: list[Gas]
 
 
 OutputType: TypeAlias = Eq3Output

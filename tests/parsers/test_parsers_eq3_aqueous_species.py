@@ -94,22 +94,38 @@ def test_read_aqueous_species(trailing: list[str]) -> None:
 
 @pytest.mark.parametrize(
     "lines",
-    [[], COLUMN_LINES, [*COLUMN_LINES[:2], ROW_LINES[0]]],
-    ids=["header-only", "column-header-only", "no-blank-after-column-header"],
+    [[], COLUMN_LINES, [*COLUMN_LINES, "\n", "\n"]],
+    ids=["header-only", "column-header-only", "blank-lines-only"],
 )
 def test_read_aqueous_species_without_table(lines: list[str]) -> None:
     """
-    Ensure that `read_aqueous_species` raises a `ParserError` at the section's header if it ends before the first row.
+    Ensure that `read_aqueous_species` raises a `ParserError` at the section's header if there are no rows.
 
     @param lines The lines of the section after its header
     """
-    with pytest.raises(ParserError, match=re.escape("section does not contain an aqueous species table at line 101")):
+    with pytest.raises(ParserError, match=re.escape("no aqueous species data found at line 101")):
         _ = read_aqueous_species(species_section(*lines))
 
 
-def test_read_aqueous_species_rejects_empty_table() -> None:
-    """Ensure that `read_aqueous_species` raises a `ParserError` at the section's header if the table has no rows."""
-    with pytest.raises(ParserError, match=re.escape("no aqueous species data found at line 101")):
+@pytest.mark.parametrize("blanks", [0, 1, 3], ids=["no-blank-line", "one-blank-line", "three-blank-lines"])
+def test_read_aqueous_species_skips_blank_lines_after_column_header(blanks: int) -> None:
+    """
+    Ensure that `read_aqueous_species` reads every row, whatever the number of blank lines after the column header.
+
+    @param blanks The number of blank lines between the column header and the first row
+    """
+    lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *ROW_LINES, *CUT_OFF_LINES]
+    output = read_aqueous_species(species_section(*lines))
+    assert_species_match(cast("dict[str, AqueousSpecies]", output.get("aqueous_species")), SPECIES)
+
+
+def test_read_aqueous_species_rejects_cut_off_note_as_row() -> None:
+    """
+    Ensure that `read_aqueous_species` raises a `ParserError` if the cut-off note follows the column header.
+
+    The note is the first line after the column header, so it is read as a row whose values are not numbers.
+    """
+    with pytest.raises(ParserError, match=re.escape("failed to read 'are' as float")):
         _ = read_aqueous_species(species_section(*COLUMN_LINES, *CUT_OFF_LINES))
 
 

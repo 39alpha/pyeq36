@@ -328,53 +328,55 @@ def test_read_prolog_after_subsections() -> None:
 
 def test_read_prolog_without_conditions() -> None:
     """Ensure that `read_prolog` raises a `ParserError`, located at the prolog's first line, without the conditions."""
-    with pytest.raises(ParserError, match=re.escape("no conditions found in prolog at line 1")):
+    message = "failed to find system conditions: ['pressure', 'temperature'] at line 1"
+    with pytest.raises(ParserError, match=re.escape(message)):
         _ = read_prolog(Section(Header(pattern="_prolog_"), 0, PROLOG_SUBSECTIONS))
 
 
 @pytest.mark.parametrize(
-    ("pressure_lines", "message"),
+    ("pressure_lines", "missing"),
     [
-        ([], "no pressure found in prolog"),
+        ([], "['pressure']"),
         (
             [
                 "   Pressure=   500.00     bars (specified value)\n",
                 "   Data file reference curve pressure=   1.0132     bars\n",
             ],
-            "found reference curve pressure but no pressure difference",
+            "['pressure_difference']",
         ),
         (
             [
                 "   Pressure=   500.00     bars (specified value)\n",
                 "   Pressure difference=   498.99     bars\n",
             ],
-            "found pressure difference but no reference curve pressure",
+            "['reference_curve_pressure']",
         ),
     ],
     ids=["no-pressure", "no-pressure-difference", "no-reference-curve-pressure"],
 )
-def test_read_prolog_rejects_incomplete_conditions(pressure_lines: list[str], message: str) -> None:
+def test_read_prolog_rejects_incomplete_conditions(pressure_lines: list[str], missing: str) -> None:
     """
-    Ensure that `read_prolog` raises a `ParserError`, located at the prolog's first line, for incomplete conditions.
+    Ensure that `read_prolog` raises a `ParserError`, located at the `Temperature` line, for incomplete conditions.
 
     The reference curve pressure and the pressure difference are printed together or not at all.
 
     @param pressure_lines The lines of the pressure
-    @param message        The expected error message
+    @param missing        The keys of the missing conditions, as printed in the message
     """
     section = Section(Header(pattern="_prolog_"), 0, [*conditions(2, *pressure_lines), *PROLOG_REST])
-    with pytest.raises(ParserError, match=re.escape(f"{message} at line 1")):
+    with pytest.raises(ParserError, match=re.escape(f"failed to find system conditions: {missing} at line 5")):
         _ = read_prolog(section)
 
 
 def test_read_prolog_rejects_temperature_without_value() -> None:
-    """Ensure that `read_prolog` raises a `ParserError` if the line starting with `Temperature` has no value."""
+    """Ensure that `read_prolog` raises a `ParserError`, at its line, if the `Temperature` line has no value."""
     lines = [
         line.replace(" Temperature=  25.50 C", " Temperature not given")
         for line in conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n")
     ]
     section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST])
-    with pytest.raises(ParserError, match=re.escape("no temperature found in prolog at line 1")):
+    message = "failed to find system conditions: ['pressure', 'temperature'] at line 5"
+    with pytest.raises(ParserError, match=re.escape(message)):
         _ = read_prolog(section)
 
 
@@ -659,7 +661,7 @@ def test_read_composition_without_table(key: str) -> None:
     @param key The key of the composition
     """
     composition = COMPOSITIONS[key]
-    with pytest.raises(ParserError, match=re.escape("section does not contain an elements table at line 101")):
+    with pytest.raises(ParserError, match=re.escape("no elements table data found at line 101")):
         _ = composition.handler(composition_section(composition, "\n", " Some other text.\n", "\n"))
 
 
@@ -678,7 +680,7 @@ def malformed_table(case: str, composition: Composition) -> tuple[str, ...]:
         "no-rows": ("\n", columns, "\n"),
         "ends-at-header": ("\n", columns),
         "empty-table": ("\n", columns, "\n", "\n"),
-        "no-blank-line": ("\n", columns, *table_rows),
+        "text-after-header": ("\n", columns, "\n", " Some other text.\n", *table_rows),
         "unknown-columns": ("\n", f"   {composition.label}  mg/L  mg/kg.sol  Molality\n", "\n", *table_rows),
     }[case]
 
@@ -686,17 +688,19 @@ def malformed_table(case: str, composition: Composition) -> tuple[str, ...]:
 @pytest.mark.parametrize(
     ("case", "message"),
     [
-        ("no-rows", "no elements table data found at line 103"),
-        ("ends-at-header", "no elements table data found at line 103"),
-        ("empty-table", "no elements table data found at line 103"),
-        ("no-blank-line", "expected a blank line between the table header and contents at line 104"),
-        ("unknown-columns", "unexpected table width at line 103"),
+        ("no-rows", "no elements table data found at line 101"),
+        ("ends-at-header", "no elements table data found at line 101"),
+        ("empty-table", "no elements table data found at line 101"),
+        ("text-after-header", "expected 4 columns, got 2 at line 105"),
+        ("unknown-columns", "unexpected elements table width at line 103"),
     ],
 )
 @pytest.mark.parametrize("key", list(COMPOSITIONS))
 def test_read_composition_rejects_malformed_tables(key: str, case: str, message: str) -> None:
     """
     Ensure that each composition handler raises a `ParserError`, located by file line, for a malformed table.
+
+    A table without rows is reported at the section's first line, and a row or column header at its own line.
 
     @param key     The key of the composition
     @param case    The kind of malformation, see `malformed_table`
@@ -705,6 +709,23 @@ def test_read_composition_rejects_malformed_tables(key: str, case: str, message:
     composition = COMPOSITIONS[key]
     with pytest.raises(ParserError, match=re.escape(message)):
         _ = composition.handler(composition_section(composition, *malformed_table(case, composition)))
+
+
+@pytest.mark.parametrize("blanks", [0, 1, 3], ids=["no-blank-line", "one-blank-line", "three-blank-lines"])
+@pytest.mark.parametrize("key", list(COMPOSITIONS))
+def test_read_composition_skips_blank_lines_after_header(key: str, blanks: int) -> None:
+    """
+    Ensure that each composition handler reads every row, whatever the number of blank lines after the column header.
+
+    @param key    The key of the composition
+    @param blanks The number of blank lines between the column header and the first row
+    """
+    composition = COMPOSITIONS[key]
+    lines = ["\n", column_header(composition, "density"), *["\n"] * blanks, *rows(composition, "density"), "\n"]
+    if key == "sensible_composition":
+        lines.extend(properties_lines())
+    output = cast("dict[str, object]", composition.handler(composition_section(composition, *lines)))
+    assert_elements_match(cast("list[Element]", output[key]), expected_elements(composition, "density"))
 
 
 def test_read_elements_table_within_bounds() -> None:
@@ -716,7 +737,7 @@ def test_read_elements_table_within_bounds() -> None:
     composition = COMPOSITIONS["elemental_composition"]
     table = ["\n", column_header(composition, "density"), "\n", *rows(composition, "density"), "\n"]
     section = composition_section(composition, *table, *table)
-    end, elements = read_elements_table(section, "Element", start=len(table) + 1, stop=len(table) + 6)
+    end, elements = read_elements_table(section, start=len(table) + 1, stop=len(table) + 6)
     assert end == len(table) + 6
     assert_elements_match(elements, expected_elements(composition, "density")[:2])
 
@@ -727,8 +748,8 @@ def test_read_elements_table_rejects_header_past_stop() -> None:
     section = composition_section(
         composition, "\n", column_header(composition, "density"), "\n", *rows(composition, "density")
     )
-    with pytest.raises(ParserError, match=re.escape("section does not contain an elements table at line 101")):
-        _ = read_elements_table(section, "Element", stop=2)
+    with pytest.raises(ParserError, match=re.escape("no elements table data found at line 101")):
+        _ = read_elements_table(section, stop=2)
 
 
 def read_composition_table(lines: list[str], composition: Composition) -> list[Element]:
@@ -903,35 +924,49 @@ def test_read_ph(redox: bool, model_scale: bool) -> None:
 
 
 @pytest.mark.parametrize(
-    ("pch", "phcl", "expected"),
-    [
-        (8.1238, 8.6615, {"pcH": 8.1238, "pHCl": 8.6615}),
-        (8.1238, None, {"pcH": 8.1238}),
-        (None, 8.6615, {"pHCl": 8.6615}),
-        (None, None, {}),
-    ],
+    ("pch", "phcl"),
+    [(8.1238, 8.6615), (8.1238, None), (None, 8.6615), (None, None)],
     ids=["both", "phcl-undefined", "density-unknown", "neither"],
 )
-def test_read_ph_reads_pch_and_phcl(pch: float | None, phcl: float | None, expected: dict[str, float]) -> None:
+def test_read_ph_reads_pch_and_phcl(pch: float | None, phcl: float | None) -> None:
     """
-    Ensure that `read_ph` reads the pcH and pHCl after the table, when they are printed, and nothing after them.
+    Ensure that `read_ph` reads the pcH and pHCl after the table, and nothing after them.
 
-    The pcH is only printed if the density is known, and the pHCl is replaced by a sentence if no Cl- is present. A
-    `pcH=` line after the closing sentence is not read.
+    The pcH is only printed if the density is known, and the pHCl is replaced by a sentence if no Cl- is present. Both
+    are always in the output, and are `None` if they are not printed. A `pcH=` line after the closing sentence is not
+    read.
 
-    @param pch      The pcH, or `None` if it is not printed
-    @param phcl     The pHCl, or `None` if it is undefined
-    @param expected The expected pcH and pHCl, by key
+    @param pch  The pcH, or `None` if it is not printed
+    @param phcl The pHCl, or `None` if it is undefined
     """
     output = cast("dict[str, object]", read_ph(ph_section(pch=pch, phcl=phcl)))
-    assert {key: output[key] for key in ("pcH", "pHCl") if key in output} == {
-        key: pytest.approx(value) for key, value in expected.items()
-    }
+    assert_ph_extras_match(output, {"pcH": pch, "pHCl": phcl})
+
+
+def assert_ph_extras_match(output: dict[str, object], expected: dict[str, float | None]) -> None:
+    """
+    Assert that an output has the expected pcH and pHCl, each `None` or a `np.float64` close to the expected value.
+
+    @param output   The output
+    @param expected The expected pcH and pHCl, by key
+    """
+    for key in ("pcH", "pHCl"):
+        assert key in output, key
+        value, expected_value = output[key], expected[key]
+        if expected_value is None:
+            assert value is None, key
+        else:
+            assert isinstance(value, np.float64), key
+            assert value == pytest.approx(expected_value), key
 
 
 def test_read_ph_rejects_empty_table() -> None:
-    """Ensure that `read_ph` raises a `ParserError`, located at the section's header, if the table has no rows."""
-    with pytest.raises(ParserError, match=re.escape("no redox properties found at line 101")):
+    """
+    Ensure that `read_ph` raises a `ParserError` if the table has no rows.
+
+    The first line after the column header, here the `pcH=` line, is read as a row, and rejected at its line.
+    """
+    with pytest.raises(ParserError, match=re.escape("expected 4 columns, got 1 at line 107")):
         _ = read_ph(ph_section(rows=False))
 
 
@@ -992,7 +1027,7 @@ def read_ph_table(lines: list[str]) -> tuple[dict[str, RedoxProperties], dict[st
 @pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
 def test_parse_eq3_reads_ph(output: str) -> None:
     """
-    Ensure that `parse_eq3` reads the pH table, pcH and pHCl of an EQ3 output.
+    Ensure that `parse_eq3` reads the pH table, pcH and pHCl of an EQ3 output, with `None` for those not printed.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
@@ -1002,6 +1037,4 @@ def test_parse_eq3_reads_ph(output: str) -> None:
     assert list(properties) == list(expected_properties)
     for scale, expected in expected_properties.items():
         assert_redox_properties_match(properties[scale], expected)
-    assert {key: parsed[key] for key in ("pcH", "pHCl") if key in parsed} == {
-        key: pytest.approx(value) for key, value in expected_extra.items()
-    }
+    assert_ph_extras_match(parsed, {key: expected_extra.get(key) for key in ("pcH", "pHCl")})

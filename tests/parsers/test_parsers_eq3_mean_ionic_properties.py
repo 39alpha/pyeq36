@@ -144,33 +144,48 @@ def test_read_mean_ionic_properties(key: str, with_note: bool) -> None:
 
 @pytest.mark.parametrize(
     "lines",
-    [[], COLUMN_LINES, [*COLUMN_LINES[:2], ROW_LINES[0]]],
-    ids=["header-only", "column-header-only", "no-blank-after-column-header"],
+    [[], COLUMN_LINES, [*COLUMN_LINES, "\n", "\n"]],
+    ids=["header-only", "column-header-only", "blank-lines-only"],
 )
 @pytest.mark.parametrize("key", list(SECTIONS))
 def test_read_mean_ionic_properties_without_table(key: str, lines: list[str]) -> None:
     """
-    Ensure that each mean ionic properties handler raises a `ParserError` at the header if it ends before the first row.
+    Ensure that each mean ionic properties handler raises a `ParserError` at the header if there are no rows.
 
     @param key   The key of the properties
     @param lines The lines of the section after its header
     """
     section = SECTIONS[key]
-    with pytest.raises(
-        ParserError, match=re.escape("section does not contain a table of ionic properties at line 101")
-    ):
+    with pytest.raises(ParserError, match=re.escape("no ionic properties data found at line 101")):
         _ = section.handler(mean_ionic_section(section, *lines))
 
 
+@pytest.mark.parametrize("blanks", [0, 1, 3], ids=["no-blank-line", "one-blank-line", "three-blank-lines"])
 @pytest.mark.parametrize("key", list(SECTIONS))
-def test_read_mean_ionic_properties_rejects_empty_table(key: str) -> None:
+def test_read_mean_ionic_properties_skips_blank_lines_after_column_header(key: str, blanks: int) -> None:
     """
-    Ensure that each mean ionic properties handler raises a `ParserError` at the header if the table has no rows.
+    Ensure that each mean ionic properties handler reads every row, whatever the blank lines after the column header.
+
+    @param key    The key of the properties
+    @param blanks The number of blank lines between the column header and the first row
+    """
+    section = SECTIONS[key]
+    lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *ROW_LINES, *section.note]
+    output = cast("dict[str, object]", section.handler(mean_ionic_section(section, *lines)))
+    assert_properties_match(cast("list[IonicProperty]", output[key]), PROPERTIES)
+
+
+@pytest.mark.parametrize("key", list(SECTIONS))
+def test_read_mean_ionic_properties_rejects_note_as_row(key: str) -> None:
+    """
+    Ensure that each mean ionic properties handler raises a `ParserError` if its note follows the column header.
+
+    The note is the first line after the column header, so it is read as a row whose values are not numbers.
 
     @param key The key of the properties
     """
     section = SECTIONS[key]
-    with pytest.raises(ParserError, match=re.escape("no ionic properties data found at line 101")):
+    with pytest.raises(ParserError, match=r"failed to read '\w+' as float"):
         _ = section.handler(mean_ionic_section(section, *COLUMN_LINES, *section.note))
 
 
@@ -204,7 +219,7 @@ def test_read_mean_ionic_properties_rejects_unpaired_name(key: str, row: int, na
     section = SECTIONS[key]
     lines = [*ROW_LINES]
     lines[row] = f" {name:<27}" + lines[row][28:]
-    message = f"species {name!r} pair does not have a '/' separator at line {105 + row}"
+    message = f"species {name!r} pair does not have exactly one '/' separator at line {105 + row}"
     with pytest.raises(ParserError, match=re.escape(message)):
         _ = section.handler(mean_ionic_section(section, *COLUMN_LINES, *lines, *section.note))
 

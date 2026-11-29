@@ -22,6 +22,7 @@ from eq36.parsers.parsers import (
     Section,
     Value,
     block_end,
+    block_start,
     parse,
     property_block_end,
     read_basic_table,
@@ -227,6 +228,72 @@ def test_read_basic_table_round_trips(rows: dict[str, list[float]], fmt: str) ->
     assert list(table) == list(rows)
     for name, row in texts.items():
         assert [table[name][c] for c in "abc"] == pytest.approx([float(t) for t in row], rel=1e-12)
+
+
+## Lines with blank and whitespace-only lines between blocks, for the `block_start` tests
+BLOCKS = ["\n", "  \n", " a 1\n", " b 2\n", "\n", " c 3\n"]
+
+
+@pytest.mark.parametrize(
+    ("start", "stop", "begin"),
+    [
+        (0, None, 2),
+        (1, None, 2),
+        (2, None, 2),
+        (3, None, 3),
+        (4, None, 5),
+        (6, None, 6),
+        (0, 1, 1),
+        (0, 2, 2),
+        (4, 5, 5),
+        (0, 10, 2),
+        (3, 1, 3),
+    ],
+    ids=[
+        "from-first-blank",
+        "from-whitespace",
+        "at-block",
+        "inside-block",
+        "to-next-block",
+        "at-end",
+        "stop-in-blanks",
+        "stop-at-block",
+        "stop-at-next-block",
+        "stop-past-end",
+        "stop-before-start",
+    ],
+)
+def test_block_start(start: int, stop: int | None, begin: int) -> None:
+    """
+    Ensure that `block_start` skips blank lines from `start` to the first non-blank line, but no further than `stop`.
+
+    A line of only whitespace is blank, a `stop` past the end is not an error, and a `stop` before `start` gives
+    `start`.
+
+    @param start The index at which to start
+    @param stop  The limit on the start of the block, or `None`
+    @param begin The expected index of the first non-blank line
+    """
+    assert block_start(BLOCKS, start, stop=stop) == begin
+
+
+@given(
+    st.lists(st.sampled_from(["\n", "  \n", " row 1.0\n", " a= 1\n"])),
+    st.integers(min_value=0, max_value=20),
+    st.one_of(st.none(), st.integers(min_value=0, max_value=25)),
+)
+def test_block_start_stops_at_first_non_blank_line(lines: list[str], start: int, stop: int | None) -> None:
+    """
+    Ensure that `block_start` returns the first non-blank line at or after `start`, limited to `stop` and the end.
+
+    @param lines The lines
+    @param start The index at which to start
+    @param stop  The limit on the start of the block, or `None`
+    """
+    start = min(start, len(lines))
+    limit = len(lines) if stop is None else min(stop, len(lines))
+    expected = next((i for i in range(start, limit) if lines[i].strip()), max(start, limit))
+    assert block_start(lines, start, stop=stop) == expected
 
 
 @pytest.mark.parametrize(

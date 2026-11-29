@@ -106,23 +106,32 @@ def test_read_unfixed_reactions_of_none(trailing: list[str]) -> None:
 
 @pytest.mark.parametrize(
     "lines",
-    [[], COLUMN_LINES, [*COLUMN_LINES[:2], ROW_LINES[0]]],
-    ids=["header-only", "column-header-only", "no-blank-after-column-header"],
+    [[], COLUMN_LINES[:2], COLUMN_LINES, [*COLUMN_LINES, "\n", "\n"]],
+    ids=["header-only", "ends-at-column-header", "column-header-only", "blank-lines-only"],
 )
 def test_read_unfixed_reactions_without_table(lines: list[str]) -> None:
     """
-    Ensure that `read_unfixed_reactions` raises a `ParserError` at the section's header if it ends before the first row.
+    Ensure that `read_unfixed_reactions` raises a `ParserError` at the section's header if there are no rows.
+
+    This includes a section that ends at, or in blank lines after, the column header.
 
     @param lines The lines of the section after its header
     """
-    with pytest.raises(ParserError, match=re.escape("section does not contain any unfixed reactions at line 101")):
+    with pytest.raises(ParserError, match=re.escape("no unfixed reactions found at line 101")):
         _ = read_unfixed_reactions(unfixed_section(*lines))
 
 
-def test_read_unfixed_reactions_rejects_empty_table() -> None:
-    """Ensure that `read_unfixed_reactions` raises a `ParserError` at the section's header if the table has no rows."""
-    with pytest.raises(ParserError, match=re.escape("no unfixed reactions found at line 101")):
-        _ = read_unfixed_reactions(unfixed_section(*COLUMN_LINES, "\n", "\n"))
+@pytest.mark.parametrize("blanks", [0, 1, 3], ids=["no-blank-line", "one-blank-line", "three-blank-lines"])
+def test_read_unfixed_reactions_skips_blank_lines_after_column_header(blanks: int) -> None:
+    """
+    Ensure that `read_unfixed_reactions` reads every row, or `None`, whatever the blank lines after the column header.
+
+    @param blanks The number of blank lines between the column header and the first row
+    """
+    head = [*COLUMN_LINES[:2], *["\n"] * blanks]
+    output = read_unfixed_reactions(unfixed_section(*head, *ROW_LINES, "\n"))
+    assert_reactions_match(cast("list[UnfixedReaction]", output.get("unfixed_reactions")), REACTIONS)
+    assert read_unfixed_reactions(unfixed_section(*head, NONE_LINE, "\n")) == {"unfixed_reactions": []}
 
 
 @pytest.mark.parametrize("row", range(len(ROW_LINES)))
@@ -149,7 +158,7 @@ def test_read_unfixed_reactions_rejects_unpaired_species(row: int, name: str) ->
     """
     lines = [*ROW_LINES]
     lines[row] = f" {name:<35}" + lines[row][36:]
-    message = f"reaction species {name!r} does not have a '/' separator at line {105 + row}"
+    message = f"reaction species {name!r} does not have exactly one '/' separator at line {105 + row}"
     with pytest.raises(ParserError, match=re.escape(message)):
         _ = read_unfixed_reactions(unfixed_section(*COLUMN_LINES, *lines, "\n"))
 

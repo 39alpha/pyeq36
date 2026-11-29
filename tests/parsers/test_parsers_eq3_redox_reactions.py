@@ -99,22 +99,38 @@ def test_read_redox_reactions(lines: list[str], expected: list[RedoxReaction], t
 
 @pytest.mark.parametrize(
     "lines",
-    [[], COLUMN_LINES, [*COLUMN_LINES[:2], DEFAULT_LINE]],
-    ids=["header-only", "column-header-only", "no-blank-after-column-header"],
+    [[], COLUMN_LINES, [*COLUMN_LINES, "\n", "\n"]],
+    ids=["header-only", "column-header-only", "blank-lines-only"],
 )
 def test_read_redox_reactions_without_table(lines: list[str]) -> None:
     """
-    Ensure that `read_redox_reactions` raises a `ParserError` at the section's header if it ends before the first row.
+    Ensure that `read_redox_reactions` raises a `ParserError` at the section's header if there are no rows.
 
     @param lines The lines of the section after its header
     """
-    with pytest.raises(ParserError, match=re.escape("section does not contain any redox reactions at line 101")):
+    with pytest.raises(ParserError, match=re.escape("no redox reactions found at line 101")):
         _ = read_redox_reactions(redox_section(*lines))
 
 
-def test_read_redox_reactions_rejects_empty_table() -> None:
-    """Ensure that `read_redox_reactions` raises a `ParserError` at the section's header if the table has no rows."""
-    with pytest.raises(ParserError, match=re.escape("no redox reactions found at line 101")):
+@pytest.mark.parametrize("blanks", [0, 1, 3], ids=["no-blank-line", "one-blank-line", "three-blank-lines"])
+def test_read_redox_reactions_skips_blank_lines_after_column_header(blanks: int) -> None:
+    """
+    Ensure that `read_redox_reactions` reads every row, whatever the number of blank lines after the column header.
+
+    @param blanks The number of blank lines between the column header and the first row
+    """
+    lines = [*COLUMN_LINES[:2], *["\n"] * blanks, DEFAULT_LINE, *COUPLE_LINES, *NOTE_LINES]
+    output = read_redox_reactions(redox_section(*lines))
+    assert_reactions_match(cast("list[RedoxReaction]", output.get("redox_reactions")), [DEFAULT, *COUPLES])
+
+
+def test_read_redox_reactions_rejects_note_as_row() -> None:
+    """
+    Ensure that `read_redox_reactions` raises a `ParserError` if the note follows the column header.
+
+    The note is the first line after the column header, so it is read as a row whose values are not numbers.
+    """
+    with pytest.raises(ParserError, match=re.escape("failed to read 'constraint' as float")):
         _ = read_redox_reactions(redox_section(*COLUMN_LINES, *NOTE_LINES))
 
 
@@ -142,7 +158,7 @@ def test_read_redox_reactions_rejects_unpaired_couple(row: int, name: str) -> No
     """
     lines = [DEFAULT_LINE, *COUPLE_LINES]
     lines[row] = f" {name:<35}" + lines[row][36:]
-    message = f"redox couple {name!r} does not have a '/' separator at line {105 + row}"
+    message = f"redox couple {name!r} does not have exactly one '/' separator at line {105 + row}"
     with pytest.raises(ParserError, match=re.escape(message)):
         _ = read_redox_reactions(redox_section(*COLUMN_LINES, *lines, *NOTE_LINES))
 

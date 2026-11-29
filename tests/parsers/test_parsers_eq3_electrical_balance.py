@@ -106,34 +106,41 @@ def test_read_electrical_balance_totals_without_totals(lines: list[str]) -> None
 
     @param lines The lines of the section after its header
     """
-    with pytest.raises(ParserError, match=re.escape("charge balance totals not found at line 101")):
+    missing = "['anions', 'cations', 'charge_imbalance', 'mean_charge', 'total_charge']"
+    with pytest.raises(
+        ParserError, match=re.escape(f"failed to find electrical balance totals: {missing} at line 101")
+    ):
         _ = read_electrical_balance_totals(totals_section(*lines))
 
 
 @pytest.mark.parametrize(
-    "lines",
+    ("lines", "missing"),
     [
-        TOTALS_LINES[:1],
-        TOTALS_LINES[:4],
-        [*TOTALS_LINES[:2], "\n", "         The electrical imbalance is:\n", *TOTALS_LINES[2:]],
-        [*TOTALS_LINES[:2], *TOTALS_LINES[3:]],
+        (TOTALS_LINES[:1], "['anions', 'charge_imbalance', 'mean_charge', 'total_charge']"),
+        (TOTALS_LINES[:4], "['charge_imbalance']"),
+        (
+            [*TOTALS_LINES[:2], "\n", "         The electrical imbalance is:\n", *TOTALS_LINES[2:]],
+            "['charge_imbalance', 'mean_charge', 'total_charge']",
+        ),
+        ([*TOTALS_LINES[:2], *TOTALS_LINES[3:]], "['total_charge']"),
     ],
     ids=["cations-only", "truncated", "split-block", "missing-total-charge"],
 )
-def test_read_electrical_balance_totals_rejects_incomplete_totals(lines: list[str]) -> None:
+def test_read_electrical_balance_totals_rejects_incomplete_totals(lines: list[str], missing: str) -> None:
     """
     Ensure that `read_electrical_balance_totals` raises a `ParserError` at the section's header for incomplete totals.
 
-    The block of totals starts at `Sigma(mz) cations` and ends at the first line that is neither blank nor a total.
+    The block of totals starts at `Sigma(mz) cations` and ends at the first line that is neither blank nor a total. The
+    error names the missing totals, in order.
 
-    The error is chained to the `TypeError` raised constructing the `ElectricalBalanceTotals`.
-
-    @param lines The lines of the totals
+    @param lines   The lines of the totals
+    @param missing The keys of the missing totals, as printed in the message
     """
     section = totals_section(*TOTALS_UNITS, *lines, *IMBALANCE_LINES)
-    with pytest.raises(ParserError, match=re.escape("failed to parse electrical balance totals at line 101")) as info:
+    with pytest.raises(
+        ParserError, match=re.escape(f"failed to find electrical balance totals: {missing} at line 101")
+    ):
         _ = read_electrical_balance_totals(section)
-    assert isinstance(info.value.__cause__, TypeError)
 
 
 def test_read_electrical_balance_totals_rejects_duplicate_total() -> None:

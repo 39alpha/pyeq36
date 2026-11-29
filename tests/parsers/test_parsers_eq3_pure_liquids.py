@@ -100,23 +100,41 @@ def test_read_pure_liquids_of_none(trailing: list[str]) -> None:
 
 @pytest.mark.parametrize(
     "lines",
-    [[], COLUMN_LINES, [*COLUMN_LINES[:2], ROW_LINES[0]]],
-    ids=["header-only", "column-header-only", "no-blank-after-column-header"],
+    [[], COLUMN_LINES[:2], COLUMN_LINES, [*COLUMN_LINES, "\n", "\n"]],
+    ids=["header-only", "ends-at-column-header", "column-header-only", "blank-lines-only"],
 )
 def test_read_pure_liquids_without_table(lines: list[str]) -> None:
     """
-    Ensure that `read_pure_liquids` raises a `ParserError` at the section's header if it ends before the first row.
+    Ensure that `read_pure_liquids` raises a `ParserError` at the header if there are no rows.
+
+    This includes a section that ends at, or in blank lines after, the column header.
 
     @param lines The lines of the section after its header
     """
-    message = "section does not contain any pure liquid saturation states at line 101"
-    with pytest.raises(ParserError, match=re.escape(message)):
+    with pytest.raises(ParserError, match=re.escape("no pure liquid saturation states found at line 101")):
         _ = read_pure_liquids(liquids_section(*lines))
 
 
-def test_read_pure_liquids_rejects_empty_table() -> None:
-    """Ensure that `read_pure_liquids` raises a `ParserError` at the section's header if the table has no rows."""
-    with pytest.raises(ParserError, match=re.escape("no pure liquid saturation states found at line 101")):
+@pytest.mark.parametrize("blanks", [0, 1, 3], ids=["no-blank-line", "one-blank-line", "three-blank-lines"])
+def test_read_pure_liquids_skips_blank_lines_after_column_header(blanks: int) -> None:
+    """
+    Ensure that `read_pure_liquids` reads every row, or `None`, whatever the blank lines after the header.
+
+    @param blanks The number of blank lines between the column header and the first row
+    """
+    head = [*COLUMN_LINES[:2], *["\n"] * blanks]
+    output = read_pure_liquids(liquids_section(*head, *ROW_LINES, *NOTE_LINES))
+    assert_liquids_match(cast("list[PureLiquidSaturation]", output.get("liquids")), LIQUIDS)
+    assert read_pure_liquids(liquids_section(*head, NONE_LINE, *NOTE_LINES)) == {"liquids": []}
+
+
+def test_read_pure_liquids_rejects_note_as_row() -> None:
+    """
+    Ensure that `read_pure_liquids` raises a `ParserError` if the cut-off note follows the column header.
+
+    The note is the first line after the column header, so it is read as a row whose values are not numbers.
+    """
+    with pytest.raises(ParserError, match=re.escape("failed to read 'not' as float")):
         _ = read_pure_liquids(liquids_section(*COLUMN_LINES, *NOTE_LINES))
 
 
