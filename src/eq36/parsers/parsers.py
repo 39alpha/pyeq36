@@ -172,7 +172,7 @@ def read_properties_block(
 Table: TypeAlias = dict[str, dict[str, np.float64]]
 
 
-def read_basic_table(
+def read_table_block(
     section: Section,
     start: int,
     column_names: list[str],
@@ -201,6 +201,85 @@ def read_basic_table(
         table[name] = dict(zip(column_names, map(field_as_float, columns), strict=True))
 
     return stop, table
+
+
+def read_basic_table(
+    section: Section,
+    *,
+    header_suffix: str,
+    columns: list[str],
+    empty_sentinels: tuple[str, ...] = (),
+) -> tuple[int, Table]:
+    """Read a basic table."""
+    for i, line in enumerate(section.lines):
+        if line.strip().endswith(header_suffix):
+            table_start = block_start(section.lines, i + 1)
+            _, table = read_table_block(section, table_start, columns, empty_sentinels=empty_sentinels)
+            return table_start, table
+
+    msg = "no table entries found"
+    raise ParserError(msg, linenum=section.start + 1)
+
+
+class SaturationState(str, Enum):
+    """A saturation state."""
+
+    UNDERSATURATED = "USATD"
+    SATURATED = "SATD"
+    SUPERSATURATED = "SSATD"
+
+
+SaturationTable: TypeAlias = list[tuple[str, dict[str, np.float64], SaturationState]]
+
+
+def read_saturation_table_block(
+    section: Section,
+    start: int,
+    column_names: list[str],
+    *,
+    stop: int | None = None,
+    empty_sentinels: tuple[str, ...] = ("None", "Phases with affinities"),
+) -> SaturationTable:
+    """Read a table of values."""
+    table: SaturationTable = []
+
+    stop = block_end(section.lines, start, stop=stop)
+    if start >= stop:
+        msg = "no saturation states found"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    if section.lines[start].strip().startswith(empty_sentinels):
+        return []
+
+    for i in range(start, stop):
+        line = section.lines[i].strip()
+        head, _, last = line.rpartition(" ")
+        if last in {"SATD", "SSATD"}:
+            state = SaturationState(last)
+            line = head
+        else:
+            state = SaturationState.UNDERSATURATED
+
+        name, *columns = line.rsplit(maxsplit=len(column_names))
+        if len(columns) != len(column_names):
+            msg = f"expected {len(column_names)} columns, got {len(columns)}"
+            raise ParserError(msg, linenum=section.start + i + 1)
+
+        props = dict(zip(column_names, map(field_as_float, columns), strict=True))
+        table.append((name, props, state))
+
+    return table
+
+
+def read_saturation_table(section: Section) -> SaturationTable:
+    """Read a saturation table."""
+    for i, line in enumerate(section.lines):
+        if line.strip().endswith("Affinity, kcal"):
+            table_start = block_start(section.lines, i + 1)
+            return read_saturation_table_block(section, table_start, ["log_qk", "affinity"])
+
+    msg = "no saturation states found"
+    raise ParserError(msg, linenum=section.start + 1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -289,7 +368,7 @@ def read_elements_table(
                     raise ParserError(msg, linenum=section.start + i + 1)
 
             table_start = block_start(section.lines, i + 1, stop=stop)
-            stop, table = read_basic_table(section, table_start, columns, stop=stop)
+            stop, table = read_table_block(section, table_start, columns, stop=stop)
             break
 
     if not table:
@@ -479,7 +558,7 @@ def read_ph(section: Section) -> Eq3Output:
         line = section.lines[start].strip()
         if line.endswith(("Ah, kcal", "pH")):
             table_start = block_start(section.lines, start + 1)
-            stop, table = read_basic_table(section, table_start, table_keys)
+            stop, table = read_table_block(section, table_start, table_keys)
             _, props = read_properties_block(section, stop, OPTIONAL_REDOX_PROPS)
             break
 
@@ -656,19 +735,12 @@ class AqueousSpecies:
 
 def read_aqueous_species(section: Section) -> Eq3Output:
     """Read aqueous species."""
-    for i, line in enumerate(section.lines):
-        if line.strip().endswith("Log Activity"):
-            table_start = block_start(section.lines, i + 1)
-            _, table = read_basic_table(
-                section,
-                table_start,
-                ["molality", "log_molality", "log_gamma", "log_activity"],
-                empty_sentinels=("Species with molalities",),
-            )
-            break
-    else:
-        msg = "no table entries found"
-        raise ParserError(msg, linenum=section.start + 1)
+    _, table = read_basic_table(
+        section,
+        header_suffix="Log Activity",
+        columns=["molality", "log_molality", "log_gamma", "log_activity"],
+        empty_sentinels=("Species with molalities",),
+    )
 
     return {
         "aqueous_species": {
@@ -697,19 +769,12 @@ class IonicProperty:
 
 def read_mean_ionic_props_table(section: Section) -> list[IonicProperty]:
     """Read mean ionic properties species."""
-    for i, line in enumerate(section.lines):
-        if line.strip().endswith("gamma(+/-)"):
-            table_start = block_start(section.lines, i + 1)
-            _, table = read_basic_table(
-                section,
-                table_start,
-                ["log_activity", "log_molality", "log_gamma", "gamma"],
-                empty_sentinels=("The mean molalities", "The stoichiometric mean molalities"),
-            )
-            break
-    else:
-        msg = "no table entries found"
-        raise ParserError(msg, linenum=section.start + 1)
+    table_start, table = read_basic_table(
+        section,
+        header_suffix="gamma(+/-)",
+        columns=["log_activity", "log_molality", "log_gamma", "gamma"],
+        empty_sentinels=("The mean molalities", "The stoichiometric mean molalities"),
+    )
 
     ionic_properties: list[IonicProperty] = []
     for i, (name, props) in enumerate(table.items()):
@@ -744,19 +809,12 @@ class RedoxReaction:
 
 def read_redox_reactions(section: Section) -> Eq3Output:
     """Read readox reactions."""
-    for i, line in enumerate(section.lines):
-        if line.strip().endswith("Ah, kcal"):
-            table_start = block_start(section.lines, i + 1)
-            _, table = read_basic_table(
-                section,
-                table_start,
-                ["Eh", "pe", "log_fo2", "Ah"],
-                empty_sentinels=("Couples required",),
-            )
-            break
-    else:
-        msg = "no table entries found"
-        raise ParserError(msg, linenum=section.start + 1)
+    table_start, table = read_basic_table(
+        section,
+        header_suffix="Ah, kcal",
+        columns=["Eh", "pe", "log_fo2", "Ah"],
+        empty_sentinels=("Couples required",),
+    )
 
     redox_reactions: list[RedoxReaction] = []
     for i, (name, props) in enumerate(table.items()):
@@ -779,19 +837,12 @@ class UnfixedReaction:
 
 def read_unfixed_reactions(section: Section) -> Eq3Output:
     """Read reactions that are not fixed at equilibrium.."""
-    for i, line in enumerate(section.lines):
-        if line.strip().endswith("Affinity, kcal"):
-            table_start = block_start(section.lines, i + 1)
-            _, table = read_basic_table(
-                section,
-                table_start,
-                ["log_qk", "affinity"],
-                empty_sentinels=("None",),
-            )
-            break
-    else:
-        msg = "no table entries found"
-        raise ParserError(msg, linenum=section.start + 1)
+    table_start, table = read_basic_table(
+        section,
+        header_suffix="Affinity, kcal",
+        columns=["log_qk", "affinity"],
+        empty_sentinels=("None",),
+    )
 
     reactions: list[UnfixedReaction] = []
     for i, (name, props) in enumerate(table.items()):
@@ -801,14 +852,6 @@ def read_unfixed_reactions(section: Section) -> Eq3Output:
             raise ParserError(msg, linenum=section.start + table_start + i + 1)
         reactions.append(UnfixedReaction(species=species, **props))
     return {"unfixed_reactions": reactions}
-
-
-class SaturationState(str, Enum):
-    """A saturation state."""
-
-    UNDERSATURATED = "USATD"
-    SATURATED = "SATD"
-    SUPERSATURATED = "SSATD"
 
 
 @dataclass(frozen=True, slots=True)
@@ -821,58 +864,9 @@ class PureSolidSaturation:
     saturation_state: SaturationState
 
 
-SaturationEntry: TypeAlias = tuple[str, dict[str, np.float64], SaturationState]
-
-
-def read_saturation_table(
-    section: Section,
-    start: int,
-    column_names: list[str],
-    *,
-    stop: int | None = None,
-    empty_sentinels: tuple[str, ...] = ("None", "Phases with affinities"),
-) -> list[SaturationEntry]:
-    """Read a table of values."""
-    table: list[SaturationEntry] = []
-
-    stop = block_end(section.lines, start, stop=stop)
-    if start >= stop:
-        msg = "no saturation states found"
-        raise ParserError(msg, linenum=section.start + 1)
-
-    if section.lines[start].strip().startswith(empty_sentinels):
-        return []
-
-    for i in range(start, stop):
-        line = section.lines[i].strip()
-        head, _, last = line.rpartition(" ")
-        if last in {"SATD", "SSATD"}:
-            state = SaturationState(last)
-            line = head
-        else:
-            state = SaturationState.UNDERSATURATED
-
-        name, *columns = line.rsplit(maxsplit=len(column_names))
-        if len(columns) != len(column_names):
-            msg = f"expected {len(column_names)} columns, got {len(columns)}"
-            raise ParserError(msg, linenum=section.start + i + 1)
-
-        props = dict(zip(column_names, map(field_as_float, columns), strict=True))
-        table.append((name, props, state))
-
-    return table
-
-
 def read_pure_solids_saturations(section: Section) -> Eq3Output:
     """Read the saturation states of pure solids."""
-    for i, line in enumerate(section.lines):
-        if line.strip().endswith("Affinity, kcal"):
-            table_start = block_start(section.lines, i + 1)
-            table = read_saturation_table(section, table_start, ["log_qk", "affinity"])
-            break
-    else:
-        msg = "no saturation states found"
-        raise ParserError(msg, linenum=section.start + 1)
+    table = read_saturation_table(section)
 
     solids: list[PureSolidSaturation] = []
     for name, props, state in table:
@@ -892,14 +886,7 @@ class PureLiquidSaturation:
 
 def read_pure_liquids(section: Section) -> Eq3Output:
     """Read the saturation states of pure liquids."""
-    for i, line in enumerate(section.lines):
-        if line.strip().endswith("Affinity, kcal"):
-            table_start = block_start(section.lines, i + 1)
-            table = read_saturation_table(section, table_start, ["log_qk", "affinity"])
-            break
-    else:
-        msg = "no saturation states found"
-        raise ParserError(msg, linenum=section.start + 1)
+    table = read_saturation_table(section)
 
     liquids: list[PureLiquidSaturation] = []
     for name, props, state in table:
@@ -919,14 +906,7 @@ class IonExchangerSaturation:
 
 def read_ion_exchanger_saturations(section: Section) -> Eq3Output:
     """Read the saturation states of generic ion exchangers."""
-    for i, line in enumerate(section.lines):
-        if line.strip().endswith("Affinity, kcal"):
-            table_start = block_start(section.lines, i + 1)
-            table = read_saturation_table(section, table_start, ["log_qk", "affinity"])
-            break
-    else:
-        msg = "no saturation states found"
-        raise ParserError(msg, linenum=section.start + 1)
+    table = read_saturation_table(section)
 
     ion_exchangers: list[IonExchangerSaturation] = []
     for name, props, state in table:
