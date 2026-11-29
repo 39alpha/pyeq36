@@ -18,7 +18,7 @@ from eq36.parsers.utils import field_as_float
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from eq36.parsers.models import Gas, SolidSolution
+    from eq36.parsers.models import SolidSolution
 
 CAPTURE_HEADER_PATTERN = re.compile(r"^\s*---\s*(.+)\s*---\s*$")
 
@@ -912,6 +912,36 @@ def read_ion_exchanger_saturations(section: Section) -> Eq3Output:
     return {"ion_exchangers": ion_exchangers}
 
 
+@dataclass(frozen=True, slots=True)
+class Gas:
+    """A gas."""
+
+    name: str
+    fugacity: np.float64
+    log_fugacity: np.float64
+
+
+def read_fugacities(section: Section) -> Eq3Output:
+    """Read the fugacities of gases."""
+    _, table = read_basic_table(
+        section,
+        header_suffix="Fugacity",
+        columns=["log_fugacity", "fugacity"],
+        empty_sentinels=("None",),
+    )
+
+    return {
+        "gases": [
+            Gas(
+                name=name,
+                fugacity=props["fugacity"],
+                log_fugacity=props["log_fugacity"],
+            )
+            for name, props in table
+        ],
+    }
+
+
 def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
     """Split the sections."""
     if not headers:
@@ -994,7 +1024,7 @@ HEADERS = [
     Header(pattern="Saturation States of Hypothetical Solid Solutions", is_container=True),
     Header(pattern="Saturation States of Input Generic Ion Exchangers"),
     Header(pattern="Generic Ion Exchangers", is_container=True),
-    Header(pattern="Fugacities"),
+    Header(pattern="Fugacities", handler=read_fugacities),
     Header(pattern="_epilog_"),
 ]
 
