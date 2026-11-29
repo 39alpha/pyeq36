@@ -52,7 +52,9 @@ def exchangers_section(*lines: str) -> Section:
 
     @return The section
     """
-    return Section(Header(pattern=EXCHANGERS_HEADER), 100, [header_text(EXCHANGERS_HEADER), *lines])
+    return Section(
+        Header(pattern=EXCHANGERS_HEADER), 100, [header_text(EXCHANGERS_HEADER), *lines], header_text=EXCHANGERS_HEADER
+    )
 
 
 def assert_exchangers_match(exchangers: list[IonExchangerSaturation], expected: list[IonExchangerSaturation]) -> None:

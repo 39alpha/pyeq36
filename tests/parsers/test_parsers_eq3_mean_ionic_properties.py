@@ -106,7 +106,9 @@ def mean_ionic_section(section: MeanIonicSection, *lines: str) -> Section:
 
     @return The section
     """
-    return Section(Header(pattern=section.header), 100, [header_text(section.header), *lines])
+    return Section(
+        Header(pattern=section.header), 100, [header_text(section.header), *lines], header_text=section.header
+    )
 
 
 def assert_properties_match(properties: list[IonicProperty], expected: list[IonicProperty]) -> None:

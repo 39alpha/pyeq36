@@ -63,7 +63,7 @@ def totals_section(*lines: str) -> Section:
 
     @return The section
     """
-    return Section(Header(pattern=TOTALS_HEADER), 100, [header_text(TOTALS_HEADER), *lines])
+    return Section(Header(pattern=TOTALS_HEADER), 100, [header_text(TOTALS_HEADER), *lines], header_text=TOTALS_HEADER)
 
 
 def assert_totals_match(totals: ElectricalBalanceTotals, expected: ElectricalBalanceTotals) -> None:

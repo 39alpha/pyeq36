@@ -50,7 +50,9 @@ def liquids_section(*lines: str) -> Section:
 
     @return The section
     """
-    return Section(Header(pattern=LIQUIDS_HEADER), 100, [header_text(LIQUIDS_HEADER), *lines])
+    return Section(
+        Header(pattern=LIQUIDS_HEADER), 100, [header_text(LIQUIDS_HEADER), *lines], header_text=LIQUIDS_HEADER
+    )
 
 
 def assert_liquids_match(liquids: list[PureLiquidSaturation], expected: list[PureLiquidSaturation]) -> None:

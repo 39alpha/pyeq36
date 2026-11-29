@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -256,7 +256,7 @@ def test_read_prolog(lines: list[str], expected: Conditions) -> None:
     @param lines    The lines of the prolog
     @param expected The expected conditions
     """
-    section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST])
+    section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST], header_text="_prolog_")
     output = read_prolog(section)
     assert list(output) == ["conditions"]
     assert_conditions_match(cast("Conditions", output.get("conditions")), expected)
@@ -319,7 +319,7 @@ def test_read_prolog_after_subsections() -> None:
         *conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n"),
         *PROLOG_REST,
     ]
-    section = Section(Header(pattern="_prolog_"), 0, lines)
+    section = Section(Header(pattern="_prolog_"), 0, lines, header_text="_prolog_")
     output = read_prolog(section)
     assert_conditions_match(
         cast("Conditions", output.get("conditions")), Conditions(np.float64(25.5), np.float64(1.0132), None)
@@ -330,7 +330,7 @@ def test_read_prolog_without_conditions() -> None:
     """Ensure that `read_prolog` raises a `ParserError`, located at the prolog's first line, without the conditions."""
     message = "failed to find system conditions: ['pressure', 'temperature'] at line 1"
     with pytest.raises(ParserError, match=re.escape(message)):
-        _ = read_prolog(Section(Header(pattern="_prolog_"), 0, PROLOG_SUBSECTIONS))
+        _ = read_prolog(Section(Header(pattern="_prolog_"), 0, PROLOG_SUBSECTIONS, header_text="_prolog_"))
 
 
 @pytest.mark.parametrize(
@@ -363,7 +363,9 @@ def test_read_prolog_rejects_incomplete_conditions(pressure_lines: list[str], mi
     @param pressure_lines The lines of the pressure
     @param missing        The keys of the missing conditions, as printed in the message
     """
-    section = Section(Header(pattern="_prolog_"), 0, [*conditions(2, *pressure_lines), *PROLOG_REST])
+    section = Section(
+        Header(pattern="_prolog_"), 0, [*conditions(2, *pressure_lines), *PROLOG_REST], header_text="_prolog_"
+    )
     with pytest.raises(ParserError, match=re.escape(f"failed to find system conditions: {missing} at line 5")):
         _ = read_prolog(section)
 
@@ -374,7 +376,7 @@ def test_read_prolog_rejects_temperature_without_value() -> None:
         line.replace(" Temperature=  25.50 C", " Temperature not given")
         for line in conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n")
     ]
-    section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST])
+    section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST], header_text="_prolog_")
     message = "failed to find system conditions: ['pressure', 'temperature'] at line 5"
     with pytest.raises(ParserError, match=re.escape(message)):
         _ = read_prolog(section)
@@ -506,7 +508,12 @@ def composition_section(composition: Composition, *lines: str) -> Section:
 
     @return The section
     """
-    return Section(Header(pattern=composition.header), 100, [header_text(composition.header), *lines])
+    return Section(
+        Header(pattern=composition.header),
+        100,
+        [header_text(composition.header), *lines],
+        header_text=composition.header,
+    )
 
 
 def assert_element_matches(element: Element, expected: Element) -> None:
@@ -860,7 +867,7 @@ def ph_section(
         "\n",
         "      pcH=      9.9999\n",
     ]
-    return Section(Header(pattern=header), 100, lines)
+    return Section(Header(pattern=header), 100, lines, header_text=header)
 
 
 def assert_redox_properties_match(properties: RedoxProperties, expected: RedoxProperties) -> None:
@@ -995,7 +1002,7 @@ def test_read_ph_rejects_truncated_section(length: int, message: str) -> None:
     @param message The expected error message, without its location
     """
     section = ph_section()
-    truncated = Section(section.header, section.start, section.lines[:length])
+    truncated = replace(section, lines=section.lines[:length])
     with pytest.raises(ParserError, match=re.escape(f"{message} at line 101")):
         _ = read_ph(truncated)
 
@@ -1003,7 +1010,7 @@ def test_read_ph_rejects_truncated_section(length: int, message: str) -> None:
 def test_read_ph_of_section_ending_after_first_row() -> None:
     """Ensure that `read_ph` reads the table of a section that ends right after its first row."""
     section = ph_section()
-    truncated = Section(section.header, section.start, section.lines[:5])
+    truncated = replace(section, lines=section.lines[:5])
     output = cast("dict[str, object]", read_ph(truncated))
     assert [entry.scale for entry in cast("list[RedoxProperties]", output["redox_properties"])] == ["NBS pH scale"]
 

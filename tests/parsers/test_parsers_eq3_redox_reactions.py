@@ -55,7 +55,7 @@ def redox_section(*lines: str) -> Section:
 
     @return The section
     """
-    return Section(Header(pattern=REDOX_HEADER), 100, [header_text(REDOX_HEADER), *lines])
+    return Section(Header(pattern=REDOX_HEADER), 100, [header_text(REDOX_HEADER), *lines], header_text=REDOX_HEADER)
 
 
 def assert_reactions_match(reactions: list[RedoxReaction], expected: list[RedoxReaction]) -> None:

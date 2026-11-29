@@ -18,8 +18,6 @@ from eq36.parsers.utils import field_as_float
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from eq36.parsers.models import SolidSolution
-
 CAPTURE_HEADER_PATTERN = re.compile(r"^\s*---\s*(.+)\s*---\s*$")
 
 
@@ -81,7 +79,7 @@ class Section:
     ## The newline terminated lines of the section
     lines: list[str]
     ## The captured header pattern
-    header_text: str | None = None
+    header_text: str
 
     def parse(self) -> Eq3Output | None:
         """Parse the section with the header's handler if one exists."""
@@ -100,7 +98,7 @@ class Property:
     units: list[str] | None = None
 
 
-def block_start(lines: list[str], start: int, *, stop: int | None = None) -> int:
+def block_begin(lines: list[str], start: int, *, stop: int | None = None) -> int:
     """Find the start of block of non-empty lines."""
     stop = min(stop, len(lines)) if stop is not None else len(lines)
 
@@ -213,7 +211,7 @@ def read_basic_table(
     """Read a basic table."""
     for i, line in enumerate(section.lines):
         if line.strip().endswith(header_suffix):
-            table_start = block_start(section.lines, i + 1)
+            table_start = block_begin(section.lines, i + 1)
             _, table = read_table_block(section, table_start, columns, empty_sentinels=empty_sentinels)
             return table_start, table
 
@@ -275,7 +273,7 @@ def read_saturation_table(section: Section) -> SaturationTable:
     """Read a saturation table."""
     for i, line in enumerate(section.lines):
         if line.strip().endswith("Affinity, kcal"):
-            table_start = block_start(section.lines, i + 1)
+            table_start = block_begin(section.lines, i + 1)
             return read_saturation_table_block(section, table_start, ["log_qk", "affinity"])
 
     msg = "no saturation states found"
@@ -367,7 +365,7 @@ def read_elements_table(
                     msg = "unexpected elements table width"
                     raise ParserError(msg, linenum=section.start + i + 1)
 
-            table_start = block_start(section.lines, i + 1, stop=stop)
+            table_start = block_begin(section.lines, i + 1, stop=stop)
             stop, table = read_table_block(section, table_start, columns, stop=stop)
             break
     else:
@@ -556,7 +554,7 @@ def read_ph(section: Section) -> Eq3Output:
     for start in range(len(section.lines)):
         line = section.lines[start].strip()
         if line.endswith(("Ah, kcal", "pH")):
-            table_start = block_start(section.lines, start + 1)
+            table_start = block_begin(section.lines, start + 1)
             stop, table = read_table_block(section, table_start, table_keys)
             _, props = read_properties_block(section, stop, OPTIONAL_REDOX_PROPS)
             break
@@ -642,7 +640,7 @@ ALKALINITY_VALUES_WITH_DENSITY = [
 
 def read_alkalinity(section: Section) -> Alkalinity | None:
     """Read an alkalinity block."""
-    start = block_start(section.lines, 1)
+    start = block_begin(section.lines, 1)
     stop = block_end(section.lines, start)
 
     if start >= stop:
@@ -913,6 +911,125 @@ def read_ion_exchanger_saturations(section: Section) -> Eq3Output:
 
 
 @dataclass(frozen=True, slots=True)
+class EndMember:
+    """An End Member."""
+
+    name: str
+    x: np.float64
+    log_x: np.float64
+    log_lambda: np.float64
+    log_activity: np.float64
+    log_qk: np.float64
+    affinity: np.float64
+    saturation_state: SaturationState
+
+
+@dataclass(frozen=True, slots=True)
+class SolidSolution:
+    """A solid solution."""
+
+    name: str
+    model: str
+    log_qk: np.float64
+    affinity: np.float64
+    end_members: list[EndMember]
+    saturation_state: SaturationState
+
+
+def read_solid_solution(section: Section) -> SolidSolution:
+    """Read a solid solution."""
+    start = block_begin(section.lines, 1)
+    stop = block_end(section.lines, start)
+    if start >= stop:
+        msg = "no solid solution model found"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    model = section.lines[start].strip()
+
+    for i in range(stop, len(section.lines)):
+        line = section.lines[i].strip()
+        if line.endswith("Log activity"):
+            start = block_begin(section.lines, i + 1)
+            stop, components = read_table_block(section, start, ["x", "log_x", "log_lambda", "log_activity"])
+            break
+    else:
+        msg = "no end member table found"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    for i in range(stop, len(section.lines)):
+        line = section.lines[i].strip()
+        if line.endswith("State"):
+            table_start = block_begin(section.lines, i + 1)
+            table = read_saturation_table_block(section, table_start, ["log_qk", "affinity"])
+            break
+    else:
+        msg = "no saturation states found"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    _, sat_props, sat = table[0]
+
+    end_members = dict(components)
+    for em_name, em_sat_props, _ in table[1:]:
+        end_members.setdefault(em_name, {}).update(em_sat_props)
+    end_member_sat = {name: sat for name, _, sat in table[1:]}
+
+    return SolidSolution(
+        name=section.header_text,
+        model=model,
+        log_qk=sat_props["log_qk"],
+        affinity=sat_props["affinity"],
+        saturation_state=sat,
+        end_members=[
+            EndMember(
+                name=em_name,
+                x=props["x"],
+                log_x=props["log_x"],
+                log_lambda=props["log_lambda"],
+                log_activity=props["log_activity"],
+                log_qk=props["log_qk"],
+                affinity=props["affinity"],
+                saturation_state=end_member_sat[em_name],
+            )
+            for em_name, props in end_members.items()
+        ],
+    )
+
+
+def read_solid_solution_saturations(section: Section) -> Eq3Output:
+    """Read saturation states of solid solutions."""
+    start = block_begin(section.lines, 1)
+    if start >= len(section.lines):
+        msg = "no solid solutions found"
+        raise ParserError(msg, linenum=section.start + 1)
+
+    if section.lines[start].strip() == "None":
+        return {"solid_solutions": []}
+
+    matches = [
+        (i, m[1].strip())
+        for i in range(start, len(section.lines))
+        if (m := re.match(CAPTURE_HEADER_PATTERN, section.lines[i]))
+    ]
+
+    if not matches:
+        return {"solid_solutions": []}
+
+    ends = [j for j, _ in matches[1:]] + [len(section.lines)]
+
+    subsections = (
+        Section(
+            Header(pattern=CAPTURE_HEADER_PATTERN),
+            section.start + i,
+            section.lines[i:j],
+            header_text=header_text,
+        )
+        for (i, header_text), j in zip(matches, ends, strict=True)
+    )
+
+    return {"solid_solutions": [read_solid_solution(s) for s in subsections]}
+
+
+@dataclass(frozen=True, slots=True)
 class Gas:
     """A gas."""
 
@@ -961,7 +1078,7 @@ def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  #
     headers = headers[1:-1]
 
     header = prolog_header
-    section = Section(header, 0, [])
+    section = Section(header, 0, [], header_text="_prolog_")
     for j, line in enumerate(lines):
         next_header = re.match(CAPTURE_HEADER_PATTERN, line)
         if next_header:
@@ -979,7 +1096,7 @@ def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  #
     for k, line in enumerate(reversed(lines[section.start :])):
         if re.match(r"^(\s-)+$", line):
             sections.append(replace(section, lines=lines[section.start : -k - 1]))
-            section = Section(epilog_header, section.start + len(sections[-1].lines), [])
+            section = Section(epilog_header, section.start + len(sections[-1].lines), [], header_text="_epilog_")
             break
 
     sections.append(replace(section, lines=lines[section.start :]))
@@ -1021,7 +1138,11 @@ HEADERS = [
     Header(pattern="Saturation States of Generic Ion Exchangers", handler=read_ion_exchanger_saturations),
     Header(pattern="Summary of Saturated and Supersaturated Phases"),
     Header(pattern="Saturation States of Input Solid Solutions", is_container=True),
-    Header(pattern="Saturation States of Hypothetical Solid Solutions", is_container=True),
+    Header(
+        pattern="Saturation States of Hypothetical Solid Solutions",
+        is_container=True,
+        handler=read_solid_solution_saturations,
+    ),
     Header(pattern="Saturation States of Input Generic Ion Exchangers"),
     Header(pattern="Generic Ion Exchangers", is_container=True),
     Header(pattern="Fugacities", handler=read_fugacities),

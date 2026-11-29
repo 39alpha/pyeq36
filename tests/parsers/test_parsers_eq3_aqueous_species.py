@@ -54,7 +54,9 @@ def species_section(*lines: str) -> Section:
 
     @return The section
     """
-    return Section(Header(pattern=SPECIES_HEADER), 100, [header_text(SPECIES_HEADER), *lines])
+    return Section(
+        Header(pattern=SPECIES_HEADER), 100, [header_text(SPECIES_HEADER), *lines], header_text=SPECIES_HEADER
+    )
 
 
 def assert_species_match(species: list[AqueousSpecies], expected: list[AqueousSpecies]) -> None:

@@ -55,7 +55,9 @@ def unfixed_section(*lines: str) -> Section:
 
     @return The section
     """
-    return Section(Header(pattern=UNFIXED_HEADER), 100, [header_text(UNFIXED_HEADER), *lines])
+    return Section(
+        Header(pattern=UNFIXED_HEADER), 100, [header_text(UNFIXED_HEADER), *lines], header_text=UNFIXED_HEADER
+    )
 
 
 def assert_reactions_match(reactions: list[UnfixedReaction], expected: list[UnfixedReaction]) -> None:

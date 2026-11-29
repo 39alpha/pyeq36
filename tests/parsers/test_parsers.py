@@ -21,8 +21,8 @@ from eq36.parsers.parsers import (
     SaturationState,
     Section,
     Value,
+    block_begin,
     block_end,
-    block_start,
     parse,
     property_block_end,
     read_basic_table,
@@ -99,7 +99,7 @@ def section_of(lines: list[str], start: int = 100) -> Section:
 
     @return The section
     """
-    return Section(Header(pattern="A"), start, lines)
+    return Section(Header(pattern="A"), start, lines, header_text="A")
 
 
 ## A table as EQ3/6 writes it, preceded by its column header, followed by a blank line and a line that is not read
@@ -350,7 +350,7 @@ def test_block_start(start: int, stop: int | None, begin: int) -> None:
     @param stop  The limit on the start of the block, or `None`
     @param begin The expected index of the first non-blank line
     """
-    assert block_start(BLOCKS, start, stop=stop) == begin
+    assert block_begin(BLOCKS, start, stop=stop) == begin
 
 
 @given(
@@ -369,7 +369,7 @@ def test_block_start_stops_at_first_non_blank_line(lines: list[str], start: int,
     start = min(start, len(lines))
     limit = len(lines) if stop is None else min(stop, len(lines))
     expected = next((i for i in range(start, limit) if lines[i].strip()), max(start, limit))
-    assert block_start(lines, start, stop=stop) == expected
+    assert block_begin(lines, start, stop=stop) == expected
 
 
 @pytest.mark.parametrize(
@@ -1068,7 +1068,7 @@ def test_header_key(pattern: str | re.Pattern[str] | list[str], key: str) -> Non
 
 def test_section_parse_without_handler() -> None:
     """Ensure that `Section.parse` returns `None` if the header has no handler."""
-    assert Section(Header(pattern="A"), 0, ["--- A ---\n"]).parse() is None
+    assert Section(Header(pattern="A"), 0, ["--- A ---\n"], header_text="A").parse() is None
 
 
 def test_section_parse_calls_handler() -> None:
@@ -1079,7 +1079,7 @@ def test_section_parse_calls_handler() -> None:
         seen.append(section)
         return {"pcH": np.float64(25.0)}
 
-    section = Section(Header(pattern="A", handler=handler), 3, ["--- A ---\n"])
+    section = Section(Header(pattern="A", handler=handler), 3, ["--- A ---\n"], header_text="A")
     assert section.parse() == {"pcH": 25.0}
     assert seen == [section]
 
@@ -1140,7 +1140,7 @@ def test_split_sections_records_header_text() -> None:
     Ensure that `split_sections` records the text of each section's header, stripped of its dashes and spaces.
 
     The text is the whole header, not a group captured by its pattern. The prolog and epilog, which have no header
-    line, have no text, and a container keeps its own text after absorbing subheaders.
+    line, take their pattern as their text, and a container keeps its own text after absorbing subheaders.
     """
     lines = document(
         (None, ["title\n"]),
@@ -1158,11 +1158,11 @@ def test_split_sections_records_header_text() -> None:
     ]
     sections = split_sections(lines, header_list)
     assert [(s.header.key, s.header_text) for s in sections] == [
-        ("_prolog_", None),
+        ("_prolog_", "_prolog_"),
         ("A", "A"),
         ("C", "C"),
         ("Balancing on (.*)", "Balancing on Na+"),
-        ("_epilog_", None),
+        ("_epilog_", "_epilog_"),
     ]
 
 

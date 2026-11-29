@@ -115,7 +115,12 @@ def alkalinity_section(section: AlkalinitySection, *lines: str) -> Section:
 
     @return The section
     """
-    return Section(Header(pattern=section.header), 100, [header_text(section.header), "\n", *lines, "\n", "\n"])
+    return Section(
+        Header(pattern=section.header),
+        100,
+        [header_text(section.header), "\n", *lines, "\n", "\n"],
+        header_text=section.header,
+    )
 
 
 def assert_alkalinity_matches(alkalinity: Alkalinity, expected: Alkalinity) -> None:
@@ -173,7 +178,14 @@ def test_read_alkalinity_at_section_end(key: str, lines: list[str]) -> None:
     section = SECTIONS[key]
     output = cast(
         "dict[str, object]",
-        section.handler(Section(Header(pattern=section.header), 100, [header_text(section.header), "\n", *lines])),
+        section.handler(
+            Section(
+                Header(pattern=section.header),
+                100,
+                [header_text(section.header), "\n", *lines],
+                header_text=section.header,
+            )
+        ),
     )
     assert list(output) == [key]
 
@@ -189,7 +201,12 @@ def test_read_alkalinity_without_coefficients(key: str, at_end: bool) -> None:
     """
     section = SECTIONS[key]
     if at_end:
-        alkalinity = Section(Header(pattern=section.header), 100, [header_text(section.header), "\n", UNAVAILABLE])
+        alkalinity = Section(
+            Header(pattern=section.header),
+            100,
+            [header_text(section.header), "\n", UNAVAILABLE],
+            header_text=section.header,
+        )
     else:
         alkalinity = alkalinity_section(section, UNAVAILABLE)
     assert section.handler(alkalinity) == {}
@@ -205,7 +222,9 @@ def test_read_alkalinity_of_empty_section(key: str, blanks: int) -> None:
     @param blanks The number of blank lines after the header
     """
     section = SECTIONS[key]
-    empty = Section(Header(pattern=section.header), 100, [header_text(section.header), *["\n"] * blanks])
+    empty = Section(
+        Header(pattern=section.header), 100, [header_text(section.header), *["\n"] * blanks], header_text=section.header
+    )
     with pytest.raises(ParserError, match=re.escape("no information in alkalinity section at line 101")):
         _ = section.handler(empty)
 
