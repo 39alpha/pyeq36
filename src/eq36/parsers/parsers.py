@@ -370,8 +370,7 @@ def read_elements_table(
             table_start = block_start(section.lines, i + 1, stop=stop)
             stop, table = read_table_block(section, table_start, columns, stop=stop)
             break
-
-    if not table:
+    else:
         msg = "no elements table data found"
         raise ParserError(msg, linenum=section.start + start + 1)
 
@@ -561,8 +560,7 @@ def read_ph(section: Section) -> Eq3Output:
             stop, table = read_table_block(section, table_start, table_keys)
             _, props = read_properties_block(section, stop, OPTIONAL_REDOX_PROPS)
             break
-
-    if not table:
+    else:
         msg = "no redox properties found"
         raise ParserError(msg, linenum=section.start + 1)
 
