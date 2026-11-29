@@ -57,20 +57,19 @@ def species_section(*lines: str) -> Section:
     return Section(Header(pattern=SPECIES_HEADER), 100, [header_text(SPECIES_HEADER), *lines])
 
 
-def assert_species_match(species: dict[str, AqueousSpecies], expected: list[AqueousSpecies]) -> None:
+def assert_species_match(species: list[AqueousSpecies], expected: list[AqueousSpecies]) -> None:
     """
     Assert that aqueous species match the expected species, in order, to a relative tolerance of `1e-12`.
 
-    @param species  The aqueous species, by name
+    @param species  The aqueous species
     @param expected The expected aqueous species
     """
-    assert list(species) == [entry.name for entry in expected]
-    for entry in expected:
-        assert species[entry.name].name == entry.name
+    assert [entry.name for entry in species] == [entry.name for entry in expected]
+    for entry, expected_entry in zip(species, expected, strict=True):
         for field in fields(AqueousSpecies)[1:]:
-            value = getattr(species[entry.name], field.name)
+            value = getattr(entry, field.name)
             assert isinstance(value, np.float64), (entry.name, field.name)
-            assert value == pytest.approx(getattr(entry, field.name), rel=1e-12), (entry.name, field.name)
+            assert value == pytest.approx(getattr(expected_entry, field.name), rel=1e-12), (entry.name, field.name)
 
 
 @pytest.mark.parametrize(
@@ -89,7 +88,14 @@ def test_read_aqueous_species(trailing: list[str]) -> None:
     """
     output = read_aqueous_species(species_section(*COLUMN_LINES, *ROW_LINES, *trailing))
     assert list(output) == ["aqueous_species"]
-    assert_species_match(cast("dict[str, AqueousSpecies]", output.get("aqueous_species")), SPECIES)
+    assert_species_match(cast("list[AqueousSpecies]", output.get("aqueous_species")), SPECIES)
+
+
+def test_read_aqueous_species_keeps_repeated_names() -> None:
+    """Ensure that `read_aqueous_species` keeps every row, in order, even if a species is listed twice."""
+    output = read_aqueous_species(species_section(*COLUMN_LINES, ROW_LINES[0], ROW_LINES[1], ROW_LINES[0], "\n"))
+    species = cast("list[AqueousSpecies]", output.get("aqueous_species"))
+    assert_species_match(species, [SPECIES[0], SPECIES[1], SPECIES[0]])
 
 
 @pytest.mark.parametrize(
@@ -116,7 +122,7 @@ def test_read_aqueous_species_skips_blank_lines_after_column_header(blanks: int)
     """
     lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *ROW_LINES, *CUT_OFF_LINES]
     output = read_aqueous_species(species_section(*lines))
-    assert_species_match(cast("dict[str, AqueousSpecies]", output.get("aqueous_species")), SPECIES)
+    assert_species_match(cast("list[AqueousSpecies]", output.get("aqueous_species")), SPECIES)
 
 
 @pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])
@@ -129,7 +135,7 @@ def test_read_aqueous_species_of_cut_off_note(blanks: int) -> None:
     @param blanks The number of blank lines between the column header and the note
     """
     lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *CUT_OFF_LINES[1:]]
-    assert read_aqueous_species(species_section(*lines)) == {"aqueous_species": {}}
+    assert read_aqueous_species(species_section(*lines)) == {"aqueous_species": []}
 
 
 @pytest.mark.parametrize("row", range(len(ROW_LINES)))
@@ -176,4 +182,4 @@ def test_parse_eq3_reads_aqueous_species(output: str) -> None:
     """
     parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
     expected = read_species_table(read_lines(output))
-    assert_species_match(cast("dict[str, AqueousSpecies]", parsed["aqueous_species"]), expected)
+    assert_species_match(cast("list[AqueousSpecies]", parsed["aqueous_species"]), expected)

@@ -880,19 +880,19 @@ def assert_redox_properties_match(properties: RedoxProperties, expected: RedoxPr
             assert value == pytest.approx(expected_value, rel=1e-12), field
 
 
-def expected_redox_properties(*, redox: bool, model_scale: bool) -> dict[str, RedoxProperties]:
+def expected_redox_properties(*, redox: bool, model_scale: bool) -> list[RedoxProperties]:
     """
     Build the redox properties of a pH section built by `ph_section`.
 
     @param redox       Whether redox is defined
     @param model_scale Whether the row of the model's pH scale is printed
 
-    @return The redox properties, by scale, in the order printed
+    @return The redox properties, in the order printed
     """
     scales = [MODEL_SCALE] if model_scale else []
     scales.extend(PH_SCALES.items())
-    return {
-        scale: RedoxProperties(
+    return [
+        RedoxProperties(
             scale=scale,
             ph=np.float64(ph),
             Eh=np.float64(eh) if redox else None,
@@ -900,7 +900,19 @@ def expected_redox_properties(*, redox: bool, model_scale: bool) -> dict[str, Re
             Ah=np.float64(ah) if redox else None,
         )
         for scale, (ph, eh, pe, ah) in scales
-    }
+    ]
+
+
+def assert_redox_properties_list_match(properties: list[RedoxProperties], expected: list[RedoxProperties]) -> None:
+    """
+    Assert that a list of redox properties matches the expected list, in order.
+
+    @param properties The redox properties
+    @param expected   The expected redox properties
+    """
+    assert [entry.scale for entry in properties] == [entry.scale for entry in expected]
+    for entry, expected_entry in zip(properties, expected, strict=True):
+        assert_redox_properties_match(entry, expected_entry)
 
 
 @pytest.mark.parametrize("model_scale", [False, True], ids=["nbs-or-mesmer", "model-scale"])
@@ -916,11 +928,8 @@ def test_read_ph(redox: bool, model_scale: bool) -> None:
     @param model_scale Whether the row of the model's pH scale is printed
     """
     output = cast("dict[str, object]", read_ph(ph_section(redox=redox, model_scale=model_scale)))
-    properties = cast("dict[str, RedoxProperties]", output["redox_properties"])
-    expected = expected_redox_properties(redox=redox, model_scale=model_scale)
-    assert list(properties) == list(expected)
-    for scale, expected_properties in expected.items():
-        assert_redox_properties_match(properties[scale], expected_properties)
+    properties = cast("list[RedoxProperties]", output["redox_properties"])
+    assert_redox_properties_list_match(properties, expected_redox_properties(redox=redox, model_scale=model_scale))
 
 
 @pytest.mark.parametrize(
@@ -996,31 +1005,33 @@ def test_read_ph_of_section_ending_after_first_row() -> None:
     section = ph_section()
     truncated = Section(section.header, section.start, section.lines[:5])
     output = cast("dict[str, object]", read_ph(truncated))
-    assert list(cast("dict[str, RedoxProperties]", output["redox_properties"])) == ["NBS pH scale"]
+    assert [entry.scale for entry in cast("list[RedoxProperties]", output["redox_properties"])] == ["NBS pH scale"]
 
 
-def read_ph_table(lines: list[str]) -> tuple[dict[str, RedoxProperties], dict[str, float]]:
+def read_ph_table(lines: list[str]) -> tuple[list[RedoxProperties], dict[str, float]]:
     """
     Read the pH table, pcH and pHCl of an EQ3 output independently of the parser.
 
     @param lines The lines of the output
 
-    @return The redox properties, by scale, and the pcH and pHCl, by key, if they are printed
+    @return The redox properties, in the order printed, and the pcH and pHCl, by key, if they are printed
     """
     start = next(i for i, line in enumerate(lines) if "on various pH scales" in line)
     redox = "Eh" in lines[start]
     count = 4 if redox else 1
-    properties: dict[str, RedoxProperties] = {}
+    properties: list[RedoxProperties] = []
     i = start + 4
     while lines[i].strip():
         fields = lines[i].split()
         scale, values = " ".join(fields[:-count]), [np.float64(value) for value in fields[-count:]]
-        properties[scale] = RedoxProperties(
-            scale=scale,
-            ph=values[0],
-            Eh=values[1] if redox else None,
-            pe=values[2] if redox else None,
-            Ah=values[3] if redox else None,
+        properties.append(
+            RedoxProperties(
+                scale=scale,
+                ph=values[0],
+                Eh=values[1] if redox else None,
+                pe=values[2] if redox else None,
+                Ah=values[3] if redox else None,
+            )
         )
         i += 1
     extra: dict[str, float] = {}
@@ -1041,8 +1052,5 @@ def test_parse_eq3_reads_ph(output: str) -> None:
     """
     parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
     expected_properties, expected_extra = read_ph_table(read_lines(output))
-    properties = cast("dict[str, RedoxProperties]", parsed["redox_properties"])
-    assert list(properties) == list(expected_properties)
-    for scale, expected in expected_properties.items():
-        assert_redox_properties_match(properties[scale], expected)
+    assert_redox_properties_list_match(cast("list[RedoxProperties]", parsed["redox_properties"]), expected_properties)
     assert_ph_extras_match(parsed, {key: expected_extra.get(key) for key in ("pcH", "pHCl")})

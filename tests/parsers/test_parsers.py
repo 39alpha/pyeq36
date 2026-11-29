@@ -122,10 +122,20 @@ def test_read_table_block() -> None:
     """
     stop, table = read_table_block(section_of(TABLE), 2, ["a", "b"])
     assert stop == 5
-    assert list(table) == ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]
-    assert table["H+"] == {"a": pytest.approx(1e-3), "b": pytest.approx(2e-3)}
-    assert table["Fe+++"]["b"] == pytest.approx(3.90882e-146, rel=1e-12)
-    assert all(isinstance(value, np.float64) for row in table.values() for value in row.values())
+    assert [name for name, _ in table] == ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]
+    assert table[0][1] == {"a": pytest.approx(1e-3), "b": pytest.approx(2e-3)}
+    assert table[1][1]["b"] == pytest.approx(3.90882e-146, rel=1e-12)
+    assert all(isinstance(value, np.float64) for _, row in table for value in row.values())
+
+
+def test_read_table_block_keeps_repeated_names() -> None:
+    """Ensure that `read_table_block` keeps every row, in order, even if names repeat."""
+    lines = [*TABLE[:3], " H+                        3.0  4.0\n", "\n"]
+    _, table = read_table_block(section_of(lines), 2, ["a", "b"])
+    assert table == [
+        ("H+", {"a": pytest.approx(1e-3), "b": pytest.approx(2e-3)}),
+        ("H+", {"a": pytest.approx(3.0), "b": pytest.approx(4.0)}),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -148,7 +158,7 @@ def test_read_table_block_with_stop(stop: int, end: int, rows: list[str]) -> Non
     """
     read_end, table = read_table_block(section_of(TABLE), 2, ["a", "b"], stop=stop)
     assert read_end == end
-    assert list(table) == rows
+    assert [name for name, _ in table] == rows
 
 
 @pytest.mark.parametrize(
@@ -180,14 +190,14 @@ def test_read_table_block_of_empty_sentinel(line: str) -> None:
     """
     lines = [*TABLE[:2], line, "\n"]
     sentinels = ("None", "Species with molalities")
-    assert read_table_block(section_of(lines), 2, ["a", "b"], empty_sentinels=sentinels) == (2, {})
+    assert read_table_block(section_of(lines), 2, ["a", "b"], empty_sentinels=sentinels) == (2, [])
 
 
 def test_read_table_block_reads_sentinel_after_first_row() -> None:
     """Ensure that `read_table_block` only checks the first line for a sentinel, so a later one is read as a row."""
     lines = [*TABLE[:3], " None                      1.0  2.0\n", "\n"]
     _, table = read_table_block(section_of(lines), 2, ["a", "b"], empty_sentinels=("None",))
-    assert list(table) == ["H+", "None"]
+    assert [name for name, _ in table] == ["H+", "None"]
 
 
 def test_read_table_block_without_sentinels_reads_none_as_row() -> None:
@@ -223,27 +233,31 @@ ROW_NAMES = st.lists(
 
 
 @given(
-    st.dictionaries(
-        ROW_NAMES,
-        st.lists(st.floats(allow_nan=False, allow_infinity=False, width=32), min_size=3, max_size=3),
+    st.lists(
+        st.tuples(
+            ROW_NAMES,
+            st.lists(st.floats(allow_nan=False, allow_infinity=False, width=32), min_size=3, max_size=3),
+        ),
         min_size=1,
         max_size=10,
     ),
     st.sampled_from(FLOAT_FORMATS),
 )
-def test_read_table_block_round_trips(rows: dict[str, list[float]], fmt: str) -> None:
+def test_read_table_block_round_trips(rows: list[tuple[str, list[float]]], fmt: str) -> None:
     """
-    Ensure that `read_table_block` recovers the rows, including names with spaces, from which a table was formatted.
+    Ensure that `read_table_block` recovers the rows, in order, from which a table was formatted.
 
-    @param rows The values of each row, by name
+    Names may contain spaces and may repeat.
+
+    @param rows The name and values of each row
     @param fmt  The format of the values
     """
-    texts = {name: [fmt.format(v) for v in values] for name, values in rows.items()}
-    lines = [f" {name:<24} {'  '.join(row)}\n" for name, row in texts.items()]
+    texts = [(name, [fmt.format(v) for v in values]) for name, values in rows]
+    lines = [f" {name:<24} {'  '.join(row)}\n" for name, row in texts]
     _, table = read_table_block(section_of([*lines, "\n"]), 0, ["a", "b", "c"])
-    assert list(table) == list(rows)
-    for name, row in texts.items():
-        assert [table[name][c] for c in "abc"] == pytest.approx([float(t) for t in row], rel=1e-12)
+    assert [name for name, _ in table] == [name for name, _ in rows]
+    for (_, values), (_, row) in zip(table, texts, strict=True):
+        assert [values[c] for c in "abc"] == pytest.approx([float(t) for t in row], rel=1e-12)
 
 
 ## `TABLE` after a line that is not part of the table, with its column header at index 1
@@ -258,14 +272,14 @@ def test_read_basic_table() -> None:
     """
     start, table = read_basic_table(section_of(HEADED_TABLE), header_suffix="b", columns=["a", "b"])
     assert start == 3
-    assert list(table) == ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]
+    assert [name for name, _ in table] == ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]
 
 
 def test_read_basic_table_reads_first_table() -> None:
     """Ensure that `read_basic_table` reads only the table after the first matching column header."""
     lines = [*HEADED_TABLE[:6], "\n", HEADED_TABLE[1], "\n", " Na+                       5.0  6.0\n", "\n"]
     _, table = read_basic_table(section_of(lines), header_suffix="b", columns=["a", "b"])
-    assert list(table) == ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]
+    assert [name for name, _ in table] == ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]
 
 
 def test_read_basic_table_of_empty_sentinel() -> None:
@@ -273,7 +287,7 @@ def test_read_basic_table_of_empty_sentinel() -> None:
     lines = [*HEADED_TABLE[:3], " None\n", "\n"]
     assert read_basic_table(section_of(lines), header_suffix="b", columns=["a", "b"], empty_sentinels=("None",)) == (
         3,
-        {},
+        [],
     )
 
 

@@ -169,7 +169,7 @@ def read_properties_block(
     return stop, output
 
 
-Table: TypeAlias = dict[str, dict[str, np.float64]]
+Table: TypeAlias = list[tuple[str, dict[str, np.float64]]]
 
 
 def read_table_block(
@@ -181,7 +181,7 @@ def read_table_block(
     empty_sentinels: tuple[str, ...] = (),
 ) -> tuple[int, Table]:
     """Read a table of values."""
-    table: Table = {}
+    table: Table = []
 
     stop = block_end(section.lines, start, stop=stop)
     if start >= stop:
@@ -198,7 +198,7 @@ def read_table_block(
             msg = f"expected {len(column_names)} columns, got {len(columns)}"
             raise ParserError(msg, linenum=section.start + i + 1)
 
-        table[name] = dict(zip(column_names, map(field_as_float, columns), strict=True))
+        table.append((name, dict(zip(column_names, map(field_as_float, columns), strict=True))))
 
     return stop, table
 
@@ -354,7 +354,7 @@ def read_elements_table(
     start = start if start is not None else 0
     stop = stop if stop is not None else len(section.lines)
 
-    table: Table = {}
+    table: Table = []
     for i in range(start, stop):
         line = section.lines[i].strip()
         if line.endswith("Molality"):
@@ -382,7 +382,7 @@ def read_elements_table(
             molarity=props.get("molarity"),
             molality=props["molality"],
         )
-        for name, props in table.items()
+        for name, props in table
     ]
 
 
@@ -548,7 +548,7 @@ OPTIONAL_REDOX_PROPS = [
 
 def read_ph(section: Section) -> Eq3Output:
     """Read the pH and other redox properties on various scales."""
-    table: Table = {}
+    table: Table = []
     props: dict[str, np.float64] = {}
 
     table_keys = ["pH", "Eh", "pe-", "Ah"] if "Eh" in section.lines[0] else ["pH"]
@@ -565,16 +565,16 @@ def read_ph(section: Section) -> Eq3Output:
         raise ParserError(msg, linenum=section.start + 1)
 
     return {
-        "redox_properties": {
-            scale: RedoxProperties(
+        "redox_properties": [
+            RedoxProperties(
                 scale=scale,
                 ph=redox_props["pH"],
                 Eh=redox_props.get("Eh"),
                 pe=redox_props.get("pe-"),
                 Ah=redox_props.get("Ah"),
             )
-            for scale, redox_props in table.items()
-        },
+            for scale, redox_props in table
+        ],
         "pcH": props.get("pcH"),
         "pHCl": props.get("pHCl"),
     }
@@ -741,16 +741,16 @@ def read_aqueous_species(section: Section) -> Eq3Output:
     )
 
     return {
-        "aqueous_species": {
-            name: AqueousSpecies(
+        "aqueous_species": [
+            AqueousSpecies(
                 name=name,
                 molality=props["molality"],
                 log_molality=props["log_molality"],
                 log_gamma=props["log_gamma"],
                 log_activity=props["log_activity"],
             )
-            for name, props in table.items()
-        },
+            for name, props in table
+        ],
     }
 
 
@@ -775,7 +775,7 @@ def read_mean_ionic_props_table(section: Section) -> list[IonicProperty]:
     )
 
     ionic_properties: list[IonicProperty] = []
-    for i, (name, props) in enumerate(table.items()):
+    for i, (name, props) in enumerate(table):
         species = tuple(name.split("/"))
         if len(species) != 2:  # noqa: PLR2004
             msg = f"species {name!r} pair does not have exactly one '/' separator"
@@ -815,7 +815,7 @@ def read_redox_reactions(section: Section) -> Eq3Output:
     )
 
     redox_reactions: list[RedoxReaction] = []
-    for i, (name, props) in enumerate(table.items()):
+    for i, (name, props) in enumerate(table):
         couple = name if name == "DEFAULT" else tuple(name.split("/"))
         if not isinstance(couple, str) and len(couple) != 2:  # noqa: PLR2004
             msg = f"redox couple {name!r} does not have exactly one '/' separator"
@@ -843,7 +843,7 @@ def read_unfixed_reactions(section: Section) -> Eq3Output:
     )
 
     reactions: list[UnfixedReaction] = []
-    for i, (name, props) in enumerate(table.items()):
+    for i, (name, props) in enumerate(table):
         species = tuple(name.split("/"))
         if len(species) != 2:  # noqa: PLR2004
             msg = f"reaction species {name!r} does not have exactly one '/' separator"
@@ -1008,14 +1008,14 @@ class Eq3Output(TypedDict, closed=True, total=False):
     sensible_composition: list[Element]
     oxygen_fugacity: OxygenFugacity | None
     aqueous_properties: AqueousProperties
-    redox_properties: dict[str, RedoxProperties]
+    redox_properties: list[RedoxProperties]
     pcH: np.float64 | None
     pHCl: np.float64 | None
     hco3_co3_oh_alkalinity: Alkalinity
     extended_alkalinity: Alkalinity
     input_alkalinity: Alkalinity
     electrical_balance_totals: ElectricalBalanceTotals
-    aqueous_species: dict[str, AqueousSpecies]
+    aqueous_species: list[AqueousSpecies]
     stoichiometric_mean_ionic_props: list[IonicProperty]
     mean_ionic_props: list[IonicProperty]
     redox_reactions: list[RedoxReaction]
