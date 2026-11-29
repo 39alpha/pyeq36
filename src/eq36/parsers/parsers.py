@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
 CAPTURE_HEADER_PATTERN = re.compile(r"^\s*---\s*(.+)\s*---\s*$")
+SEPARATOR_PATTERN = re.compile(r"^(\s-)+$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -1008,7 +1009,7 @@ def read_solid_solution_saturations(section: Section) -> Eq3Output:
     matches = [
         (i, m[1].strip())
         for i in range(start, len(section.lines))
-        if (m := re.match(CAPTURE_HEADER_PATTERN, section.lines[i]))
+        if (m := CAPTURE_HEADER_PATTERN.match(section.lines[i]) if "---" in section.lines[i] else None)
     ]
 
     if not matches:
@@ -1080,7 +1081,7 @@ def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  #
     header = prolog_header
     section = Section(header, 0, [], header_text="_prolog_")
     for j, line in enumerate(lines):
-        next_header = re.match(CAPTURE_HEADER_PATTERN, line)
+        next_header = CAPTURE_HEADER_PATTERN.match(line) if "---" in line else None
         if next_header:
             next_header = next_header[1].strip()
             section_num = next((i for i, h in enumerate(headers) if h.match(next_header)), None)
@@ -1094,7 +1095,7 @@ def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  #
                 raise ParserError(msg, linenum=j + 1)
 
     for k, line in enumerate(reversed(lines[section.start :])):
-        if re.match(r"^(\s-)+$", line):
+        if SEPARATOR_PATTERN.match(line):
             sections.append(replace(section, lines=lines[section.start : -k - 1]))
             section = Section(epilog_header, section.start + len(sections[-1].lines), [], header_text="_epilog_")
             break
