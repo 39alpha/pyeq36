@@ -28,11 +28,6 @@ def field_as_float(field: str, filename: str | Path | None, linenum: int | None)
     if field == "N/A" or "*" in field:
         return float("nan")
 
-    try:
-        return float(field)
-    except ValueError:
-        pass
-
     match = FORTRAN_FLOAT_RE.match(field)
     if match:
         return float(match[1] + "e" + match[3])
@@ -434,7 +429,10 @@ def read_properties_block(
                 if prop.key in output:
                     msg = f"duplicate {prop.name} entry"
                     raise ParserError(msg, section.filename, linenum=section.start + i + 1)
-                output[prop.key] = field_as_float(fields[0], section.filename, linenum=section.start + i + 1)
+                try:
+                    output[prop.key] = float(fields[0])
+                except ValueError:
+                    output[prop.key] = field_as_float(fields[0], section.filename, linenum=section.start + i + 1)
                 break
         else:
             units = list(dict.fromkeys(u for prop in props_by_name[name] for u in prop.units or []))
@@ -473,18 +471,13 @@ def read_table_block(
             msg = f"expected {len(column_names)} columns, got {len(columns)}"
             raise ParserError(msg, section.filename, linenum=section.start + i + 1)
 
-        table.append(
-            (
-                name,
-                dict(
-                    zip(
-                        column_names,
-                        (field_as_float(c, section.filename, linenum=section.start + start + i + 1) for c in columns),
-                        strict=True,
-                    )
-                ),
-            )
-        )
+        try:
+            props = dict(zip(column_names, map(float, columns)))  # noqa: B905
+        except ValueError:
+            linenum = section.start + i + 1
+            props = dict(zip(column_names, [field_as_float(c, section.filename, linenum) for c in columns]))  # noqa: B905
+
+        table.append((name, props))
 
     return stop, table
 
@@ -543,13 +536,12 @@ def read_saturation_table_block(
             msg = f"expected {len(column_names)} columns, got {len(columns)}"
             raise ParserError(msg, section.filename, linenum=section.start + i + 1)
 
-        props = dict(
-            zip(
-                column_names,
-                (field_as_float(c, section.filename, linenum=section.start + start + i + 1) for c in columns),
-                strict=True,
-            )
-        )
+        try:
+            props = dict(zip(column_names, map(float, columns)))  # noqa: B905
+        except ValueError:
+            linenum = section.start + i + 1
+            props = dict(zip(column_names, [field_as_float(c, section.filename, linenum) for c in columns]))  # noqa: B905
+
         table.append((name, props, state))
 
     return table
@@ -822,7 +814,10 @@ def read_value_list(
         if entry.unit is not None and entry.unit != got_unit:
             msg = f"expected value with units {entry.unit!r}; got {got_unit!r}"
             raise ParserError(msg, section.filename, linenum=section.start + i + 1)
-        output[entry.key] = field_as_float(value, section.filename, linenum=section.start + start + i + 1)
+        try:
+            output[entry.key] = float(value)
+        except ValueError:
+            output[entry.key] = field_as_float(value, section.filename, linenum=section.start + start + i + 1)
     return stop, output
 
 
