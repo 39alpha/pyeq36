@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 from typing import cast
 
-import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -35,12 +34,12 @@ ROW_LINES = [
 
 ## The gases in `ROW_LINES`
 GASES = [
-    Gas(name="O2(g)", fugacity=np.float64(2.0), log_fugacity=np.float64(0.30103)),
-    Gas(name="H2O(g)", fugacity=np.float64(2.64150e-02), log_fugacity=np.float64(-1.57815)),
-    Gas(name="SO2(g)", fugacity=np.float64(2.03929e-22), log_fugacity=np.float64(-21.69052)),
-    Gas(name="Mg(g)", fugacity=np.float64(2.50703e-123), log_fugacity=np.float64(-122.60084)),
-    Gas(name="Ca(g)", fugacity=np.float64(7.80028e-147), log_fugacity=np.float64(-146.10789)),
-    Gas(name="Fe(g)", fugacity=np.float64(0.0), log_fugacity=np.float64(np.nan)),
+    Gas(name="O2(g)", fugacity=2.0, log_fugacity=0.30103),
+    Gas(name="H2O(g)", fugacity=2.64150e-02, log_fugacity=(-1.57815)),
+    Gas(name="SO2(g)", fugacity=2.03929e-22, log_fugacity=(-21.69052)),
+    Gas(name="Mg(g)", fugacity=2.50703e-123, log_fugacity=(-122.60084)),
+    Gas(name="Ca(g)", fugacity=7.80028e-147, log_fugacity=(-146.10789)),
+    Gas(name="Fe(g)", fugacity=0.0, log_fugacity=float("nan")),
 ]
 
 ## The row that `prtfug` writes if no gas is listed (format 1030)
@@ -77,7 +76,7 @@ def assert_gases_match(gases: list[Gas], expected: list[Gas]) -> None:
     for gas, expected_gas in zip(gases, expected, strict=True):
         for field in ("fugacity", "log_fugacity"):
             value = getattr(gas, field)
-            assert isinstance(value, np.float64), (gas.name, field)
+            assert type(value) is float, (gas.name, field)
             assert value == pytest.approx(getattr(expected_gas, field), rel=1e-12, nan_ok=True), (gas.name, field)
 
 
@@ -109,7 +108,7 @@ def test_read_fugacities_keeps_names_with_spaces() -> None:
     """Ensure that `read_fugacities` keeps the whole name of a gas whose name contains spaces."""
     line = f"   {'Gas with spaces(g)':<24}   {-3.44761:10.5f}    3.56770E-04\n"
     output = read_fugacities(fugacities_section(*COLUMN_LINES, line, *TRAILING_LINES))
-    expected = Gas(name="Gas with spaces(g)", fugacity=np.float64(3.56770e-04), log_fugacity=np.float64(-3.44761))
+    expected = Gas(name="Gas with spaces(g)", fugacity=3.56770e-04, log_fugacity=(-3.44761))
     assert_gases_match(cast("list[Gas]", output.get("gases")), [expected])
 
 
@@ -180,7 +179,7 @@ def read_fugacities_table(lines: list[str]) -> list[Gas] | None:
             break
         name, log_fugacity, fugacity = line.rsplit(maxsplit=2)
         log_value, value = (
-            np.float64(np.nan) if "*" in field else np.float64(FORTRAN_EXPONENT.sub(r"E\1", field))
+            float("nan") if "*" in field else float(FORTRAN_EXPONENT.sub(r"E\1", field))
             for field in (log_fugacity, fugacity)
         )
         gases.append(Gas(name=name.strip(), fugacity=value, log_fugacity=log_value))

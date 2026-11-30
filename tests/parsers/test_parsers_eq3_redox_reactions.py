@@ -6,7 +6,6 @@ import re
 from dataclasses import fields
 from typing import cast
 
-import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -27,7 +26,7 @@ COLUMN_LINES = [
 DEFAULT_LINE = " DEFAULT                              0.666    9.7819E+00    -0.700    15.359\n"
 
 ## The default redox state in `DEFAULT_LINE`
-DEFAULT = RedoxReaction("DEFAULT", np.float64(0.666), np.float64(9.7819), np.float64(-0.7), np.float64(15.359))
+DEFAULT = RedoxReaction("DEFAULT", 0.666, 9.7819, (-0.7), 15.359)
 
 ## Rows of redox couples, as `prtrdx` writes them (format 1020), including negative values
 COUPLE_LINES = [
@@ -38,9 +37,9 @@ COUPLE_LINES = [
 
 ## The redox couples in `COUPLE_LINES`
 COUPLES = [
-    RedoxReaction(("NO3-", "NH3(aq)"), np.float64(0.373), np.float64(6.6486), np.float64(-29.23), np.float64(8.599)),
-    RedoxReaction(("O2(aq)", "H2O"), np.float64(0.732), np.float64(12.377), np.float64(-0.734), np.float64(16.885)),
-    RedoxReaction(("SO4--", "HS-"), np.float64(-0.215), np.float64(-3.6342), np.float64(-72.511), np.float64(-4.958)),
+    RedoxReaction(("NO3-", "NH3(aq)"), 0.373, 6.6486, (-29.23), 8.599),
+    RedoxReaction(("O2(aq)", "H2O"), 0.732, 12.377, (-0.734), 16.885),
+    RedoxReaction(("SO4--", "HS-"), (-0.215), (-3.6342), (-72.511), (-4.958)),
 ]
 
 ## The note that follows the table (format 1030)
@@ -69,7 +68,7 @@ def assert_reactions_match(reactions: list[RedoxReaction], expected: list[RedoxR
     for reaction, expected_reaction in zip(reactions, expected, strict=True):
         for field in fields(RedoxReaction)[1:]:
             value = getattr(reaction, field.name)
-            assert isinstance(value, np.float64), (reaction.couple, field.name)
+            assert type(value) is float, (reaction.couple, field.name)
             assert value == pytest.approx(getattr(expected_reaction, field.name), rel=1e-12), (
                 reaction.couple,
                 field.name,
@@ -182,7 +181,7 @@ def read_redox_table(lines: list[str]) -> list[RedoxReaction]:
         if name != "DEFAULT":
             first, second = name.split("/")
             couple = (first, second)
-        reactions.append(RedoxReaction(couple, *(np.float64(value) for value in values)))
+        reactions.append(RedoxReaction(couple, *(float(value) for value in values)))
     return reactions
 
 

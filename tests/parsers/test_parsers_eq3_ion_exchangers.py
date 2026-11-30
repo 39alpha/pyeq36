@@ -6,7 +6,6 @@ import math
 import re
 from typing import cast
 
-import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -36,11 +35,11 @@ ROW_LINES = [
 
 ## The saturation states in `ROW_LINES`
 EXCHANGERS = [
-    IonExchangerSaturation("Exchanger 1", np.float64(-0.0), np.float64(-0.0), SaturationState.SATURATED),
-    IonExchangerSaturation("Exchanger 2", np.float64(0.0), np.float64(0.0), SaturationState.SATURATED),
-    IonExchangerSaturation("Exchanger 3", np.float64(-0.00569), np.float64(-0.00778), SaturationState.UNDERSATURATED),
-    IonExchangerSaturation("Exchanger 4", np.float64(0.52731), np.float64(0.71933), SaturationState.SUPERSATURATED),
-    IonExchangerSaturation("Exchanger 5", np.float64(-757.80781), np.float64(np.nan), SaturationState.UNDERSATURATED),
+    IonExchangerSaturation("Exchanger 1", (-0.0), (-0.0), SaturationState.SATURATED),
+    IonExchangerSaturation("Exchanger 2", 0.0, 0.0, SaturationState.SATURATED),
+    IonExchangerSaturation("Exchanger 3", (-0.00569), (-0.00778), SaturationState.UNDERSATURATED),
+    IonExchangerSaturation("Exchanger 4", 0.52731, 0.71933, SaturationState.SUPERSATURATED),
+    IonExchangerSaturation("Exchanger 5", (-757.80781), float("nan"), SaturationState.UNDERSATURATED),
 ]
 
 
@@ -72,7 +71,7 @@ def assert_exchangers_match(exchangers: list[IonExchangerSaturation], expected: 
     for exchanger, expected_exchanger in zip(exchangers, expected, strict=True):
         for field in ("log_qk", "affinity"):
             value = getattr(exchanger, field)
-            assert isinstance(value, np.float64), (exchanger.name, field)
+            assert type(value) is float, (exchanger.name, field)
             expected_value = getattr(expected_exchanger, field)
             assert value == pytest.approx(expected_value, rel=1e-12, nan_ok=True), (exchanger.name, field)
 
@@ -168,7 +167,7 @@ def read_exchangers_table(lines: list[str]) -> list[IonExchangerSaturation] | No
         if tokens[-1] in STATUSES:
             tokens = tokens[:-1]
         *name, log_qk, affinity = tokens
-        qk, affinity_value = (np.float64(np.nan) if "*" in value else np.float64(value) for value in (log_qk, affinity))
+        qk, affinity_value = (float("nan") if "*" in value else float(value) for value in (log_qk, affinity))
         exchangers.append(IonExchangerSaturation(" ".join(name), qk, affinity_value, state))
     return exchangers
 

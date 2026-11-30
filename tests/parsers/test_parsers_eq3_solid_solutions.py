@@ -143,7 +143,7 @@ def end_member(name: str, values: tuple[float, float, float, float, float, float
 
     @return The end member
     """
-    x, log_x, log_lambda, log_activity, log_qk, affinity = map(np.float64, values)
+    x, log_x, log_lambda, log_activity, log_qk, affinity = map(float, values)
     return EndMember(
         name=name,
         x=x,
@@ -163,8 +163,8 @@ SOLID_SOLUTIONS = [
     SolidSolution(
         name="biotite-ss",
         model="Ideal solution",
-        log_qk=np.float64(-58.3379),
-        affinity=np.float64(-126.3048),
+        log_qk=(-58.3379),
+        affinity=(-126.3048),
         end_members=[
             end_member("annite", (4.0530e-01, -0.3922, -0.7844, -1.1767, -58.3379, -126.3048), U),
             end_member("phlogopite", (5.9470e-01, -0.2257, -0.4514, -0.6771, -58.3379, -126.3048), U),
@@ -174,8 +174,8 @@ SOLID_SOLUTIONS = [
     SolidSolution(
         name="feld_bin_marg2-ss",
         model="Binary, cubic Maclaurin (P,T)",
-        log_qk=np.float64(-26.8535),
-        affinity=np.float64(-58.1392),
+        log_qk=(-26.8535),
+        affinity=(-58.1392),
         end_members=[
             end_member("albite,low", (3.8811e-02, -1.4110, -0.0, -1.4110, -26.8535, -58.1392), U),
             end_member("K-feldspar", (9.6119e-01, -0.0172, -0.0, -0.0172, -26.8535, -58.1392), U),
@@ -185,8 +185,8 @@ SOLID_SOLUTIONS = [
     SolidSolution(
         name="plagioclase_ternary_regular-ss",
         model="Ternary, regular",
-        log_qk=np.float64(0.0),
-        affinity=np.float64(-0.0),
+        log_qk=0.0,
+        affinity=(-0.0),
         end_members=[
             end_member("anorthite", (4.0e-01, -0.3979, -0.1, -0.4979, 0.0, 0.0), S),
             end_member("albite,high", (6.0e-01, -0.2218, 0.1, -0.1218, 0.5, 0.6821), SS),
@@ -248,7 +248,7 @@ def assert_solid_solutions_match(solid_solutions: list[SolidSolution], expected:
     for solution, expected_solution in zip(solid_solutions, expected, strict=True):
         for field in ("log_qk", "affinity"):
             value = getattr(solution, field)
-            assert isinstance(value, np.float64), (solution.name, field)
+            assert type(value) is float, (solution.name, field)
             assert value == pytest.approx(getattr(expected_solution, field), rel=1e-12, nan_ok=True), (
                 solution.name,
                 field,
@@ -256,7 +256,7 @@ def assert_solid_solutions_match(solid_solutions: list[SolidSolution], expected:
         for member, expected_member in zip(solution.end_members, expected_solution.end_members, strict=True):
             for field in ("x", "log_x", "log_lambda", "log_activity", "log_qk", "affinity"):
                 value = getattr(member, field)
-                assert isinstance(value, np.float64), (solution.name, member.name, field)
+                assert type(value) is float, (solution.name, member.name, field)
                 assert value == pytest.approx(getattr(expected_member, field), rel=1e-12, nan_ok=True), (
                     solution.name,
                     member.name,
@@ -410,7 +410,7 @@ FORTRAN_EXPONENT = re.compile(r"(?<=\d)([-+]\d{3})$")
 FOLLOWING_HEADERS = {"Saturation States of Input Generic Ion Exchangers", "Generic Ion Exchangers", "Fugacities"}
 
 
-def as_float(field: str) -> np.float64:
+def as_float(field: str) -> float:
     """
     Read a value of an EQ3 output independently of the parser.
 
@@ -418,7 +418,7 @@ def as_float(field: str) -> np.float64:
 
     @return The value, or NaN if it overflowed
     """
-    return np.float64(np.nan) if "*" in field else np.float64(FORTRAN_EXPONENT.sub(r"E\1", field))
+    return float("nan") if "*" in field else float(FORTRAN_EXPONENT.sub(r"E\1", field))
 
 
 def rows_after(lines: list[str], suffix: str) -> list[str]:
@@ -445,7 +445,7 @@ def read_solid_solution_block(name: str, lines: list[str]) -> SolidSolution:
     @return The solid solution
     """
     model = next(line.strip() for line in lines if line.strip())
-    saturations: list[tuple[str, list[np.float64], SaturationState]] = []
+    saturations: list[tuple[str, list[float], SaturationState]] = []
     for row in rows_after(lines, "State"):
         tokens = row.split()
         state = STATUSES.get(tokens[-1], SaturationState.UNDERSATURATED)

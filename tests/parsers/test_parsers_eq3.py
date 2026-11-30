@@ -7,7 +7,6 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -222,7 +221,7 @@ def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
     [
         (
             conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n"),
-            Conditions(np.float64(25.5), np.float64(1.0132), None),
+            Conditions(25.5, 1.0132, None),
         ),
         (
             conditions(
@@ -231,7 +230,7 @@ def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
                 "   Data file reference curve pressure=   1.0132     bars\n",
                 "   Pressure difference=   0.0000     bars\n",
             ),
-            Conditions(np.float64(25.5), np.float64(1.0132), ReferenceCurve(np.float64(1.0132), np.float64(0.0))),
+            Conditions(25.5, 1.0132, ReferenceCurve(1.0132, 0.0)),
         ),
         (
             conditions(
@@ -240,7 +239,7 @@ def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
                 "   Data file reference curve pressure=   1.0132     bars\n",
                 "   Pressure difference=   498.99     bars\n",
             ),
-            Conditions(np.float64(25.5), np.float64(500.0), ReferenceCurve(np.float64(1.0132), np.float64(498.99))),
+            Conditions(25.5, 500.0, ReferenceCurve(1.0132, 498.99)),
         ),
     ],
     ids=["jpres3=0", "jpres3=1", "jpres3=2"],
@@ -269,8 +268,8 @@ def assert_conditions_match(conditions: Conditions, expected: Conditions) -> Non
     @param conditions The conditions
     @param expected   The expected conditions
     """
-    assert isinstance(conditions.temperature, np.float64)
-    assert isinstance(conditions.pressure, np.float64)
+    assert type(conditions.temperature) is float
+    assert type(conditions.pressure) is float
     assert conditions.temperature == pytest.approx(expected.temperature, rel=1e-12)
     assert conditions.pressure == pytest.approx(expected.pressure, rel=1e-12)
     if expected.reference_curve is None:
@@ -321,9 +320,7 @@ def test_read_prolog_after_subsections() -> None:
     ]
     section = Section(Header(pattern="_prolog_"), 0, lines, header_text="_prolog_")
     output = read_prolog(section)
-    assert_conditions_match(
-        cast("Conditions", output.get("conditions")), Conditions(np.float64(25.5), np.float64(1.0132), None)
-    )
+    assert_conditions_match(cast("Conditions", output.get("conditions")), Conditions(25.5, 1.0132, None))
 
 
 def test_read_prolog_without_conditions() -> None:
@@ -490,10 +487,10 @@ def expected_elements(composition: Composition, layout: str) -> list[Element]:
     return [
         Element(
             name,
-            np.float64(mg_l) if density else None,
-            np.float64(mg_kg),
-            np.float64(molarity) if density else None,
-            np.float64(molality),
+            float(mg_l) if density else None,
+            float(mg_kg),
+            float(molarity) if density else None,
+            float(molality),
         )
         for name, (mg_l, mg_kg, molarity, molality) in zip(composition.names, ROW_VALUES, strict=True)
     ]
@@ -529,7 +526,7 @@ def assert_element_matches(element: Element, expected: Element) -> None:
         if expected_value is None:
             assert value is None, field
         else:
-            assert isinstance(value, np.float64), field
+            assert type(value) is float, field
             assert value == pytest.approx(expected_value, rel=1e-12), field
 
 
@@ -776,7 +773,7 @@ def read_composition_table(lines: list[str], composition: Composition) -> list[E
             break
         fields = line.split()
         name, values = fields[: -len(columns)], fields[-len(columns) :]
-        row = {column: np.float64(value) for column, value in zip(columns, values, strict=True)}
+        row = {column: float(value) for column, value in zip(columns, values, strict=True)}
         elements.append(
             Element(" ".join(name), row.get("mg/L"), row["mg/kg.sol"], row.get("Molarity"), row["Molality"])
         )
@@ -883,7 +880,7 @@ def assert_redox_properties_match(properties: RedoxProperties, expected: RedoxPr
         if expected_value is None:
             assert value is None, field
         else:
-            assert isinstance(value, np.float64), field
+            assert type(value) is float, field
             assert value == pytest.approx(expected_value, rel=1e-12), field
 
 
@@ -901,10 +898,10 @@ def expected_redox_properties(*, redox: bool, model_scale: bool) -> list[RedoxPr
     return [
         RedoxProperties(
             scale=scale,
-            ph=np.float64(ph),
-            Eh=np.float64(eh) if redox else None,
-            pe=np.float64(pe) if redox else None,
-            Ah=np.float64(ah) if redox else None,
+            ph=float(ph),
+            Eh=float(eh) if redox else None,
+            pe=float(pe) if redox else None,
+            Ah=float(ah) if redox else None,
         )
         for scale, (ph, eh, pe, ah) in scales
     ]
@@ -961,7 +958,7 @@ def test_read_ph_reads_pch_and_phcl(pch: float | None, phcl: float | None) -> No
 
 def assert_ph_extras_match(output: dict[str, object], expected: dict[str, float | None]) -> None:
     """
-    Assert that an output has the expected pcH and pHCl, each `None` or a `np.float64` close to the expected value.
+    Assert that an output has the expected pcH and pHCl, each `None` or a `float` close to the expected value.
 
     @param output   The output
     @param expected The expected pcH and pHCl, by key
@@ -972,7 +969,7 @@ def assert_ph_extras_match(output: dict[str, object], expected: dict[str, float 
         if expected_value is None:
             assert value is None, key
         else:
-            assert isinstance(value, np.float64), key
+            assert type(value) is float, key
             assert value == pytest.approx(expected_value), key
 
 
@@ -1030,7 +1027,7 @@ def read_ph_table(lines: list[str]) -> tuple[list[RedoxProperties], dict[str, fl
     i = start + 4
     while lines[i].strip():
         fields = lines[i].split()
-        scale, values = " ".join(fields[:-count]), [np.float64(value) for value in fields[-count:]]
+        scale, values = " ".join(fields[:-count]), [float(value) for value in fields[-count:]]
         properties.append(
             RedoxProperties(
                 scale=scale,

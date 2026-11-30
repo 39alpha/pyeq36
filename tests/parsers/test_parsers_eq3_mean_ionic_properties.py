@@ -6,7 +6,6 @@ import re
 from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING, cast
 
-import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -86,14 +85,10 @@ ROW_LINES = [
 
 ## The properties in `ROW_LINES`
 PROPERTIES = [
-    IonicProperty(("Ca++", "Cl-"), np.float64(0.5050), np.float64(0.3864), np.float64(0.1186), np.float64(1.3139)),
-    IonicProperty(
-        ("Ca++", "OH-"), np.float64(-4.2836), np.float64(-1.7195), np.float64(-2.5641), np.float64(2.7282e-03)
-    ),
-    IonicProperty(("Na+", "Cl-"), np.float64(-10.0342), np.float64(-10.0), np.float64(-0.0342), np.float64(9.2428e-01)),
-    IonicProperty(
-        ("H+", "SO4--"), np.float64(-125.1187), np.float64(-1.8668), np.float64(-123.2519), np.float64(5.5992e-124)
-    ),
+    IonicProperty(("Ca++", "Cl-"), 0.5050, 0.3864, 0.1186, 1.3139),
+    IonicProperty(("Ca++", "OH-"), (-4.2836), (-1.7195), (-2.5641), 2.7282e-03),
+    IonicProperty(("Na+", "Cl-"), (-10.0342), (-10.0), (-0.0342), 9.2428e-01),
+    IonicProperty(("H+", "SO4--"), (-125.1187), (-1.8668), (-123.2519), 5.5992e-124),
 ]
 
 
@@ -122,7 +117,7 @@ def assert_properties_match(properties: list[IonicProperty], expected: list[Ioni
     for entry, expected_entry in zip(properties, expected, strict=True):
         for field in fields(IonicProperty)[1:]:
             value = getattr(entry, field.name)
-            assert isinstance(value, np.float64), (entry.species, field.name)
+            assert type(value) is float, (entry.species, field.name)
             assert value == pytest.approx(getattr(expected_entry, field.name), rel=1e-12), (entry.species, field.name)
 
 
@@ -250,7 +245,7 @@ def read_properties_table(lines: list[str], section: MeanIonicSection) -> list[I
             break
         name, *values = line.split()
         cation, anion = name.split("/")
-        floats = (np.float64(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values)
+        floats = (float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values)
         properties.append(IonicProperty((cation, anion), *floats))
     return properties
 

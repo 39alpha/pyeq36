@@ -6,7 +6,6 @@ import re
 from dataclasses import dataclass, fields
 from typing import TYPE_CHECKING, cast
 
-import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -60,12 +59,12 @@ DENSITY_LINES = [
 
 ## The alkalinity in `DENSITY_LINES`
 DENSITY_ALKALINITY = Alkalinity(
-    eq_per_kg_h2o=np.float64(2.00357e-13),
-    eq_per_l=np.float64(1.95294e-13),
-    mg_per_kg_sol_caco3=np.float64(9.32121e-09),
-    mg_per_kg_sol_hco3=np.float64(1.13644e-08),
-    mg_per_l_caco3=np.float64(9.76472e-09),
-    mg_per_l_hco3=np.float64(1.19051e-08),
+    eq_per_kg_h2o=2.00357e-13,
+    eq_per_l=1.95294e-13,
+    mg_per_kg_sol_caco3=9.32121e-09,
+    mg_per_kg_sol_hco3=1.13644e-08,
+    mg_per_l_caco3=9.76472e-09,
+    mg_per_l_hco3=1.19051e-08,
 )
 
 ## The lines of an alkalinity table when the density is unknown (format 1040), in the fixed-point form of `1pg12.5`
@@ -77,10 +76,10 @@ NO_DENSITY_LINES = [
 
 ## The alkalinity in `NO_DENSITY_LINES`, without the volumetric measures
 NO_DENSITY_ALKALINITY = Alkalinity(
-    eq_per_kg_h2o=np.float64(2.32e-3),
+    eq_per_kg_h2o=2.32e-3,
     eq_per_l=None,
-    mg_per_kg_sol_caco3=np.float64(112.13),
-    mg_per_kg_sol_hco3=np.float64(136.70),
+    mg_per_kg_sol_caco3=112.13,
+    mg_per_kg_sol_hco3=136.70,
     mg_per_l_caco3=None,
     mg_per_l_hco3=None,
 )
@@ -94,10 +93,10 @@ NEGATIVE_LINES = [
 
 ## The alkalinity in `NEGATIVE_LINES`
 NEGATIVE_ALKALINITY = Alkalinity(
-    eq_per_kg_h2o=np.float64(-1.5e-4),
+    eq_per_kg_h2o=(-1.5e-4),
     eq_per_l=None,
-    mg_per_kg_sol_caco3=np.float64(-7.50615),
-    mg_per_kg_sol_hco3=np.float64(-9.15150),
+    mg_per_kg_sol_caco3=(-7.50615),
+    mg_per_kg_sol_hco3=(-9.15150),
     mg_per_l_caco3=None,
     mg_per_l_hco3=None,
 )
@@ -135,7 +134,7 @@ def assert_alkalinity_matches(alkalinity: Alkalinity, expected: Alkalinity) -> N
         if expected_value is None:
             assert value is None, field.name
         else:
-            assert isinstance(value, np.float64), field.name
+            assert type(value) is float, field.name
             assert value == pytest.approx(expected_value, rel=1e-12), field.name
 
 
@@ -315,13 +314,13 @@ def read_alkalinity_table(lines: list[str], section: AlkalinitySection) -> Alkal
     start = next((i for i, line in enumerate(lines) if line.strip() == header), None)
     if start is None:
         return None
-    values: dict[str, np.float64 | None] = dict.fromkeys(UNITS.values())
+    values: dict[str, float | None] = dict.fromkeys(UNITS.values())
     for line in lines[start + 2 :]:
         if not line.strip():
             break
         value, unit = line.split(maxsplit=1)
         if unit.strip() in UNITS:
-            values[UNITS[unit.strip()]] = np.float64(value)
+            values[UNITS[unit.strip()]] = float(value)
     eq_per_kg_h2o, mg_per_kg_sol_caco3, mg_per_kg_sol_hco3 = (
         values["eq_per_kg_h2o"],
         values["mg_per_kg_sol_caco3"],

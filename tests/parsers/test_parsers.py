@@ -125,7 +125,7 @@ def test_read_table_block() -> None:
     assert [name for name, _ in table] == ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]
     assert table[0][1] == {"a": pytest.approx(1e-3), "b": pytest.approx(2e-3)}
     assert table[1][1]["b"] == pytest.approx(3.90882e-146, rel=1e-12)
-    assert all(isinstance(value, np.float64) for _, row in table for value in row.values())
+    assert all(type(value) is float for _, row in table for value in row.values())
 
 
 def test_read_table_block_keeps_repeated_names() -> None:
@@ -579,7 +579,7 @@ def test_read_properties_block() -> None:
         "reference_curve_pressure": pytest.approx(1.0132),
         "pressure_difference": pytest.approx(498.99),
     }
-    assert all(isinstance(value, np.float64) for value in output.values())
+    assert all(type(value) is float for value in output.values())
 
 
 def test_read_properties_block_omits_absent_properties() -> None:
@@ -804,7 +804,7 @@ def test_read_saturation_table_block() -> None:
     assert table[1][1] == {"log_qk": pytest.approx(0.00012), "affinity": pytest.approx(0.00016)}
     assert table[3][1]["log_qk"] == pytest.approx(-757.80781)
     assert np.isnan(table[3][1]["affinity"])
-    assert all(isinstance(value, np.float64) for _, row, _ in table for value in row.values())
+    assert all(type(value) is float for _, row, _ in table for value in row.values())
 
 
 @pytest.mark.parametrize(
@@ -959,7 +959,7 @@ def test_read_value_list() -> None:
     stop, output = read_value_list(section_of(VALUES), 1, VALUE_ROWS)
     assert stop == 4
     assert output == {"a": pytest.approx(2.00357e-13), "b": pytest.approx(112.13), "c": pytest.approx(3.90882e-146)}
-    assert all(isinstance(value, np.float64) for value in output.values())
+    assert all(type(value) is float for value in output.values())
 
 
 def test_read_value_list_without_unit() -> None:
@@ -1077,7 +1077,7 @@ def test_section_parse_calls_handler() -> None:
 
     def handler(section: Section) -> Eq3Output:
         seen.append(section)
-        return {"pcH": np.float64(25.0)}
+        return {"pcH": 25.0}
 
     section = Section(Header(pattern="A", handler=handler), 3, ["--- A ---\n"], header_text="A")
     assert section.parse() == {"pcH": 25.0}
@@ -1308,9 +1308,9 @@ def parse_headers(a: Callable[[Section], Eq3Output] | None = None) -> list[Heade
     @return The headers
     """
     return [
-        Header(pattern="_prolog_", handler=handler_returning({"pcH": np.float64(25.0)})),
+        Header(pattern="_prolog_", handler=handler_returning({"pcH": 25.0})),
         Header(pattern="A", handler=a),
-        Header(pattern="B", handler=handler_returning({"pHCl": np.float64(1.0)})),
+        Header(pattern="B", handler=handler_returning({"pHCl": 1.0})),
         Header(pattern="C", handler=handler_returning({})),
         Header(pattern="_epilog_"),
     ]

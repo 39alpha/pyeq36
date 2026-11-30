@@ -7,8 +7,8 @@ import numpy as np
 
 from eq36.parsers.exceptions import ParserError
 
-_FORTRAN_FLOAT_RE: re.Pattern[str] = re.compile(r"([-\+]?\d+(\.\d+)?)([-\+]\d+)")
-_NUMERIC_FALLBACK_RE: re.Pattern[str] = re.compile(r"[0-9Ee\+\.-]+")
+FORTRAN_FLOAT_RE: re.Pattern[str] = re.compile(r"([-\+]?\d+(\.\d+)?)([-\+]\d+)")
+NUMERIC_FALLBACK_RE: re.Pattern[str] = re.compile(r"[0-9Ee\+\.-]+")
 
 
 def field_as_float(field: str) -> np.float64:
@@ -22,11 +22,11 @@ def field_as_float(field: str) -> np.float64:
     except ValueError:
         pass
 
-    match = _FORTRAN_FLOAT_RE.match(field)
+    match = FORTRAN_FLOAT_RE.match(field)
     if match:
         return np.float64(match[1] + "e" + match[3])
 
-    fallback = _NUMERIC_FALLBACK_RE.search(field)
+    fallback = NUMERIC_FALLBACK_RE.search(field)
     if fallback is not None:
         try:
             return np.float64(fallback[0])

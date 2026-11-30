@@ -6,7 +6,6 @@ import re
 from dataclasses import fields, replace
 from typing import cast
 
-import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -41,41 +40,41 @@ from tests.parsers.test_parsers_eq3 import (
 SENSIBLE = COMPOSITIONS["sensible_composition"]
 
 ## The oxygen fugacity in `OXYGEN_LINES`
-OXYGEN = OxygenFugacity(np.float64(2.60827e-37), np.float64(-36.584))
+OXYGEN = OxygenFugacity(2.60827e-37, (-36.584))
 
 ## The volumetric properties in `VOLUME_LINES` and `DENSITY_LINES`
 VOLUMETRIC = VolumetricProperties(
-    volume=np.float64(1.0259),
-    density_g_ml=np.float64(1.0476),
-    density_g_l=np.float64(1047.6),
-    tds_mg_l=np.float64(72849.0),
-    tds_g_l=np.float64(72.849),
-    molarity_over_molality=np.float64(0.97473),
-    molality_over_molarity=np.float64(1.0259),
+    volume=1.0259,
+    density_g_ml=1.0476,
+    density_g_l=1047.6,
+    tds_mg_l=72849.0,
+    tds_g_l=72.849,
+    molarity_over_molality=0.97473,
+    molality_over_molarity=1.0259,
 )
 
 ## The aqueous properties in `AQUEOUS_LINES` and `FRACTION_LINES`, without the volumetric properties
 AQUEOUS = AqueousProperties(
-    activity_water=np.float64(0.98698),
-    log_activity_water=np.float64(-5.69361e-03),
-    mole_fraction_water=np.float64(0.98506),
-    log_mole_fraction_water=np.float64(-6.53809e-03),
-    activity_coefficient_water=np.float64(1.0019),
-    log_activity_coefficient_water=np.float64(8.44484e-04),
-    osmotic_coefficient=np.float64(0.86430),
-    stoichiometric_osmotic_coefficient=np.float64(0.55727),
-    sum_of_molalities=np.float64(0.84197),
-    sum_of_stoichiometric_molalities=np.float64(1.3058),
-    ionic_strength=np.float64(0.92575),
-    stoichiometric_ionic_strength=np.float64(2.2779),
-    ionic_asymmetry=np.float64(7.77526e-02),
-    stoichiometric_ionic_asymmetry=np.float64(-6.21570e-02),
-    solvent_mass=np.float64(1000.0),
-    solute_mass=np.float64(74.738),
-    solution_mass=np.float64(1074.7),
-    solvent_fraction=np.float64(0.93046),
-    solute_fraction=np.float64(6.95406e-02),
-    tds_mg_kg=np.float64(69541.0),
+    activity_water=0.98698,
+    log_activity_water=(-5.69361e-03),
+    mole_fraction_water=0.98506,
+    log_mole_fraction_water=(-6.53809e-03),
+    activity_coefficient_water=1.0019,
+    log_activity_coefficient_water=8.44484e-04,
+    osmotic_coefficient=0.86430,
+    stoichiometric_osmotic_coefficient=0.55727,
+    sum_of_molalities=0.84197,
+    sum_of_stoichiometric_molalities=1.3058,
+    ionic_strength=0.92575,
+    stoichiometric_ionic_strength=2.2779,
+    ionic_asymmetry=7.77526e-02,
+    stoichiometric_ionic_asymmetry=(-6.21570e-02),
+    solvent_mass=1000.0,
+    solute_mass=74.738,
+    solution_mass=1074.7,
+    solvent_fraction=0.93046,
+    solute_fraction=6.95406e-02,
+    tds_mg_kg=69541.0,
     volumetric_properties=None,
 )
 
@@ -108,7 +107,7 @@ def assert_values_match(value: object, expected: object) -> None:
         elif isinstance(want, (OxygenFugacity, VolumetricProperties)):
             assert_values_match(got, want)
         else:
-            assert isinstance(got, np.float64), field.name
+            assert type(got) is float, field.name
             assert got == pytest.approx(want, rel=1e-12), field.name
 
 

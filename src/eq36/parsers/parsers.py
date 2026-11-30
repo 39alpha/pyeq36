@@ -9,11 +9,10 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeAlias
 
-import numpy as np
 from typing_extensions import TypedDict
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.utils import field_as_float
+from eq36.parsers.utils import FORTRAN_FLOAT_RE, NUMERIC_FALLBACK_RE
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -22,15 +21,41 @@ CAPTURE_HEADER_PATTERN = re.compile(r"^\s*---\s*(.+)\s*---\s*$")
 SEPARATOR_PATTERN = re.compile(r"^(\s-)+$")
 
 
+def field_as_float(field: str) -> float:
+    """Parse a string from an EQ3/6 output file as a `float`."""
+    field = field.strip()
+    if field == "N/A" or "*" in field:
+        return float("nan")
+
+    try:
+        return float(field)
+    except ValueError:
+        pass
+
+    match = FORTRAN_FLOAT_RE.match(field)
+    if match:
+        return float(match[1] + "e" + match[3])
+
+    fallback = NUMERIC_FALLBACK_RE.search(field)
+    if fallback is not None:
+        try:
+            return float(fallback[0])
+        except ValueError:
+            pass
+
+    msg = f"failed to read {field!r} as float"
+    raise ParserError(msg)
+
+
 @dataclass(frozen=True, slots=True)
 class Element:
     """An element."""
 
     name: str
-    concentration: np.float64 | None
-    mass_fraction: np.float64
-    molarity: np.float64 | None
-    molality: np.float64
+    concentration: float | None
+    mass_fraction: float
+    molarity: float | None
+    molality: float
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -38,10 +63,10 @@ class RedoxProperties:
     """A set of redox properties on a given pH scale."""
 
     scale: str
-    ph: np.float64
-    Eh: np.float64 | None
-    pe: np.float64 | None
-    Ah: np.float64 | None
+    ph: float
+    Eh: float | None
+    pe: float | None
+    Ah: float | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -136,7 +161,7 @@ def read_properties_block(
     *,
     stop: int | None = None,
     separator: str = "=",
-) -> tuple[int, dict[str, np.float64]]:
+) -> tuple[int, dict[str, float]]:
     """Read the properties in a block."""
     props_by_name: dict[str, list[Property]] = {}
     for prop in props:
@@ -144,7 +169,7 @@ def read_properties_block(
 
     stop = property_block_end(section.lines, start, stop=stop, separator=separator)
 
-    output: dict[str, np.float64] = {}
+    output: dict[str, float] = {}
     for i in range(start, stop):
         line = section.lines[i]
         name, sep, rest = line.strip().partition(separator)
@@ -168,7 +193,7 @@ def read_properties_block(
     return stop, output
 
 
-Table: TypeAlias = list[tuple[str, dict[str, np.float64]]]
+Table: TypeAlias = list[tuple[str, dict[str, float]]]
 
 
 def read_table_block(
@@ -228,7 +253,7 @@ class SaturationState(str, Enum):
     SUPERSATURATED = "SSATD"
 
 
-SaturationTable: TypeAlias = list[tuple[str, dict[str, np.float64], SaturationState]]
+SaturationTable: TypeAlias = list[tuple[str, dict[str, float], SaturationState]]
 
 
 def read_saturation_table_block(
@@ -285,22 +310,22 @@ def read_saturation_table(section: Section) -> SaturationTable:
 class ReferenceCurve:
     """Reference curve pressure."""
 
-    pressure: np.float64
-    pressure_difference: np.float64
+    pressure: float
+    pressure_difference: float
 
 
 @dataclass(frozen=True, slots=True)
 class Conditions:
     """Physical conditions."""
 
-    temperature: np.float64
-    pressure: np.float64
+    temperature: float
+    pressure: float
     reference_curve: ReferenceCurve | None
 
 
 def read_prolog(section: Section) -> Eq3Output:
     """Read the prolog."""
-    props: dict[str, np.float64] = {}
+    props: dict[str, float] = {}
     start = 0
     for i, line in enumerate(reversed(section.lines)):
         if line.strip().startswith("Temperature"):
@@ -401,47 +426,47 @@ def read_numerical_composition(section: Section) -> Eq3Output:
 class OxygenFugacity:
     """Oxygen fugacity."""
 
-    fo2: np.float64
-    log_fo2: np.float64
+    fo2: float
+    log_fo2: float
 
 
 @dataclass(frozen=True, slots=True)
 class VolumetricProperties:
     """Density-dependent properties."""
 
-    volume: np.float64
-    density_g_ml: np.float64
-    density_g_l: np.float64
-    tds_mg_l: np.float64
-    tds_g_l: np.float64
-    molarity_over_molality: np.float64
-    molality_over_molarity: np.float64
+    volume: float
+    density_g_ml: float
+    density_g_l: float
+    tds_mg_l: float
+    tds_g_l: float
+    molarity_over_molality: float
+    molality_over_molarity: float
 
 
 @dataclass(frozen=True, slots=True)
 class AqueousProperties:
     """Water properties."""
 
-    activity_water: np.float64
-    log_activity_water: np.float64
-    mole_fraction_water: np.float64
-    log_mole_fraction_water: np.float64
-    activity_coefficient_water: np.float64
-    log_activity_coefficient_water: np.float64
-    osmotic_coefficient: np.float64
-    stoichiometric_osmotic_coefficient: np.float64
-    sum_of_molalities: np.float64
-    sum_of_stoichiometric_molalities: np.float64
-    ionic_strength: np.float64
-    stoichiometric_ionic_strength: np.float64
-    ionic_asymmetry: np.float64
-    stoichiometric_ionic_asymmetry: np.float64
-    solvent_mass: np.float64
-    solute_mass: np.float64
-    solution_mass: np.float64
-    solvent_fraction: np.float64
-    solute_fraction: np.float64
-    tds_mg_kg: np.float64
+    activity_water: float
+    log_activity_water: float
+    mole_fraction_water: float
+    log_mole_fraction_water: float
+    activity_coefficient_water: float
+    log_activity_coefficient_water: float
+    osmotic_coefficient: float
+    stoichiometric_osmotic_coefficient: float
+    sum_of_molalities: float
+    sum_of_stoichiometric_molalities: float
+    ionic_strength: float
+    stoichiometric_ionic_strength: float
+    ionic_asymmetry: float
+    stoichiometric_ionic_asymmetry: float
+    solvent_mass: float
+    solute_mass: float
+    solution_mass: float
+    solvent_fraction: float
+    solute_fraction: float
+    tds_mg_kg: float
     volumetric_properties: VolumetricProperties | None
 
 
@@ -488,8 +513,8 @@ def read_sensible_composition(section: Section) -> Eq3Output:
     """Read sensible composition."""
     end_elements, elements = read_elements_table(section)
 
-    oxygen: dict[str, np.float64] = {}
-    aqueous_volume_props: dict[str, np.float64] = {}
+    oxygen: dict[str, float] = {}
+    aqueous_volume_props: dict[str, float] = {}
     end_oxygen = None
     oxygen_fugacity = None
 
@@ -548,7 +573,7 @@ OPTIONAL_REDOX_PROPS = [
 def read_ph(section: Section) -> Eq3Output:
     """Read the pH and other redox properties on various scales."""
     table: Table = []
-    props: dict[str, np.float64] = {}
+    props: dict[str, float] = {}
 
     table_keys = ["pH", "Eh", "pe-", "Ah"] if "Eh" in section.lines[0] else ["pH"]
 
@@ -583,12 +608,12 @@ def read_ph(section: Section) -> Eq3Output:
 class Alkalinity:
     """Alkalinity."""
 
-    eq_per_kg_h2o: np.float64
-    mg_per_kg_sol_caco3: np.float64
-    mg_per_kg_sol_hco3: np.float64
-    eq_per_l: np.float64 | None = None
-    mg_per_l_caco3: np.float64 | None = None
-    mg_per_l_hco3: np.float64 | None = None
+    eq_per_kg_h2o: float
+    mg_per_kg_sol_caco3: float
+    mg_per_kg_sol_hco3: float
+    eq_per_l: float | None = None
+    mg_per_l_caco3: float | None = None
+    mg_per_l_hco3: float | None = None
 
 
 @dataclass(frozen=True, slots=False)
@@ -604,7 +629,7 @@ def read_value_list(
     start: int,
     rows: list[Value],
     stop: int | None = None,
-) -> tuple[int, dict[str, np.float64]]:
+) -> tuple[int, dict[str, float]]:
     """Read a list of values."""
     stop = block_end(section.lines, start, stop=stop)
 
@@ -612,7 +637,7 @@ def read_value_list(
         msg = f"expected {len(rows)} rows, got {stop - start}"
         raise ParserError(msg, linenum=section.start + start + 1)
 
-    output: dict[str, np.float64] = {}
+    output: dict[str, float] = {}
     for i, entry in zip(range(start, stop), rows, strict=True):
         value, got_unit = section.lines[i].strip().split(maxsplit=1)
         got_unit = got_unit.strip()
@@ -686,11 +711,11 @@ def read_input_alkalinity(section: Section) -> Eq3Output:
 class ElectricalBalanceTotals:
     """Electrical balance totals."""
 
-    cations: np.float64
-    anions: np.float64
-    total_charge: np.float64
-    mean_charge: np.float64
-    charge_imbalance: np.float64
+    cations: float
+    anions: float
+    total_charge: float
+    mean_charge: float
+    charge_imbalance: float
 
 
 ELECTRICAL_BALANCE_PROPS = [
@@ -704,7 +729,7 @@ ELECTRICAL_BALANCE_PROPS = [
 
 def read_electrical_balance_totals(section: Section) -> Eq3Output:
     """Read electrical balance totals."""
-    props: dict[str, np.float64] = {}
+    props: dict[str, float] = {}
 
     for start, line in enumerate(section.lines):
         if line.strip().startswith("Sigma(mz) cations"):
@@ -724,10 +749,10 @@ class AqueousSpecies:
     """An aqueous species."""
 
     name: str
-    molality: np.float64
-    log_molality: np.float64
-    log_gamma: np.float64
-    log_activity: np.float64
+    molality: float
+    log_molality: float
+    log_gamma: float
+    log_activity: float
 
 
 def read_aqueous_species(section: Section) -> Eq3Output:
@@ -758,10 +783,10 @@ class IonicProperty:
     """An ionic property."""
 
     species: tuple[str, str]
-    log_activity: np.float64
-    log_molality: np.float64
-    log_gamma: np.float64
-    gamma: np.float64
+    log_activity: float
+    log_molality: float
+    log_gamma: float
+    gamma: float
 
 
 def read_mean_ionic_props_table(section: Section) -> list[IonicProperty]:
@@ -798,10 +823,10 @@ class RedoxReaction:
     """A redox reaction."""
 
     couple: str | tuple[str, str]
-    Eh: np.float64
-    pe: np.float64
-    log_fo2: np.float64
-    Ah: np.float64
+    Eh: float
+    pe: float
+    log_fo2: float
+    Ah: float
 
 
 def read_redox_reactions(section: Section) -> Eq3Output:
@@ -828,8 +853,8 @@ class UnfixedReaction:
     """An unfixed reaction."""
 
     species: tuple[str, str]
-    log_qk: np.float64
-    affinity: np.float64
+    log_qk: float
+    affinity: float
 
 
 def read_unfixed_reactions(section: Section) -> Eq3Output:
@@ -856,8 +881,8 @@ class PureSolidSaturation:
     """A pure solid."""
 
     name: str
-    log_qk: np.float64
-    affinity: np.float64
+    log_qk: float
+    affinity: float
     saturation_state: SaturationState
 
 
@@ -876,8 +901,8 @@ class PureLiquidSaturation:
     """A pure liquid."""
 
     name: str
-    log_qk: np.float64
-    affinity: np.float64
+    log_qk: float
+    affinity: float
     saturation_state: SaturationState
 
 
@@ -896,8 +921,8 @@ class IonExchangerSaturation:
     """A pure liquid."""
 
     name: str
-    log_qk: np.float64
-    affinity: np.float64
+    log_qk: float
+    affinity: float
     saturation_state: SaturationState
 
 
@@ -916,12 +941,12 @@ class EndMember:
     """An End Member."""
 
     name: str
-    x: np.float64
-    log_x: np.float64
-    log_lambda: np.float64
-    log_activity: np.float64
-    log_qk: np.float64
-    affinity: np.float64
+    x: float
+    log_x: float
+    log_lambda: float
+    log_activity: float
+    log_qk: float
+    affinity: float
     saturation_state: SaturationState
 
 
@@ -931,8 +956,8 @@ class SolidSolution:
 
     name: str
     model: str
-    log_qk: np.float64
-    affinity: np.float64
+    log_qk: float
+    affinity: float
     end_members: list[EndMember]
     saturation_state: SaturationState
 
@@ -1035,8 +1060,8 @@ class Gas:
     """A gas."""
 
     name: str
-    fugacity: np.float64
-    log_fugacity: np.float64
+    fugacity: float
+    log_fugacity: float
 
 
 def read_fugacities(section: Section) -> Eq3Output:
@@ -1161,8 +1186,8 @@ class Eq3Output(TypedDict, closed=True, total=False):
     oxygen_fugacity: OxygenFugacity | None
     aqueous_properties: AqueousProperties
     redox_properties: list[RedoxProperties]
-    pcH: np.float64 | None
-    pHCl: np.float64 | None
+    pcH: float | None
+    pHCl: float | None
     hco3_co3_oh_alkalinity: Alkalinity
     extended_alkalinity: Alkalinity
     input_alkalinity: Alkalinity

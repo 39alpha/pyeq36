@@ -6,7 +6,6 @@ import math
 import re
 from typing import cast
 
-import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -35,10 +34,10 @@ ROW_LINES = [
 
 ## The saturation states in `ROW_LINES`
 LIQUIDS = [
-    PureLiquidSaturation("H2O", np.float64(-0.0), np.float64(-0.0), SaturationState.SATURATED),
-    PureLiquidSaturation("Hg(l)", np.float64(-0.00569), np.float64(-0.00778), SaturationState.UNDERSATURATED),
-    PureLiquidSaturation("Br2(l)", np.float64(0.52731), np.float64(0.71933), SaturationState.SUPERSATURATED),
-    PureLiquidSaturation("Ga(l)", np.float64(-757.80781), np.float64(np.nan), SaturationState.UNDERSATURATED),
+    PureLiquidSaturation("H2O", (-0.0), (-0.0), SaturationState.SATURATED),
+    PureLiquidSaturation("Hg(l)", (-0.00569), (-0.00778), SaturationState.UNDERSATURATED),
+    PureLiquidSaturation("Br2(l)", 0.52731, 0.71933, SaturationState.SUPERSATURATED),
+    PureLiquidSaturation("Ga(l)", (-757.80781), float("nan"), SaturationState.UNDERSATURATED),
 ]
 
 
@@ -70,7 +69,7 @@ def assert_liquids_match(liquids: list[PureLiquidSaturation], expected: list[Pur
     for liquid, expected_liquid in zip(liquids, expected, strict=True):
         for field in ("log_qk", "affinity"):
             value = getattr(liquid, field)
-            assert isinstance(value, np.float64), (liquid.name, field)
+            assert type(value) is float, (liquid.name, field)
             assert value == pytest.approx(getattr(expected_liquid, field), rel=1e-12, nan_ok=True), (liquid.name, field)
 
 
@@ -183,7 +182,7 @@ def read_liquids_table(lines: list[str]) -> list[PureLiquidSaturation] | None:
         if tokens[-1] in STATUSES:
             tokens = tokens[:-1]
         name, log_qk, affinity = tokens
-        qk, affinity_value = (np.float64(np.nan) if "*" in value else np.float64(value) for value in (log_qk, affinity))
+        qk, affinity_value = (float("nan") if "*" in value else float(value) for value in (log_qk, affinity))
         liquids.append(PureLiquidSaturation(name, qk, affinity_value, state))
     return liquids
 

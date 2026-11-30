@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 from typing import cast
 
-import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -39,10 +38,10 @@ ROW_LINES = [
 
 ## The saturation states in `ROW_LINES`
 SOLIDS = [
-    PureSolidSaturation("Albite", np.float64(-1.23456), np.float64(-1.6842), SaturationState.UNDERSATURATED),
-    PureSolidSaturation("Calcite", np.float64(0.00012), np.float64(0.00016), SaturationState.SATURATED),
-    PureSolidSaturation("Quartz", np.float64(0.52731), np.float64(0.71933), SaturationState.SUPERSATURATED),
-    PureSolidSaturation("antigorite", np.float64(-757.80781), np.float64(np.nan), SaturationState.UNDERSATURATED),
+    PureSolidSaturation("Albite", (-1.23456), (-1.6842), SaturationState.UNDERSATURATED),
+    PureSolidSaturation("Calcite", 0.00012, 0.00016, SaturationState.SATURATED),
+    PureSolidSaturation("Quartz", 0.52731, 0.71933, SaturationState.SUPERSATURATED),
+    PureSolidSaturation("antigorite", (-757.80781), float("nan"), SaturationState.UNDERSATURATED),
 ]
 
 ## The row that replaces the table when no phases are listed (format 1040)
@@ -78,7 +77,7 @@ def assert_solids_match(solids: list[PureSolidSaturation], expected: list[PureSo
     for solid, expected_solid in zip(solids, expected, strict=True):
         for field in ("log_qk", "affinity"):
             value = getattr(solid, field)
-            assert isinstance(value, np.float64), (solid.name, field)
+            assert type(value) is float, (solid.name, field)
             assert value == pytest.approx(getattr(expected_solid, field), rel=1e-12, nan_ok=True), (solid.name, field)
 
 
@@ -192,7 +191,7 @@ def read_solids_table(lines: list[str]) -> list[PureSolidSaturation] | None:
         if tokens[-1] in STATUSES:
             tokens = tokens[:-1]
         name, log_qk, affinity = tokens
-        qk, affinity_value = (np.float64(np.nan) if "*" in value else np.float64(value) for value in (log_qk, affinity))
+        qk, affinity_value = (float("nan") if "*" in value else float(value) for value in (log_qk, affinity))
         solids.append(PureSolidSaturation(name, qk, affinity_value, state))
     return solids
 

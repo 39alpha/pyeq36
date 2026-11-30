@@ -7,7 +7,6 @@ import re
 from dataclasses import fields
 from typing import cast
 
-import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -36,11 +35,11 @@ ROW_LINES = [
 
 ## The unfixed reactions in `ROW_LINES`
 REACTIONS = [
-    UnfixedReaction(("HS-", "SO4--"), np.float64(-82.36107), np.float64(-106.5225)),
-    UnfixedReaction(("Fe+++", "Fe++"), np.float64(7.64203), np.float64(9.8839)),
-    UnfixedReaction(("NO3-", "NH3(aq)"), np.float64(-0.0), np.float64(-0.0)),
-    UnfixedReaction(("O2(aq)", "O2(g)"), np.float64(np.nan), np.float64(np.nan)),
-    UnfixedReaction(("NO2-", "NH3(aq)"), np.float64(np.nan), np.float64(np.nan)),
+    UnfixedReaction(("HS-", "SO4--"), (-82.36107), (-106.5225)),
+    UnfixedReaction(("Fe+++", "Fe++"), 7.64203, 9.8839),
+    UnfixedReaction(("NO3-", "NH3(aq)"), (-0.0), (-0.0)),
+    UnfixedReaction(("O2(aq)", "O2(g)"), float("nan"), float("nan")),
+    UnfixedReaction(("NO2-", "NH3(aq)"), float("nan"), float("nan")),
 ]
 
 ## The row that replaces the table when no reactions are listed (format 1030)
@@ -73,7 +72,7 @@ def assert_reactions_match(reactions: list[UnfixedReaction], expected: list[Unfi
     for reaction, expected_reaction in zip(reactions, expected, strict=True):
         for field in fields(UnfixedReaction)[1:]:
             value = getattr(reaction, field.name)
-            assert isinstance(value, np.float64), (reaction.species, field.name)
+            assert type(value) is float, (reaction.species, field.name)
             assert value == pytest.approx(getattr(expected_reaction, field.name), rel=1e-12, nan_ok=True), (
                 reaction.species,
                 field.name,
@@ -180,7 +179,7 @@ def read_unfixed_table(lines: list[str]) -> list[UnfixedReaction]:
             break
         name, log_qk, affinity = line.split()
         first, second = name.split("/")
-        values = (np.float64(np.nan) if value == "N/A" else np.float64(value) for value in (log_qk, affinity))
+        values = (float("nan") if value == "N/A" else float(value) for value in (log_qk, affinity))
         reactions.append(UnfixedReaction((first, second), *values))
     return reactions
 

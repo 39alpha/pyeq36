@@ -6,7 +6,6 @@ import re
 from dataclasses import fields
 from typing import cast
 
-import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -35,11 +34,11 @@ ROW_LINES = [
 
 ## The species in `ROW_LINES`
 SPECIES = [
-    AqueousSpecies("Na+", np.float64(5.6662e-03), np.float64(-2.2467), np.float64(-0.0390), np.float64(-2.2857)),
-    AqueousSpecies("B(OH)3(aq)", np.float64(4.4326e-02), np.float64(-1.3533), np.float64(0.0), np.float64(-1.3533)),
-    AqueousSpecies("S4-2", np.float64(4.4612e-262), np.float64(-261.3505), np.float64(-0.2320), np.float64(-261.5826)),
-    AqueousSpecies("S5-2", np.float64(7.4327e-320), np.float64(-319.1289), np.float64(-0.2320), np.float64(-319.3609)),
-    AqueousSpecies("O2(g)", np.float64(0.0), np.float64(-99999.0), np.float64(0.0), np.float64(-3.0)),
+    AqueousSpecies("Na+", 5.6662e-03, (-2.2467), (-0.0390), (-2.2857)),
+    AqueousSpecies("B(OH)3(aq)", 4.4326e-02, (-1.3533), 0.0, (-1.3533)),
+    AqueousSpecies("S4-2", 4.4612e-262, (-261.3505), (-0.2320), (-261.5826)),
+    AqueousSpecies("S5-2", 7.4327e-320, (-319.1289), (-0.2320), (-319.3609)),
+    AqueousSpecies("O2(g)", 0.0, (-99999.0), 0.0, (-3.0)),
 ]
 
 ## The note that follows the table when species are cut off (format 1030)
@@ -70,7 +69,7 @@ def assert_species_match(species: list[AqueousSpecies], expected: list[AqueousSp
     for entry, expected_entry in zip(species, expected, strict=True):
         for field in fields(AqueousSpecies)[1:]:
             value = getattr(entry, field.name)
-            assert isinstance(value, np.float64), (entry.name, field.name)
+            assert type(value) is float, (entry.name, field.name)
             assert value == pytest.approx(getattr(expected_entry, field.name), rel=1e-12), (entry.name, field.name)
 
 
@@ -171,7 +170,7 @@ def read_species_table(lines: list[str]) -> list[AqueousSpecies]:
         if not line.strip():
             break
         name, *values = line.split()
-        species.append(AqueousSpecies(name, *(np.float64(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values)))
+        species.append(AqueousSpecies(name, *(float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values)))
     return species
 
 

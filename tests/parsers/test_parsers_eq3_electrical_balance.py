@@ -6,7 +6,6 @@ import re
 from dataclasses import fields
 from typing import cast
 
-import numpy as np
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -47,11 +46,11 @@ IMBALANCE_LINES = [
 
 ## The electrical balance totals in `TOTALS_LINES`
 TOTALS = ElectricalBalanceTotals(
-    cations=np.float64(5.6661639761e-03),
-    anions=np.float64(-5.6661639063e-03),
-    total_charge=np.float64(1.1332327882e-02),
-    mean_charge=np.float64(5.6661639412e-03),
-    charge_imbalance=np.float64(6.9722231461e-11),
+    cations=5.6661639761e-03,
+    anions=(-5.6661639063e-03),
+    total_charge=1.1332327882e-02,
+    mean_charge=5.6661639412e-03,
+    charge_imbalance=6.9722231461e-11,
 )
 
 
@@ -75,7 +74,7 @@ def assert_totals_match(totals: ElectricalBalanceTotals, expected: ElectricalBal
     """
     for field in fields(ElectricalBalanceTotals):
         value = getattr(totals, field.name)
-        assert isinstance(value, np.float64), field.name
+        assert type(value) is float, field.name
         assert value == pytest.approx(getattr(expected, field.name), rel=1e-12), field.name
 
 
@@ -174,10 +173,10 @@ def read_totals(lines: list[str]) -> ElectricalBalanceTotals:
     @return The electrical balance totals
     """
     start = next(i for i, line in enumerate(lines) if line.strip() == header_text(TOTALS_HEADER).strip())
-    values: dict[str, np.float64] = {}
+    values: dict[str, float] = {}
     for line in lines[start + 1 : start + 4 + len(TOTAL_FIELDS)]:
         if match := TOTAL_LINE.match(line):
-            values[TOTAL_FIELDS[match.group(1)]] = np.float64(match.group(2))
+            values[TOTAL_FIELDS[match.group(1)]] = float(match.group(2))
     return ElectricalBalanceTotals(**values)
 
 
