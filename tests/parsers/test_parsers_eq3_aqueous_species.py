@@ -58,7 +58,11 @@ def species_section(*lines: str) -> Section:
     @return The section
     """
     return Section(
-        Header(pattern=SPECIES_HEADER), 100, [header_text(SPECIES_HEADER), *lines], header_text=SPECIES_HEADER
+        Header(pattern=SPECIES_HEADER),
+        100,
+        [header_text(SPECIES_HEADER), *lines],
+        header_text=SPECIES_HEADER,
+        filename=None,
     )
 
 

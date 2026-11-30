@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
@@ -32,6 +34,13 @@ def test_parser_error_message(filename: str | None, linenum: int | None, message
     assert error.msg == "bad value"
     assert error.filename == filename
     assert error.linenum == linenum
+
+
+def test_parser_error_stores_path_filename_as_str() -> None:
+    """Ensure that a `ParserError` given its file name as a `Path` stores and reports it as a `str`."""
+    error = ParserError("bad value", Path("dir") / "problem.3o", 12)
+    assert error.filename == str(Path("dir") / "problem.3o")
+    assert str(error) == f"bad value at {Path('dir') / 'problem.3o'}:12"
 
 
 def test_parser_error_is_value_error() -> None:

@@ -229,7 +229,9 @@ def solid_solutions_section(*lines: str) -> Section:
     @return The section
     """
     header = Header(pattern=SOLID_SOLUTIONS_HEADER, is_container=True)
-    return Section(header, 100, [header_text(SOLID_SOLUTIONS_HEADER), *lines], header_text=SOLID_SOLUTIONS_HEADER)
+    return Section(
+        header, 100, [header_text(SOLID_SOLUTIONS_HEADER), *lines], header_text=SOLID_SOLUTIONS_HEADER, filename=None
+    )
 
 
 def assert_solid_solutions_match(

@@ -99,7 +99,7 @@ def section_of(lines: list[str], start: int = 100) -> Section:
 
     @return The section
     """
-    return Section(Header(pattern="A"), start, lines, header_text="A")
+    return Section(Header(pattern="A"), start, lines, header_text="A", filename=None)
 
 
 ## A table as EQ3/6 writes it, preceded by its column header, followed by a blank line and a line that is not read
@@ -1068,7 +1068,7 @@ def test_header_key(pattern: str | re.Pattern[str] | list[str], key: str) -> Non
 
 def test_section_parse_without_handler() -> None:
     """Ensure that `Section.parse` returns `None` if the header has no handler."""
-    assert Section(Header(pattern="A"), 0, ["--- A ---\n"], header_text="A").parse() is None
+    assert Section(Header(pattern="A"), 0, ["--- A ---\n"], header_text="A", filename=None).parse() is None
 
 
 def test_section_parse_calls_handler() -> None:
@@ -1079,7 +1079,7 @@ def test_section_parse_calls_handler() -> None:
         seen.append(section)
         return {"pch": 25.0}
 
-    section = Section(Header(pattern="A", handler=handler), 3, ["--- A ---\n"], header_text="A")
+    section = Section(Header(pattern="A", handler=handler), 3, ["--- A ---\n"], header_text="A", filename=None)
     assert section.parse() == {"pch": 25.0}
     assert seen == [section]
 
@@ -1204,6 +1204,39 @@ def test_split_sections_requires_epilog(lines: list[str], message: str) -> None:
     """
     with pytest.raises(ParserError, match=re.escape(message)):
         _ = split_sections(lines, headers("A"))
+
+
+@pytest.mark.parametrize("filename", [None, "given.3o", Path("given.3o")], ids=["none", "str", "path"])
+def test_split_sections_records_filename(filename: str | Path | None) -> None:
+    """
+    Ensure that `split_sections` records the file name, as given, on every section.
+
+    @param filename The file name passed to `split_sections`
+    """
+    lines = document((None, ["title\n"]), ("A", ["a\n"]), epilog=(" Normal exit\n",))
+    sections = split_sections(lines, headers("A"), filename=filename)
+    assert [section.filename for section in sections] == [filename] * len(sections)
+
+
+@pytest.mark.parametrize(
+    ("lines", "header_list"),
+    [
+        (document((None, []), ("X", [])), headers("A")),
+        ([], headers("A")),
+        ([], headers("A")[1:]),
+    ],
+    ids=["unexpected-header", "no-epilog", "no-prolog-header"],
+)
+def test_split_sections_locates_errors_in_file(lines: list[str], header_list: list[Header]) -> None:
+    """
+    Ensure that the `ParserError`s raised by `split_sections` carry the file name.
+
+    @param lines       The lines of the file
+    @param header_list The headers
+    """
+    with pytest.raises(ParserError) as info:
+        _ = split_sections(lines, header_list, filename="given.3o")
+    assert info.value.filename == "given.3o"
 
 
 @pytest.mark.parametrize(
@@ -1350,15 +1383,21 @@ def test_parse_merges_handler_outputs(tmp_path: Path, kind: SourceKind) -> None:
     assert output == {"pch": 25.0, "phcl": 1.0}
 
 
-def test_parse_rejects_missing_file(tmp_path: Path) -> None:
+@pytest.mark.parametrize("filename", [None, "given.3o"], ids=["no-filename", "explicit-filename"])
+def test_parse_rejects_missing_file(tmp_path: Path, filename: str | None) -> None:
     """
     Ensure that `parse` raises a `ParserError`, caused by a `FileNotFoundError`, if the file does not exist.
 
+    The error reports the path of the file that could not be opened, even if a file name is given.
+
     @param tmp_path The pytest temporary directory
+    @param filename The file name passed to `parse`
     """
+    path = tmp_path / "missing.3o"
     with pytest.raises(ParserError, match="failed to open") as info:
-        _ = parse(tmp_path / "missing.3o", parse_headers(), Eq3Data)
+        _ = parse(path, parse_headers(), Eq3Data, filename=filename)
     assert isinstance(info.value.__cause__, FileNotFoundError)
+    assert info.value.filename == str(path)
 
 
 @pytest.mark.parametrize(
@@ -1400,6 +1439,39 @@ def test_parse_locates_handler_errors(
     assert info.value.linenum == LINES.index(header_line("A")) + 1
     assert info.value.filename == (str(path) if expected == "PATH" else expected)
     assert info.value.__cause__ is error
+
+
+@pytest.mark.parametrize(
+    ("kind", "filename", "expected"),
+    [
+        ("lines", None, None),
+        ("lines", "given.3o", "given.3o"),
+        ("lines", Path("given.3o"), "given.3o"),
+        ("path", None, "PATH"),
+        ("str", "given.3o", "given.3o"),
+    ],
+    ids=["no-filename", "str-filename", "path-filename", "from-path", "explicit-over-path"],
+)
+def test_parse_passes_filename_to_sections(
+    tmp_path: Path, kind: SourceKind, filename: str | Path | None, expected: str | None
+) -> None:
+    """
+    Ensure that `parse` gives each section the file name as a `str`, defaulting to the path of the file.
+
+    @param tmp_path The pytest temporary directory
+    @param kind     The kind of source
+    @param filename The file name passed to `parse`
+    @param expected The expected file name of the sections, with `"PATH"` standing for the path of the file
+    """
+    path = tmp_path / "problem.3o"
+    seen: list[str | Path | None] = []
+
+    def handler(section: Section) -> Eq3Data:
+        seen.append(section.filename)
+        return {}
+
+    _ = parse(source(kind, path), parse_headers(a=handler), Eq3Data, filename=filename)
+    assert seen == [str(path) if expected == "PATH" else expected]
 
 
 def test_parse_propagates_parser_errors() -> None:

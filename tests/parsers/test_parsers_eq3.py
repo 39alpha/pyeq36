@@ -146,6 +146,40 @@ def test_parse_eq3(output: str) -> None:
     assert isinstance(parse_eq3(DATA_DIR / output), Eq3Output)
 
 
+@pytest.mark.parametrize(
+    ("file", "filename", "expected"),
+    [
+        ([], None, None),
+        ([], "given.3o", "given.3o"),
+        (Path("problem.3o"), None, "problem.3o"),
+        (Path("problem.3o"), "given.3o", "given.3o"),
+    ],
+    ids=["no-filename", "filename", "from-path", "explicit-over-path"],
+)
+def test_parse_eq3_locates_invalid_data(
+    monkeypatch: pytest.MonkeyPatch, file: Path | list[str], filename: str | None, expected: str | None
+) -> None:
+    """
+    Ensure that `parse_eq3` raises a `ParserError` with the file name if the parsed data are not a valid `Eq3Output`.
+
+    The file name defaults to the path of the file. The parser is replaced by one that returns no data, which lacks the
+    required fields.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param file        The file passed to `parse_eq3`
+    @param filename    The file name passed to `parse_eq3`
+    @param expected    The expected file name of the error
+    """
+
+    def parse_nothing(*_: object, **__: object) -> Eq3Data:
+        return {}
+
+    monkeypatch.setattr("eq36.parsers.parsers.parse", parse_nothing)
+    with pytest.raises(ParserError, match="parser produced invalid data") as info:
+        _ = parse_eq3(file, filename=filename)
+    assert info.value.filename == expected
+
+
 ## The line of an EQ3 output giving the temperature, in C
 TEMPERATURE_LINE = re.compile(r"^ Temperature=\s*(\S+) C$")
 
@@ -251,7 +285,7 @@ def test_read_prolog(lines: list[str], expected: Conditions) -> None:
     @param lines    The lines of the prolog
     @param expected The expected conditions
     """
-    section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST], header_text="_prolog_")
+    section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST], header_text="_prolog_", filename=None)
     output = read_prolog(section)
     assert list(output) == ["conditions"]
     assert_conditions_match(cast("Conditions", output.get("conditions")), expected)
@@ -314,7 +348,7 @@ def test_read_prolog_after_subsections() -> None:
         *conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n"),
         *PROLOG_REST,
     ]
-    section = Section(Header(pattern="_prolog_"), 0, lines, header_text="_prolog_")
+    section = Section(Header(pattern="_prolog_"), 0, lines, header_text="_prolog_", filename=None)
     output = read_prolog(section)
     assert_conditions_match(
         cast("Conditions", output.get("conditions")),
@@ -326,7 +360,9 @@ def test_read_prolog_without_conditions() -> None:
     """Ensure that `read_prolog` raises a `ParserError`, located at the prolog's first line, without the conditions."""
     message = "failed to find system conditions: ['pressure', 'temperature'] at line 1"
     with pytest.raises(ParserError, match=re.escape(message)):
-        _ = read_prolog(Section(Header(pattern="_prolog_"), 0, PROLOG_SUBSECTIONS, header_text="_prolog_"))
+        _ = read_prolog(
+            Section(Header(pattern="_prolog_"), 0, PROLOG_SUBSECTIONS, header_text="_prolog_", filename=None)
+        )
 
 
 @pytest.mark.parametrize(
@@ -360,7 +396,11 @@ def test_read_prolog_rejects_incomplete_conditions(pressure_lines: list[str], mi
     @param missing        The keys of the missing conditions, as printed in the message
     """
     section = Section(
-        Header(pattern="_prolog_"), 0, [*conditions(2, *pressure_lines), *PROLOG_REST], header_text="_prolog_"
+        Header(pattern="_prolog_"),
+        0,
+        [*conditions(2, *pressure_lines), *PROLOG_REST],
+        header_text="_prolog_",
+        filename=None,
     )
     with pytest.raises(ParserError, match=re.escape(f"failed to find system conditions: {missing} at line 5")):
         _ = read_prolog(section)
@@ -372,7 +412,7 @@ def test_read_prolog_rejects_temperature_without_value() -> None:
         line.replace(" Temperature=  25.50 C", " Temperature not given")
         for line in conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n")
     ]
-    section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST], header_text="_prolog_")
+    section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST], header_text="_prolog_", filename=None)
     message = "failed to find system conditions: ['pressure', 'temperature'] at line 5"
     with pytest.raises(ParserError, match=re.escape(message)):
         _ = read_prolog(section)
@@ -509,6 +549,7 @@ def composition_section(composition: Composition, *lines: str) -> Section:
         100,
         [header_text(composition.header), *lines],
         header_text=composition.header,
+        filename=None,
     )
 
 
@@ -868,7 +909,7 @@ def ph_section(
         "\n",
         "      pcH=      9.9999\n",
     ]
-    return Section(Header(pattern=header), 100, lines, header_text=header)
+    return Section(Header(pattern=header), 100, lines, header_text=header, filename=None)
 
 
 def assert_redox_properties_match(properties: RedoxProperties, expected: RedoxProperties) -> None:

@@ -22,7 +22,7 @@ CAPTURE_HEADER_PATTERN = re.compile(r"^\s*---\s*(.+)\s*---\s*$")
 SEPARATOR_PATTERN = re.compile(r"^(\s-)+$")
 
 
-def field_as_float(field: str) -> float:
+def field_as_float(field: str, filename: str | Path | None, linenum: int | None) -> float:
     """Parse a string from an EQ3/6 output file as a `float`."""
     field = field.strip()
     if field == "N/A" or "*" in field:
@@ -45,7 +45,7 @@ def field_as_float(field: str) -> float:
             pass
 
     msg = f"failed to read {field!r} as float"
-    raise ParserError(msg)
+    raise ParserError(msg, filename, linenum)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -85,6 +85,8 @@ class Section:
     lines: list[str]
     ## The captured header pattern
     header_text: str
+    ## The filename of the file from which the section was read
+    filename: str | Path | None
 
     def parse(self) -> Eq3Data | None:
         """Parse the section with the header's handler if one exists."""
@@ -431,13 +433,13 @@ def read_properties_block(
             if prop.units is None or unit in prop.units:
                 if prop.key in output:
                     msg = f"duplicate {prop.name} entry"
-                    raise ParserError(msg, linenum=section.start + i + 1)
-                output[prop.key] = field_as_float(fields[0])
+                    raise ParserError(msg, section.filename, linenum=section.start + i + 1)
+                output[prop.key] = field_as_float(fields[0], section.filename, linenum=section.start + i + 1)
                 break
         else:
             units = list(dict.fromkeys(u for prop in props_by_name[name] for u in prop.units or []))
             msg = f"expected {name} in {units!r}"
-            raise ParserError(msg, linenum=section.start + i + 1)
+            raise ParserError(msg, section.filename, linenum=section.start + i + 1)
 
     return stop, output
 
@@ -459,7 +461,7 @@ def read_table_block(
     stop = block_end(section.lines, start, stop=stop)
     if start >= stop:
         msg = "no table entries found"
-        raise ParserError(msg, linenum=section.start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
 
     if section.lines[start].strip().startswith(empty_sentinels):
         return start, table
@@ -469,9 +471,20 @@ def read_table_block(
         name, *columns = line.rsplit(maxsplit=len(column_names))
         if len(column_names) != len(columns):
             msg = f"expected {len(column_names)} columns, got {len(columns)}"
-            raise ParserError(msg, linenum=section.start + i + 1)
+            raise ParserError(msg, section.filename, linenum=section.start + i + 1)
 
-        table.append((name, dict(zip(column_names, map(field_as_float, columns), strict=True))))
+        table.append(
+            (
+                name,
+                dict(
+                    zip(
+                        column_names,
+                        (field_as_float(c, section.filename, linenum=section.start + start + i + 1) for c in columns),
+                        strict=True,
+                    )
+                ),
+            )
+        )
 
     return stop, table
 
@@ -491,7 +504,7 @@ def read_basic_table(
             return table_start, table
 
     msg = "no table entries found"
-    raise ParserError(msg, linenum=section.start + 1)
+    raise ParserError(msg, section.filename, linenum=section.start + 1)
 
 
 SaturationTable: TypeAlias = list[tuple[str, dict[str, float], SaturationState]]
@@ -511,7 +524,7 @@ def read_saturation_table_block(
     stop = block_end(section.lines, start, stop=stop)
     if start >= stop:
         msg = "no saturation states found"
-        raise ParserError(msg, linenum=section.start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
 
     if section.lines[start].strip().startswith(empty_sentinels):
         return []
@@ -528,9 +541,15 @@ def read_saturation_table_block(
         name, *columns = line.rsplit(maxsplit=len(column_names))
         if len(columns) != len(column_names):
             msg = f"expected {len(column_names)} columns, got {len(columns)}"
-            raise ParserError(msg, linenum=section.start + i + 1)
+            raise ParserError(msg, section.filename, linenum=section.start + i + 1)
 
-        props = dict(zip(column_names, map(field_as_float, columns), strict=True))
+        props = dict(
+            zip(
+                column_names,
+                (field_as_float(c, section.filename, linenum=section.start + start + i + 1) for c in columns),
+                strict=True,
+            )
+        )
         table.append((name, props, state))
 
     return table
@@ -544,7 +563,7 @@ def read_saturation_table(section: Section) -> SaturationTable:
             return read_saturation_table_block(section, table_start, ["log_qk", "affinity"])
 
     msg = "no saturation states found"
-    raise ParserError(msg, linenum=section.start + 1)
+    raise ParserError(msg, section.filename, linenum=section.start + 1)
 
 
 def read_prolog(section: Section) -> Eq3Data:
@@ -569,12 +588,12 @@ def read_prolog(section: Section) -> Eq3Data:
     missing_props = sorted({"temperature", "pressure"} - set(props))
     if missing_props:
         msg = f"failed to find system conditions: {missing_props!r}"
-        raise ParserError(msg, linenum=section.start + start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + start + 1)
 
     missing_props = sorted({"reference_curve_pressure", "pressure_difference"} - set(props))
     if len(missing_props) == 1:
         msg = f"failed to find system conditions: {missing_props!r}"
-        raise ParserError(msg, linenum=section.start + start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + start + 1)
 
     if missing_props:
         reference_curve = None
@@ -616,14 +635,14 @@ def read_elements_table(
                     columns = ["concentration", "mass_fraction", "molarity", "molality"]
                 case _:
                     msg = "unexpected elements table width"
-                    raise ParserError(msg, linenum=section.start + i + 1)
+                    raise ParserError(msg, section.filename, linenum=section.start + i + 1)
 
             table_start = block_begin(section.lines, i + 1, stop=stop)
             stop, table = read_table_block(section, table_start, columns, stop=stop)
             break
     else:
         msg = "no elements table data found"
-        raise ParserError(msg, linenum=section.start + start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + start + 1)
 
     return stop, [
         Element(
@@ -707,7 +726,7 @@ def read_sensible_composition(section: Section) -> Eq3Data:
                 missing_oxygen_props = sorted({prop.key for prop in OXYGEN_PROPS} - set(oxygen))
                 if missing_oxygen_props:
                     msg = f"failed to find oxygen properties: {missing_oxygen_props!r}"
-                    raise ParserError(msg, linenum=section.start + start + 1)
+                    raise ParserError(msg, section.filename, linenum=section.start + start + 1)
                 oxygen_fugacity = OxygenFugacity(**oxygen)
 
             _, aqueous_volume_props = read_properties_block(section, end_oxygen, AQUEOUS_PROPS + VOLUMETRIC_PROPS)
@@ -715,18 +734,18 @@ def read_sensible_composition(section: Section) -> Eq3Data:
 
     if end_oxygen is None:
         msg = "section does not contain any aqueous solution properties"
-        raise ParserError(msg, linenum=section.start + end_elements + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + end_elements + 1)
 
     missing_aqueous_props = sorted({prop.key for prop in AQUEOUS_PROPS} - set(aqueous_volume_props))
     if missing_aqueous_props:
         msg = f"failed to find aqueous properties: {missing_aqueous_props!r}"
-        raise ParserError(msg, linenum=section.start + end_oxygen + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + end_oxygen + 1)
     aqueous = {prop.key: aqueous_volume_props[prop.key] for prop in AQUEOUS_PROPS}
 
     missing_volume_props = sorted({prop.key for prop in VOLUMETRIC_PROPS} - set(aqueous_volume_props))
     if missing_volume_props and len(missing_volume_props) != len(VOLUMETRIC_PROPS):
         msg = f"failed to find aqueous volumetric properties: {missing_volume_props!r}"
-        raise ParserError(msg, linenum=section.start + end_oxygen + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + end_oxygen + 1)
     volume = (
         VolumetricProperties(**{prop.key: aqueous_volume_props[prop.key] for prop in VOLUMETRIC_PROPS})
         if not missing_volume_props
@@ -765,7 +784,7 @@ def read_ph(section: Section) -> Eq3Data:
             break
     else:
         msg = "no redox properties found"
-        raise ParserError(msg, linenum=section.start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
 
     return {
         "redox_properties": [
@@ -794,7 +813,7 @@ def read_value_list(
 
     if stop - start != len(rows):
         msg = f"expected {len(rows)} rows, got {stop - start}"
-        raise ParserError(msg, linenum=section.start + start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + start + 1)
 
     output: dict[str, float] = {}
     for i, entry in zip(range(start, stop), rows, strict=True):
@@ -802,8 +821,8 @@ def read_value_list(
         got_unit = got_unit.strip()
         if entry.unit is not None and entry.unit != got_unit:
             msg = f"expected value with units {entry.unit!r}; got {got_unit!r}"
-            raise ParserError(msg, linenum=section.start + i + 1)
-        output[entry.key] = field_as_float(value)
+            raise ParserError(msg, section.filename, linenum=section.start + i + 1)
+        output[entry.key] = field_as_float(value, section.filename, linenum=section.start + start + i + 1)
     return stop, output
 
 
@@ -830,7 +849,7 @@ def read_alkalinity(section: Section) -> Alkalinity | None:
 
     if start >= stop:
         msg = "no information in alkalinity section"
-        raise ParserError(msg, linenum=section.start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
 
     if section.lines[start].strip().startswith("Coefficients to compute"):
         return None
@@ -842,7 +861,7 @@ def read_alkalinity(section: Section) -> Alkalinity | None:
             rows = ALKALINITY_VALUES_WITH_DENSITY
         case _:
             msg = f"expected 3 or 6 entries in alkalinity section; got {stop - start}"
-            raise ParserError(msg, linenum=section.start + start + 1)
+            raise ParserError(msg, section.filename, linenum=section.start + start + 1)
 
     _, output = read_value_list(section, start, rows)
     return Alkalinity(**output)
@@ -887,7 +906,7 @@ def read_electrical_balance_totals(section: Section) -> Eq3Data:
     missing_props = sorted({prop.key for prop in ELECTRICAL_BALANCE_PROPS} - set(props))
     if missing_props:
         msg = f"failed to find electrical balance totals: {missing_props!r}"
-        raise ParserError(msg, linenum=section.start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
 
     return {"electrical_balance_totals": ElectricalBalanceTotals(**props)}
 
@@ -929,7 +948,7 @@ def read_mean_ionic_props_table(section: Section) -> list[IonicProperty]:
         species = tuple(name.split("/"))
         if len(species) != 2:  # noqa: PLR2004
             msg = f"species {name!r} pair does not have exactly one '/' separator"
-            raise ParserError(msg, linenum=section.start + table_start + i + 1)
+            raise ParserError(msg, section.filename, linenum=section.start + table_start + i + 1)
         ionic_properties.append(IonicProperty(species=species, **props))
     return ionic_properties
 
@@ -958,7 +977,7 @@ def read_redox_reactions(section: Section) -> Eq3Data:
         couple = name if name == "DEFAULT" else tuple(name.split("/"))
         if not isinstance(couple, str) and len(couple) != 2:  # noqa: PLR2004
             msg = f"redox couple {name!r} does not have exactly one '/' separator"
-            raise ParserError(msg, linenum=section.start + table_start + i + 1)
+            raise ParserError(msg, section.filename, linenum=section.start + table_start + i + 1)
         redox_reactions.append(RedoxReaction(couple=couple, **props))
     return {"redox_reactions": redox_reactions}
 
@@ -977,7 +996,7 @@ def read_unfixed_reactions(section: Section) -> Eq3Data:
         species = tuple(name.split("/"))
         if len(species) != 2:  # noqa: PLR2004
             msg = f"reaction species {name!r} does not have exactly one '/' separator"
-            raise ParserError(msg, linenum=section.start + table_start + i + 1)
+            raise ParserError(msg, section.filename, linenum=section.start + table_start + i + 1)
         reactions.append(UnfixedReaction(species=species, **props))
     return {"unfixed_reactions": reactions}
 
@@ -1018,7 +1037,7 @@ def read_solid_solution(section: Section) -> SolidSolutionSaturation:
     stop = block_end(section.lines, start)
     if start >= stop:
         msg = "no solid solution model found"
-        raise ParserError(msg, linenum=section.start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
 
     model = section.lines[start].strip()
 
@@ -1030,7 +1049,7 @@ def read_solid_solution(section: Section) -> SolidSolutionSaturation:
             break
     else:
         msg = "no end member table found"
-        raise ParserError(msg, linenum=section.start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
 
     for i in range(stop, len(section.lines)):
         line = section.lines[i].strip()
@@ -1040,7 +1059,7 @@ def read_solid_solution(section: Section) -> SolidSolutionSaturation:
             break
     else:
         msg = "no saturation states found"
-        raise ParserError(msg, linenum=section.start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
 
     _, sat_props, sat = table[0]
 
@@ -1076,7 +1095,7 @@ def read_solid_solution_saturations(section: Section) -> Eq3Data:
     start = block_begin(section.lines, 1)
     if start >= len(section.lines):
         msg = "no solid solutions found"
-        raise ParserError(msg, linenum=section.start + 1)
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
 
     if section.lines[start].strip() == "None":
         return {"hypothetical_solid_solution_saturation_states": []}
@@ -1097,7 +1116,8 @@ def read_solid_solution_saturations(section: Section) -> Eq3Data:
             Header(pattern=CAPTURE_HEADER_PATTERN),
             section.start + i,
             section.lines[i:j],
-            header_text=header_text,
+            header_text,
+            section.filename,
         )
         for (i, header_text), j in zip(matches, ends, strict=True)
     )
@@ -1126,17 +1146,17 @@ def read_fugacities(section: Section) -> Eq3Data:
     }
 
 
-def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  # noqa: C901
+def split_sections(lines: list[str], headers: list[Header], *, filename: str | Path | None = None) -> list[Section]:  # noqa: C901
     """Split the sections."""
     if not headers:
         msg = "headers must have a _prolog_ and _epilog_ header at least"
-        raise ParserError(msg)
+        raise ParserError(msg, filename)
     if headers[0].pattern != "_prolog_":
         msg = 'the first header of the headers list must be a "_prolog_"'
-        raise ParserError(msg)
+        raise ParserError(msg, filename)
     if headers[-1].pattern != "_epilog_":
         msg = 'the last header of the headers list must be an "_epilog_"'
-        raise ParserError(msg)
+        raise ParserError(msg, filename)
 
     sections: list[Section] = []
 
@@ -1145,7 +1165,7 @@ def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  #
     headers = headers[1:-1]
 
     header = prolog_header
-    section = Section(header, 0, [], header_text="_prolog_")
+    section = Section(header, 0, [], header_text="_prolog_", filename=filename)
     for j, line in enumerate(lines):
         next_header = CAPTURE_HEADER_PATTERN.match(line) if "---" in line else None
         if next_header:
@@ -1154,23 +1174,29 @@ def split_sections(lines: list[str], headers: list[Header]) -> list[Section]:  #
             if section_num is not None:
                 sections.append(replace(section, lines=lines[section.start : j]))
                 header = headers[section_num]
-                section = Section(header, j, [], header_text=next_header)
+                section = Section(header, j, [], header_text=next_header, filename=filename)
                 headers = headers[section_num + 1 :]
             elif not header.is_container:
                 msg = f"unexpected header {next_header!r}"
-                raise ParserError(msg, linenum=j + 1)
+                raise ParserError(msg, section.filename, linenum=j + 1)
 
     for k, line in enumerate(reversed(lines[section.start :])):
         if SEPARATOR_PATTERN.match(line):
             sections.append(replace(section, lines=lines[section.start : -k - 1]))
-            section = Section(epilog_header, section.start + len(sections[-1].lines), [], header_text="_epilog_")
+            section = Section(
+                epilog_header,
+                section.start + len(sections[-1].lines),
+                [],
+                header_text="_epilog_",
+                filename=filename,
+            )
             break
 
     sections.append(replace(section, lines=lines[section.start :]))
 
     if sections[-1].header.pattern != "_epilog_":
         msg = f'the final section must be an "_epilog_", found "{header.pattern!s}"'
-        raise ParserError(msg)
+        raise ParserError(msg, filename)
 
     return sections
 
@@ -1235,12 +1261,13 @@ def parse(
         if isinstance(file, io.TextIOBase):
             return parse(file.readlines(), headers, output_type, filename=filename)
     except FileNotFoundError as e:
+        filename = file if isinstance(file, (str, Path)) else filename
         msg = "failed to open 3o file"
-        raise ParserError(msg) from e
+        raise ParserError(msg, filename) from e
 
     filename = str(filename) if isinstance(filename, Path) else filename
 
-    sections = split_sections(file, headers)
+    sections = split_sections(file, headers, filename=filename)
 
     output: output_type = {}
     for section in sections:
@@ -1260,9 +1287,12 @@ def parse(
 
 def parse_eq3(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> Eq3Output:
     """Parse an EQ3 output file."""
+    if filename is None and isinstance(file, (str, Path)):
+        filename = file
+
     parsed = parse(file, HEADERS, Eq3Data, filename=filename)
     try:
         return msgspec.convert(parsed, Eq3Output)
     except msgspec.ValidationError as err:
         msg = "parser produced invalid data"
-        raise ParserError(msg) from err
+        raise ParserError(msg, filename=filename) from err

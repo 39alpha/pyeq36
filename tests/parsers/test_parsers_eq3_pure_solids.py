@@ -65,7 +65,13 @@ def solids_section(*lines: str) -> Section:
 
     @return The section
     """
-    return Section(Header(pattern=SOLIDS_HEADER), 100, [header_text(SOLIDS_HEADER), *lines], header_text=SOLIDS_HEADER)
+    return Section(
+        Header(pattern=SOLIDS_HEADER),
+        100,
+        [header_text(SOLIDS_HEADER), *lines],
+        header_text=SOLIDS_HEADER,
+        filename=None,
+    )
 
 
 def assert_solids_match(solids: list[PureSolidSaturation], expected: list[PureSolidSaturation]) -> None:

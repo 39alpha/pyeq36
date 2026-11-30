@@ -56,7 +56,11 @@ def liquids_section(*lines: str) -> Section:
     @return The section
     """
     return Section(
-        Header(pattern=LIQUIDS_HEADER), 100, [header_text(LIQUIDS_HEADER), *lines], header_text=LIQUIDS_HEADER
+        Header(pattern=LIQUIDS_HEADER),
+        100,
+        [header_text(LIQUIDS_HEADER), *lines],
+        header_text=LIQUIDS_HEADER,
+        filename=None,
     )
 
 

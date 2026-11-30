@@ -120,6 +120,7 @@ def alkalinity_section(section: AlkalinitySection, *lines: str) -> Section:
         100,
         [header_text(section.header), "\n", *lines, "\n", "\n"],
         header_text=section.header,
+        filename=None,
     )
 
 
@@ -184,6 +185,7 @@ def test_read_alkalinity_at_section_end(key: str, lines: list[str]) -> None:
                 100,
                 [header_text(section.header), "\n", *lines],
                 header_text=section.header,
+                filename=None,
             )
         ),
     )
@@ -206,6 +208,7 @@ def test_read_alkalinity_without_coefficients(key: str, at_end: bool) -> None:
             100,
             [header_text(section.header), "\n", UNAVAILABLE],
             header_text=section.header,
+            filename=None,
         )
     else:
         alkalinity = alkalinity_section(section, UNAVAILABLE)
@@ -223,7 +226,11 @@ def test_read_alkalinity_of_empty_section(key: str, blanks: int) -> None:
     """
     section = SECTIONS[key]
     empty = Section(
-        Header(pattern=section.header), 100, [header_text(section.header), *["\n"] * blanks], header_text=section.header
+        Header(pattern=section.header),
+        100,
+        [header_text(section.header), *["\n"] * blanks],
+        header_text=section.header,
+        filename=None,
     )
     with pytest.raises(ParserError, match=re.escape("no information in alkalinity section at line 101")):
         _ = section.handler(empty)

@@ -59,7 +59,11 @@ def fugacities_section(*lines: str) -> Section:
     @return The section
     """
     return Section(
-        Header(pattern=FUGACITIES_HEADER), 100, [header_text(FUGACITIES_HEADER), *lines], header_text=FUGACITIES_HEADER
+        Header(pattern=FUGACITIES_HEADER),
+        100,
+        [header_text(FUGACITIES_HEADER), *lines],
+        header_text=FUGACITIES_HEADER,
+        filename=None,
     )
 
 
