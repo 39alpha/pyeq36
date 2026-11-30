@@ -9,8 +9,8 @@ import pytest
 from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import Header, RedoxReaction, Section, parse_eq3, read_redox_reactions
-from tests.parsers.test_parsers_eq3 import DATA_DIR, OUTPUTS, header_text, problem_lines, read_lines
+from eq36.parsers.parsers import Header, RedoxReaction, Section, read_redox_reactions
+from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, header_text, parse_outputs, problem_lines, read_lines
 
 ## The header of the aqueous redox reactions
 REDOX_HEADER = "Aqueous Redox Reactions"
@@ -188,14 +188,14 @@ def read_redox_table(lines: list[str]) -> list[RedoxReaction]:
     return reactions
 
 
-@pytest.mark.parametrize("output", OUTPUTS)
+@pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3_reads_redox_reactions(output: str) -> None:
     """
     Ensure that `parse_eq3` reads the aqueous redox reactions of an EQ3 output, starting with the default.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+    for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
         reactions = parsed.redox_reactions
         assert reactions[0].couple == "DEFAULT"
         assert_reactions_match(reactions, read_redox_table(lines))

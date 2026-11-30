@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+import msgspec
 import pytest
 
 from eq36.parsers.exceptions import ParserError
@@ -19,6 +20,7 @@ from eq36.parsers.parsers import (
     Header,
     RedoxProperties,
     ReferenceCurve,
+    ReportedError,
     Section,
     parse_eq3,
     read_elemental_composition,
@@ -27,8 +29,8 @@ from eq36.parsers.parsers import (
     read_ph,
     read_problem_statement,
     read_sensible_composition,
-    split_sections,
 )
+from tests.parsers.test_parsers import ERROR_LINES, ERROR_MESSAGE, split
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -43,8 +45,25 @@ OUTPUTS = sorted(path.relative_to(DATA_DIR).as_posix() for path in DATA_DIR.rglo
 MULTIPLE_PROBLEMS = {"eq36/eq3nr/cmp/bo3bufs.3o", "eq36/eq3nr/ymp/bo3bufs.3o"}
 """Files with more than one problem, which `split_sections` does not support."""
 
-## The EQ3 output files with a single problem, to which `split_sections` applies, relative to `DATA_DIR`
-SINGLE_PROBLEM_OUTPUTS = [output for output in OUTPUTS if output not in MULTIPLE_PROBLEMS]
+## The EQ3 output files in which EQ3NR reports an error, relative to `DATA_DIR`, with the message and line number of
+## the error reported by each problem, or `None` for a problem without one
+REPORTED_ERRORS: dict[str, list[tuple[str, int] | None]] = {
+    "newton-raphson-failure.3o": [
+        (
+            (
+                "(EQ3NR/eq3nr) Hybrid Newton-Raphson iteration failed after 13 iterations because the code detected"
+                " that iteration was diverging."
+            ),
+            360,
+        )
+    ],
+}
+
+## The EQ3 output files in which EQ3NR reports no error, relative to `DATA_DIR`
+SUCCESSFUL_OUTPUTS = [output for output in OUTPUTS if output not in REPORTED_ERRORS]
+
+## The EQ3 output files with a single problem and no error, to which `split_sections` applies, relative to `DATA_DIR`
+SINGLE_PROBLEM_OUTPUTS = [output for output in SUCCESSFUL_OUTPUTS if output not in MULTIPLE_PROBLEMS]
 
 ALWAYS_PRINTED = {
     "Elemental Composition of the Aqueous Solution",
@@ -81,7 +100,7 @@ def test_split_sections_partitions_output(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     lines = read_lines(output)
-    sections = split_sections(lines, HEADERS)
+    sections = split(lines, HEADERS)
 
     assert sections[0].header is HEADERS[0]
     assert sections[-1].header is HEADERS[-1]
@@ -104,7 +123,7 @@ def test_split_sections_finds_always_printed_sections(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    found = {section.header.key for section in split_sections(read_lines(output), HEADERS)}
+    found = {section.header.key for section in split(read_lines(output), HEADERS)}
     assert ALWAYS_PRINTED <= found
 
 
@@ -115,7 +134,7 @@ def test_split_sections_finds_problem_summary(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    summary = split_sections(read_lines(output), HEADERS)[-1]
+    summary = split(read_lines(output), HEADERS)[-1]
     assert summary.lines[0].startswith(" - - -")
     assert summary.lines[-1].strip() == "Normal exit"
 
@@ -134,7 +153,21 @@ def problem_lines(lines: list[str]) -> list[list[str]]:
     return [lines[i:j] for i, j in zip(starts, [*starts[1:], len(lines)], strict=True)]
 
 
-@pytest.mark.parametrize("output", OUTPUTS)
+def parse_outputs(output: str) -> list[Eq3Output]:
+    """
+    Parse an output file with `parse_eq3`, asserting that no problem reports an error.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+
+    @return The output of each problem, in order
+    """
+    parsed = parse_eq3(DATA_DIR / output)
+    outputs = [problem for problem in parsed if isinstance(problem, Eq3Output)]
+    assert len(outputs) == len(parsed)
+    return outputs
+
+
+@pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3(output: str) -> None:
     """
     Ensure that `parse_eq3` parses each problem of an EQ3 output, running the handler of each section.
@@ -180,6 +213,58 @@ def test_parse_eq3_locates_invalid_data(
     assert info.value.filename == expected
 
 
+@pytest.mark.parametrize("output", OUTPUTS)
+def test_parse_eq3_round_trips_msgpack(output: str) -> None:
+    """
+    Ensure that the output of `parse_eq3` survives encoding to and decoding from msgpack, including any NaN.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    encoded = msgspec.msgpack.encode(parse_eq3(DATA_DIR / output))
+    decoded = msgspec.msgpack.decode(encoded, type=list[Eq3Output | ReportedError])
+    assert msgspec.msgpack.encode(decoded) == encoded
+
+
+@pytest.mark.parametrize("filename", [None, Path("given.3o")], ids=["no-filename", "path-filename"])
+def test_parse_eq3_reports_errors(filename: Path | None) -> None:
+    """
+    Ensure that `parse_eq3` returns the error that EQ3NR reports for a problem, at its line, in place of its output.
+
+    The error is inserted before the first section of a single-problem output, as EQ3NR writes a failed hybrid
+    Newton-Raphson iteration. The result survives encoding to and decoding from msgpack.
+
+    @param filename The file name passed to `parse_eq3`
+    """
+    lines = read_lines("eq36/eq3nr/ymp/swtst.3o")
+    index = next(i for i, line in enumerate(lines) if "Elemental Composition of the Aqueous Solution" in line)
+    lines[index:index] = ["\n", *ERROR_LINES, "\n"]
+    parsed = parse_eq3(lines, filename=filename)
+    assert parsed == [
+        ReportedError(msg=ERROR_MESSAGE, filename=None if filename is None else str(filename), linenum=index + 2)
+    ]
+    assert msgspec.msgpack.decode(msgspec.msgpack.encode(parsed), type=list[Eq3Output | ReportedError]) == parsed
+
+
+@pytest.mark.parametrize("output", sorted(REPORTED_ERRORS))
+def test_parse_eq3_reads_reported_errors(output: str) -> None:
+    """
+    Ensure that `parse_eq3` returns the error that EQ3NR reports for each problem that fails, at its line in the file.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    path = DATA_DIR / output
+    parsed = parse_eq3(path)
+    lines = read_lines(output)
+    assert len(parsed) == len(REPORTED_ERRORS[output])
+    for problem, expected in zip(parsed, REPORTED_ERRORS[output], strict=True):
+        if expected is None:
+            assert isinstance(problem, Eq3Output)
+        else:
+            msg, linenum = expected
+            assert lines[linenum - 1].startswith(" * Error - ")
+            assert problem == ReportedError(msg=msg, filename=str(path), linenum=linenum)
+
+
 ## The line of an EQ3 output giving the temperature, in C
 TEMPERATURE_LINE = re.compile(r"^ Temperature=\s*(\S+) C$")
 
@@ -190,7 +275,7 @@ PRESSURE_LINE = re.compile(r"^\s+Pressure=\s*(\S+)\s+bars")
 REFERENCE_CURVE_LINE = re.compile(r"^\s+Data file reference curve pressure=\s*(\S+)\s+bars")
 
 
-@pytest.mark.parametrize("output", OUTPUTS)
+@pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3_reads_temperature_and_pressure(output: str) -> None:
     """
     Ensure that `parse_eq3` reads the conditions that EQ3NR echoes before the body of each problem.
@@ -200,7 +285,7 @@ def test_parse_eq3_reads_temperature_and_pressure(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = parse_eq3(DATA_DIR / output)
+    parsed = parse_outputs(output)
     problems = problem_lines(read_lines(output))
     assert len(parsed) == len(problems)
     for problem, lines in zip(parsed, problems, strict=True):
@@ -848,7 +933,7 @@ def read_composition_table(lines: list[str], composition: Composition) -> list[E
 
 
 @pytest.mark.parametrize("key", list(COMPOSITIONS))
-@pytest.mark.parametrize("output", OUTPUTS)
+@pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3_reads_compositions(output: str, key: str) -> None:
     """
     Ensure that `parse_eq3` reads the elemental, numerical and sensible compositions of an EQ3 output.
@@ -856,7 +941,7 @@ def test_parse_eq3_reads_compositions(output: str, key: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     @param key    The key of the composition
     """
-    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+    for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
         expected = read_composition_table(lines, COMPOSITIONS[key])
         assert_elements_match(getattr(parsed, key), expected)
 
@@ -1113,14 +1198,14 @@ def read_ph_table(lines: list[str]) -> tuple[list[RedoxProperties], dict[str, fl
     return properties, extra
 
 
-@pytest.mark.parametrize("output", OUTPUTS)
+@pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3_reads_ph(output: str) -> None:
     """
     Ensure that `parse_eq3` reads the pH table, pcH and pHCl of an EQ3 output, with `None` for those not printed.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+    for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
         expected_properties, expected_extra = read_ph_table(lines)
         assert_redox_properties_list_match(parsed.redox_properties, expected_properties)
         assert_ph_extras_match(

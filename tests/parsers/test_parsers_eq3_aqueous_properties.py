@@ -15,21 +15,20 @@ from eq36.parsers.parsers import (
     OxygenFugacity,
     Section,
     VolumetricProperties,
-    parse_eq3,
     read_sensible_composition,
 )
 from tests.parsers.test_parsers_eq3 import (
     COMPOSITIONS,
-    DATA_DIR,
     DENSITY_LINES,
-    OUTPUTS,
     OXYGEN_LINES,
+    SUCCESSFUL_OUTPUTS,
     UNDEFINED_OXYGEN_LINES,
     VOLUME_LINES,
     assert_elements_match,
     column_header,
     composition_section,
     expected_elements,
+    parse_outputs,
     problem_lines,
     properties_lines,
     read_lines,
@@ -245,14 +244,14 @@ def read_properties_lines(lines: list[str]) -> dict[str, float]:
     return values
 
 
-@pytest.mark.parametrize("output", OUTPUTS)
+@pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3_reads_aqueous_properties(output: str) -> None:
     """
     Ensure that `parse_eq3` reads every oxygen fugacity and aqueous property of an EQ3 output.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+    for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
         expected = read_properties_lines(lines)
         oxygen = parsed.oxygen_fugacity
         aqueous = parsed.aqueous_properties

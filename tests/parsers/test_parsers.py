@@ -18,6 +18,7 @@ from eq36.parsers.parsers import (
     Eq3Data,
     Header,
     Property,
+    ReportedError,
     SaturationState,
     Section,
     Value,
@@ -1095,6 +1096,21 @@ def section_summary(sections: list[Section]) -> list[tuple[str, int, int]]:
     return [(s.header.key, s.start, len(s.lines)) for s in sections]
 
 
+def split(lines: list[str], header_list: list[Header], *, filename: str | Path | None = None) -> list[Section]:
+    """
+    Split the lines of a file with `split_sections`, asserting that no error is reported.
+
+    @param lines       The lines of the file
+    @param header_list The headers
+    @param filename    The file name passed to `split_sections`
+
+    @return The sections
+    """
+    sections = split_sections(lines, header_list, filename=filename)
+    assert isinstance(sections, list)
+    return sections
+
+
 def test_split_sections() -> None:
     """Ensure that `split_sections` splits a file at known headers and its closing separator."""
     lines = document(
@@ -1103,7 +1119,7 @@ def test_split_sections() -> None:
         ("B", ["b\n", "b\n"]),
         summary=("\n", " Normal exit\n"),
     )
-    sections = split_sections(lines, headers("A", "B"))
+    sections = split(lines, headers("A", "B"))
     assert section_summary(sections) == [
         ("_problem_statement_", 0, 2),
         ("A", 2, 2),
@@ -1117,7 +1133,7 @@ def test_split_sections() -> None:
 def test_split_sections_skips_absent_headers() -> None:
     """Ensure that `split_sections` allows known headers to be absent."""
     lines = document((None, []), ("A", []), ("C", []))
-    assert [s.header.key for s in split_sections(lines, headers("A", "B", "C"))] == [
+    assert [s.header.key for s in split(lines, headers("A", "B", "C"))] == [
         "_problem_statement_",
         "A",
         "C",
@@ -1128,7 +1144,7 @@ def test_split_sections_skips_absent_headers() -> None:
 def test_split_sections_matches_headers_without_spaces() -> None:
     """Ensure that `split_sections` recognizes headers without spaces inside the dashes."""
     lines = ["--- A---\n", "a\n", SEPARATOR, " Normal exit\n"]
-    assert [s.header.key for s in split_sections(lines, headers("A"))] == [
+    assert [s.header.key for s in split(lines, headers("A"))] == [
         "_problem_statement_",
         "A",
         "_problem_summary_",
@@ -1138,14 +1154,14 @@ def test_split_sections_matches_headers_without_spaces() -> None:
 def test_split_sections_absorbs_subheaders_of_containers() -> None:
     """Ensure that `split_sections` keeps unknown headers inside a container section."""
     lines = document((None, []), ("A", ["a\n"]), ("biotite-ss", ["x\n"]), ("garnet-ss", ["y\n"]), ("B", []))
-    sections = split_sections(lines, headers("A", "B", containers=("A",)))
+    sections = split(lines, headers("A", "B", containers=("A",)))
     assert section_summary(sections)[:3] == [("_problem_statement_", 0, 0), ("A", 0, 6), ("B", 6, 1)]
 
 
 def test_split_sections_splits_problem_summary_at_last_separator() -> None:
     """Ensure that `split_sections` starts the problem summary at the last separator in the final section."""
     lines = document((None, []), ("A", ["a\n", SEPARATOR, "subtotal\n"]))
-    sections = split_sections(lines, headers("A"))
+    sections = split(lines, headers("A"))
     assert section_summary(sections) == [("_problem_statement_", 0, 0), ("A", 0, 4), ("_problem_summary_", 4, 2)]
 
 
@@ -1170,7 +1186,7 @@ def test_split_sections_records_header_text() -> None:
         Header(pattern=re.compile(r"Balancing on (.*)")),
         Header(pattern="_problem_summary_"),
     ]
-    sections = split_sections(lines, header_list)
+    sections = split(lines, header_list)
     assert [(s.header.key, s.header_text) for s in sections] == [
         ("_problem_statement_", "_problem_statement_"),
         ("A", "A"),
@@ -1228,7 +1244,7 @@ def test_split_sections_records_filename(filename: str | Path | None) -> None:
     @param filename The file name passed to `split_sections`
     """
     lines = document((None, ["title\n"]), ("A", ["a\n"]), summary=(" Normal exit\n",))
-    sections = split_sections(lines, headers("A"), filename=filename)
+    sections = split(lines, headers("A"), filename=filename)
     assert [section.filename for section in sections] == [filename] * len(sections)
 
 
@@ -1314,7 +1330,7 @@ def test_split_sections_partitions_file(case: tuple[list[str], list[str], list[i
     @param case The lines of the file, the names of its sections, and the line at which each section starts
     """
     lines, names, starts = case
-    sections = split_sections(lines, headers(*NAMES, containers=("B", "D")))
+    sections = split(lines, headers(*NAMES, containers=("B", "D")))
     assert [s.header.key for s in sections] == names
     assert [s.start for s in sections] == starts
     assert [line for s in sections for line in s.lines] == lines
@@ -1590,3 +1606,62 @@ def test_parse_locates_unexpected_headers_in_problems(position: int) -> None:
     lines.insert(position, header_line("X"))
     with pytest.raises(ParserError, match=re.escape(f"unexpected header 'X' at given.3o:{position + 1}")):
         _ = parse(lines, headers("A", "B", "C"), Eq3Data, filename="given.3o")
+
+
+## An error that EQ3NR reports over several lines, followed by a blank line and a second error
+ERROR_LINES = [
+    " * Error - (EQ3NR/eq3nr) Hybrid Newton-Raphson iteration failed\n",
+    "       after 12 iterations because the code detected that\n",
+    "       iteration was diverging.\n",
+    "\n",
+    " * Error - (EQ3NR/eq3nr) A second error.\n",
+]
+
+## The message of the first error in `ERROR_LINES`
+ERROR_MESSAGE = (
+    "(EQ3NR/eq3nr) Hybrid Newton-Raphson iteration failed after 12 iterations because the code detected that iteration"
+    " was diverging."
+)
+
+
+@pytest.mark.parametrize(
+    ("lines", "index"),
+    [
+        ([" title\n", "\n", *ERROR_LINES], 2),
+        (document((None, ["title\n"]), ("A", ["a\n", "\n", *ERROR_LINES])), 4),
+        ([header_line("A"), "a\n", *ERROR_LINES], 2),
+    ],
+    ids=["in-problem-statement", "before-summary", "in-section-without-summary"],
+)
+@pytest.mark.parametrize(("start", "filename"), [(0, None), (10, Path("given.3o"))], ids=["at-start", "offset"])
+def test_split_sections_reports_errors(lines: list[str], index: int, start: int, filename: Path | None) -> None:
+    """
+    Ensure that `split_sections` returns the first error reported in the lines, located at its first line in the file.
+
+    The message is the error's block of lines, joined by spaces, without the ` * Error - ` prefix. The file name is
+    stored as a `str`, and no closing separator is required after an error.
+
+    @param lines    The lines of the file
+    @param index    The index in `lines` of the first line of the error
+    @param start    The line of the file at which `lines` start, numbered from 0
+    @param filename The file name passed to `split_sections`
+    """
+    error = split_sections(lines, headers("A"), start=start, filename=filename)
+    assert error == ReportedError(
+        msg=ERROR_MESSAGE,
+        filename=None if filename is None else str(filename),
+        linenum=start + index + 1,
+    )
+
+
+def test_parse_reports_errors_of_problems() -> None:
+    """Ensure that `parse` returns the error reported by a problem in its place, and parses the other problems."""
+    lines = list(MULTIPLE_LINES)
+    start = lines.index(reading_problem(2))
+    stop = lines.index(reading_problem(3))
+    lines[start + 1 : stop] = ["title 2\n", "\n", *ERROR_LINES, "\n"]
+    assert parse(lines, headers("A", "B", "C"), Eq3Data, filename="given.3o") == [
+        {},
+        ReportedError(msg=ERROR_MESSAGE, filename="given.3o", linenum=start + 4),
+        {},
+    ]

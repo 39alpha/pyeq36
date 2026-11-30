@@ -9,8 +9,8 @@ import pytest
 from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import AqueousSpecies, Header, Section, parse_eq3, read_aqueous_species
-from tests.parsers.test_parsers_eq3 import DATA_DIR, OUTPUTS, header_text, problem_lines, read_lines
+from eq36.parsers.parsers import AqueousSpecies, Header, Section, read_aqueous_species
+from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, header_text, parse_outputs, problem_lines, read_lines
 
 ## The header of the distribution of aqueous species
 SPECIES_HEADER = "Distribution of Aqueous Solute Species"
@@ -193,13 +193,13 @@ def read_species_table(lines: list[str]) -> list[AqueousSpecies]:
     return species
 
 
-@pytest.mark.parametrize("output", OUTPUTS)
+@pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3_reads_aqueous_species(output: str) -> None:
     """
     Ensure that `parse_eq3` reads the distribution of aqueous species of an EQ3 output.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+    for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
         expected = read_species_table(lines)
         assert_species_match(parsed.aqueous_species, expected)
