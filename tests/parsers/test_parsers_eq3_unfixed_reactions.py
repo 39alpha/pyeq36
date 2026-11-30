@@ -35,11 +35,11 @@ ROW_LINES = [
 
 ## The unfixed reactions in `ROW_LINES`
 REACTIONS = [
-    UnfixedReaction(("HS-", "SO4--"), (-82.36107), (-106.5225)),
-    UnfixedReaction(("Fe+++", "Fe++"), 7.64203, 9.8839),
-    UnfixedReaction(("NO3-", "NH3(aq)"), (-0.0), (-0.0)),
-    UnfixedReaction(("O2(aq)", "O2(g)"), float("nan"), float("nan")),
-    UnfixedReaction(("NO2-", "NH3(aq)"), float("nan"), float("nan")),
+    UnfixedReaction(species=("HS-", "SO4--"), log_qk=-82.36107, affinity=-106.5225),
+    UnfixedReaction(species=("Fe+++", "Fe++"), log_qk=7.64203, affinity=9.8839),
+    UnfixedReaction(species=("NO3-", "NH3(aq)"), log_qk=-0.0, affinity=-0.0),
+    UnfixedReaction(species=("O2(aq)", "O2(g)"), log_qk=float("nan"), affinity=float("nan")),
+    UnfixedReaction(species=("NO2-", "NH3(aq)"), log_qk=float("nan"), affinity=float("nan")),
 ]
 
 ## The row that replaces the table when no reactions are listed (format 1030)
@@ -179,8 +179,8 @@ def read_unfixed_table(lines: list[str]) -> list[UnfixedReaction]:
             break
         name, log_qk, affinity = line.split()
         first, second = name.split("/")
-        values = (float("nan") if value == "N/A" else float(value) for value in (log_qk, affinity))
-        reactions.append(UnfixedReaction((first, second), *values))
+        qk, affinity_value = (float("nan") if value == "N/A" else float(value) for value in (log_qk, affinity))
+        reactions.append(UnfixedReaction(species=(first, second), log_qk=qk, affinity=affinity_value))
     return reactions
 
 

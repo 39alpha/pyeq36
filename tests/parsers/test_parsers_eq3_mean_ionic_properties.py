@@ -86,10 +86,16 @@ ROW_LINES = [
 
 ## The properties in `ROW_LINES`
 PROPERTIES = [
-    IonicProperty(("Ca++", "Cl-"), 0.5050, 0.3864, 0.1186, 1.3139),
-    IonicProperty(("Ca++", "OH-"), (-4.2836), (-1.7195), (-2.5641), 2.7282e-03),
-    IonicProperty(("Na+", "Cl-"), (-10.0342), (-10.0), (-0.0342), 9.2428e-01),
-    IonicProperty(("H+", "SO4--"), (-125.1187), (-1.8668), (-123.2519), 5.5992e-124),
+    IonicProperty(species=("Ca++", "Cl-"), log_activity=0.5050, log_molality=0.3864, log_gamma=0.1186, gamma=1.3139),
+    IonicProperty(
+        species=("Ca++", "OH-"), log_activity=-4.2836, log_molality=-1.7195, log_gamma=-2.5641, gamma=2.7282e-03
+    ),
+    IonicProperty(
+        species=("Na+", "Cl-"), log_activity=-10.0342, log_molality=-10.0, log_gamma=-0.0342, gamma=9.2428e-01
+    ),
+    IonicProperty(
+        species=("H+", "SO4--"), log_activity=-125.1187, log_molality=-1.8668, log_gamma=-123.2519, gamma=5.5992e-124
+    ),
 ]
 
 
@@ -246,8 +252,16 @@ def read_properties_table(lines: list[str], section: MeanIonicSection) -> list[I
             break
         name, *values = line.split()
         cation, anion = name.split("/")
-        floats = (float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values)
-        properties.append(IonicProperty((cation, anion), *floats))
+        log_activity, log_molality, log_gamma, gamma = (float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values)
+        properties.append(
+            IonicProperty(
+                species=(cation, anion),
+                log_activity=log_activity,
+                log_molality=log_molality,
+                log_gamma=log_gamma,
+                gamma=gamma,
+            )
+        )
     return properties
 
 

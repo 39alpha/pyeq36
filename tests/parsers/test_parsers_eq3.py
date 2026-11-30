@@ -209,7 +209,7 @@ def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
     [
         (
             conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n"),
-            Conditions(25.5, 1.0132, None),
+            Conditions(temperature=25.5, pressure=1.0132, reference_curve=None),
         ),
         (
             conditions(
@@ -218,7 +218,11 @@ def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
                 "   Data file reference curve pressure=   1.0132     bars\n",
                 "   Pressure difference=   0.0000     bars\n",
             ),
-            Conditions(25.5, 1.0132, ReferenceCurve(1.0132, 0.0)),
+            Conditions(
+                temperature=25.5,
+                pressure=1.0132,
+                reference_curve=ReferenceCurve(pressure=1.0132, pressure_difference=0.0),
+            ),
         ),
         (
             conditions(
@@ -227,7 +231,11 @@ def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
                 "   Data file reference curve pressure=   1.0132     bars\n",
                 "   Pressure difference=   498.99     bars\n",
             ),
-            Conditions(25.5, 500.0, ReferenceCurve(1.0132, 498.99)),
+            Conditions(
+                temperature=25.5,
+                pressure=500.0,
+                reference_curve=ReferenceCurve(pressure=1.0132, pressure_difference=498.99),
+            ),
         ),
     ],
     ids=["jpres3=0", "jpres3=1", "jpres3=2"],
@@ -308,7 +316,10 @@ def test_read_prolog_after_subsections() -> None:
     ]
     section = Section(Header(pattern="_prolog_"), 0, lines, header_text="_prolog_")
     output = read_prolog(section)
-    assert_conditions_match(cast("Conditions", output.get("conditions")), Conditions(25.5, 1.0132, None))
+    assert_conditions_match(
+        cast("Conditions", output.get("conditions")),
+        Conditions(temperature=25.5, pressure=1.0132, reference_curve=None),
+    )
 
 
 def test_read_prolog_without_conditions() -> None:
@@ -474,11 +485,11 @@ def expected_elements(composition: Composition, layout: str) -> list[Element]:
     density = layout == "density"
     return [
         Element(
-            name,
-            float(mg_kg),
-            float(molality),
-            float(mg_l) if density else None,
-            float(molarity) if density else None,
+            name=name,
+            mass_fraction=float(mg_kg),
+            molality=float(molality),
+            concentration=float(mg_l) if density else None,
+            molarity=float(molarity) if density else None,
         )
         for name, (mg_l, mg_kg, molarity, molality) in zip(composition.names, ROW_VALUES, strict=True)
     ]
@@ -763,7 +774,13 @@ def read_composition_table(lines: list[str], composition: Composition) -> list[E
         name, values = fields[: -len(columns)], fields[-len(columns) :]
         row = {column: float(value) for column, value in zip(columns, values, strict=True)}
         elements.append(
-            Element(" ".join(name), row["mg/kg.sol"], row["Molality"], row.get("mg/L"), row.get("Molarity"))
+            Element(
+                name=" ".join(name),
+                mass_fraction=row["mg/kg.sol"],
+                molality=row["Molality"],
+                concentration=row.get("mg/L"),
+                molarity=row.get("Molarity"),
+            )
         )
     return elements
 

@@ -26,7 +26,7 @@ COLUMN_LINES = [
 DEFAULT_LINE = " DEFAULT                              0.666    9.7819E+00    -0.700    15.359\n"
 
 ## The default redox state in `DEFAULT_LINE`
-DEFAULT = RedoxReaction("DEFAULT", 0.666, 9.7819, (-0.7), 15.359)
+DEFAULT = RedoxReaction(couple="DEFAULT", Eh=0.666, pe=9.7819, log_fo2=-0.7, Ah=15.359)
 
 ## Rows of redox couples, as `prtrdx` writes them (format 1020), including negative values
 COUPLE_LINES = [
@@ -37,9 +37,9 @@ COUPLE_LINES = [
 
 ## The redox couples in `COUPLE_LINES`
 COUPLES = [
-    RedoxReaction(("NO3-", "NH3(aq)"), 0.373, 6.6486, (-29.23), 8.599),
-    RedoxReaction(("O2(aq)", "H2O"), 0.732, 12.377, (-0.734), 16.885),
-    RedoxReaction(("SO4--", "HS-"), (-0.215), (-3.6342), (-72.511), (-4.958)),
+    RedoxReaction(couple=("NO3-", "NH3(aq)"), Eh=0.373, pe=6.6486, log_fo2=-29.23, Ah=8.599),
+    RedoxReaction(couple=("O2(aq)", "H2O"), Eh=0.732, pe=12.377, log_fo2=-0.734, Ah=16.885),
+    RedoxReaction(couple=("SO4--", "HS-"), Eh=-0.215, pe=-3.6342, log_fo2=-72.511, Ah=-4.958),
 ]
 
 ## The note that follows the table (format 1030)
@@ -181,7 +181,8 @@ def read_redox_table(lines: list[str]) -> list[RedoxReaction]:
         if name != "DEFAULT":
             first, second = name.split("/")
             couple = (first, second)
-        reactions.append(RedoxReaction(couple, *(float(value) for value in values)))
+        eh, pe, log_fo2, ah = (float(value) for value in values)
+        reactions.append(RedoxReaction(couple=couple, Eh=eh, pe=pe, log_fo2=log_fo2, Ah=ah))
     return reactions
 
 

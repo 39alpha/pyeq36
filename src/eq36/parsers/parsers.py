@@ -111,7 +111,7 @@ class Value:
     unit: str | None
 
 
-class Element(msgspec.Struct, frozen=True, omit_defaults=True):
+class Element(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """An element."""
 
     name: str
@@ -121,7 +121,7 @@ class Element(msgspec.Struct, frozen=True, omit_defaults=True):
     molarity: float | None = None
 
 
-class RedoxProperties(msgspec.Struct, frozen=True, omit_defaults=True):
+class RedoxProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A set of redox properties on a given pH scale."""
 
     scale: str
@@ -131,14 +131,14 @@ class RedoxProperties(msgspec.Struct, frozen=True, omit_defaults=True):
     Ah: float | None = None
 
 
-class ReferenceCurve(msgspec.Struct, frozen=True, omit_defaults=True):
+class ReferenceCurve(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """Reference curve pressure."""
 
     pressure: float
     pressure_difference: float
 
 
-class Conditions(msgspec.Struct, frozen=True, omit_defaults=True):
+class Conditions(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """Physical conditions."""
 
     temperature: float
@@ -146,14 +146,14 @@ class Conditions(msgspec.Struct, frozen=True, omit_defaults=True):
     reference_curve: ReferenceCurve | None = None
 
 
-class OxygenFugacity(msgspec.Struct, frozen=True, omit_defaults=True):
+class OxygenFugacity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """Oxygen fugacity."""
 
     fo2: float
     log_fo2: float
 
 
-class VolumetricProperties(msgspec.Struct, frozen=True, omit_defaults=True):
+class VolumetricProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """Density-dependent properties."""
 
     volume: float
@@ -165,7 +165,7 @@ class VolumetricProperties(msgspec.Struct, frozen=True, omit_defaults=True):
     molality_over_molarity: float
 
 
-class AqueousProperties(msgspec.Struct, frozen=True, omit_defaults=True):
+class AqueousProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """Water properties."""
 
     activity_water: float
@@ -191,7 +191,7 @@ class AqueousProperties(msgspec.Struct, frozen=True, omit_defaults=True):
     volumetric_properties: VolumetricProperties | None = None
 
 
-class Alkalinity(msgspec.Struct, frozen=True, omit_defaults=True):
+class Alkalinity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """Alkalinity."""
 
     eq_per_kg_h2o: float
@@ -202,7 +202,7 @@ class Alkalinity(msgspec.Struct, frozen=True, omit_defaults=True):
     mg_per_l_hco3: float | None = None
 
 
-class ElectricalBalanceTotals(msgspec.Struct, frozen=True, omit_defaults=True):
+class ElectricalBalanceTotals(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """Electrical balance totals."""
 
     cations: float
@@ -212,7 +212,7 @@ class ElectricalBalanceTotals(msgspec.Struct, frozen=True, omit_defaults=True):
     charge_imbalance: float
 
 
-class AqueousSpecies(msgspec.Struct, frozen=True, omit_defaults=True):
+class AqueousSpecies(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """An aqueous species."""
 
     name: str
@@ -222,7 +222,7 @@ class AqueousSpecies(msgspec.Struct, frozen=True, omit_defaults=True):
     log_activity: float
 
 
-class IonicProperty(msgspec.Struct, frozen=True, omit_defaults=True):
+class IonicProperty(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """An ionic property."""
 
     species: tuple[str, str]
@@ -232,7 +232,7 @@ class IonicProperty(msgspec.Struct, frozen=True, omit_defaults=True):
     gamma: float
 
 
-class RedoxReaction(msgspec.Struct, frozen=True, omit_defaults=True):
+class RedoxReaction(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A redox reaction."""
 
     couple: str | tuple[str, str]
@@ -242,7 +242,7 @@ class RedoxReaction(msgspec.Struct, frozen=True, omit_defaults=True):
     Ah: float
 
 
-class UnfixedReaction(msgspec.Struct, frozen=True, omit_defaults=True):
+class UnfixedReaction(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """An unfixed reaction."""
 
     species: tuple[str, str]
@@ -258,7 +258,7 @@ class SaturationState(str, Enum):
     SUPERSATURATED = "SSATD"
 
 
-class PureSolidSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
+class PureSolidSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A pure solid."""
 
     name: str
@@ -267,7 +267,7 @@ class PureSolidSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
     saturation_state: SaturationState
 
 
-class PureLiquidSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
+class PureLiquidSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A pure liquid."""
 
     name: str
@@ -276,7 +276,7 @@ class PureLiquidSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
     saturation_state: SaturationState
 
 
-class IonExchangerSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
+class IonExchangerSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A pure liquid."""
 
     name: str
@@ -285,7 +285,7 @@ class IonExchangerSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
     saturation_state: SaturationState
 
 
-class EndMemberSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
+class EndMemberSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """An End Member."""
 
     name: str
@@ -298,7 +298,7 @@ class EndMemberSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
     saturation_state: SaturationState
 
 
-class SolidSolutionSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
+class SolidSolutionSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A solid solution."""
 
     name: str
@@ -309,7 +309,7 @@ class SolidSolutionSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
     saturation_state: SaturationState
 
 
-class Fugacity(msgspec.Struct, frozen=True, omit_defaults=True):
+class Fugacity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A gas."""
 
     name: str
@@ -345,7 +345,7 @@ class Eq3Data(TypedDict, closed=True, total=False):
     fugacities: list[Fugacity]
 
 
-class Eq3Output(msgspec.Struct, frozen=True, omit_defaults=True):
+class Eq3Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The output of Eq3."""
 
     conditions: Conditions

@@ -40,7 +40,7 @@ from tests.parsers.test_parsers_eq3 import (
 SENSIBLE = COMPOSITIONS["sensible_composition"]
 
 ## The oxygen fugacity in `OXYGEN_LINES`
-OXYGEN = OxygenFugacity(2.60827e-37, (-36.584))
+OXYGEN = OxygenFugacity(fo2=2.60827e-37, log_fo2=-36.584)
 
 ## The volumetric properties in `VOLUME_LINES` and `DENSITY_LINES`
 VOLUMETRIC = VolumetricProperties(

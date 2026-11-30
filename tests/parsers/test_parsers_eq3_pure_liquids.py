@@ -34,10 +34,16 @@ ROW_LINES = [
 
 ## The saturation states in `ROW_LINES`
 LIQUIDS = [
-    PureLiquidSaturation("H2O", (-0.0), (-0.0), SaturationState.SATURATED),
-    PureLiquidSaturation("Hg(l)", (-0.00569), (-0.00778), SaturationState.UNDERSATURATED),
-    PureLiquidSaturation("Br2(l)", 0.52731, 0.71933, SaturationState.SUPERSATURATED),
-    PureLiquidSaturation("Ga(l)", (-757.80781), float("nan"), SaturationState.UNDERSATURATED),
+    PureLiquidSaturation(name="H2O", log_qk=-0.0, affinity=-0.0, saturation_state=SaturationState.SATURATED),
+    PureLiquidSaturation(
+        name="Hg(l)", log_qk=-0.00569, affinity=-0.00778, saturation_state=SaturationState.UNDERSATURATED
+    ),
+    PureLiquidSaturation(
+        name="Br2(l)", log_qk=0.52731, affinity=0.71933, saturation_state=SaturationState.SUPERSATURATED
+    ),
+    PureLiquidSaturation(
+        name="Ga(l)", log_qk=-757.80781, affinity=float("nan"), saturation_state=SaturationState.UNDERSATURATED
+    ),
 ]
 
 
@@ -185,7 +191,7 @@ def read_liquids_table(lines: list[str]) -> list[PureLiquidSaturation] | None:
             tokens = tokens[:-1]
         name, log_qk, affinity = tokens
         qk, affinity_value = (float("nan") if "*" in value else float(value) for value in (log_qk, affinity))
-        liquids.append(PureLiquidSaturation(name, qk, affinity_value, state))
+        liquids.append(PureLiquidSaturation(name=name, log_qk=qk, affinity=affinity_value, saturation_state=state))
     return liquids
 
 

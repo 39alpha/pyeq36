@@ -35,11 +35,17 @@ ROW_LINES = [
 
 ## The saturation states in `ROW_LINES`
 EXCHANGERS = [
-    IonExchangerSaturation("Exchanger 1", (-0.0), (-0.0), SaturationState.SATURATED),
-    IonExchangerSaturation("Exchanger 2", 0.0, 0.0, SaturationState.SATURATED),
-    IonExchangerSaturation("Exchanger 3", (-0.00569), (-0.00778), SaturationState.UNDERSATURATED),
-    IonExchangerSaturation("Exchanger 4", 0.52731, 0.71933, SaturationState.SUPERSATURATED),
-    IonExchangerSaturation("Exchanger 5", (-757.80781), float("nan"), SaturationState.UNDERSATURATED),
+    IonExchangerSaturation(name="Exchanger 1", log_qk=-0.0, affinity=-0.0, saturation_state=SaturationState.SATURATED),
+    IonExchangerSaturation(name="Exchanger 2", log_qk=0.0, affinity=0.0, saturation_state=SaturationState.SATURATED),
+    IonExchangerSaturation(
+        name="Exchanger 3", log_qk=-0.00569, affinity=-0.00778, saturation_state=SaturationState.UNDERSATURATED
+    ),
+    IonExchangerSaturation(
+        name="Exchanger 4", log_qk=0.52731, affinity=0.71933, saturation_state=SaturationState.SUPERSATURATED
+    ),
+    IonExchangerSaturation(
+        name="Exchanger 5", log_qk=-757.80781, affinity=float("nan"), saturation_state=SaturationState.UNDERSATURATED
+    ),
 ]
 
 
@@ -172,7 +178,9 @@ def read_exchangers_table(lines: list[str]) -> list[IonExchangerSaturation] | No
             tokens = tokens[:-1]
         *name, log_qk, affinity = tokens
         qk, affinity_value = (float("nan") if "*" in value else float(value) for value in (log_qk, affinity))
-        exchangers.append(IonExchangerSaturation(" ".join(name), qk, affinity_value, state))
+        exchangers.append(
+            IonExchangerSaturation(name=" ".join(name), log_qk=qk, affinity=affinity_value, saturation_state=state)
+        )
     return exchangers
 
 

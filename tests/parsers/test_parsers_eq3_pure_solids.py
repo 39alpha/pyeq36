@@ -38,10 +38,16 @@ ROW_LINES = [
 
 ## The saturation states in `ROW_LINES`
 SOLIDS = [
-    PureSolidSaturation("Albite", (-1.23456), (-1.6842), SaturationState.UNDERSATURATED),
-    PureSolidSaturation("Calcite", 0.00012, 0.00016, SaturationState.SATURATED),
-    PureSolidSaturation("Quartz", 0.52731, 0.71933, SaturationState.SUPERSATURATED),
-    PureSolidSaturation("antigorite", (-757.80781), float("nan"), SaturationState.UNDERSATURATED),
+    PureSolidSaturation(
+        name="Albite", log_qk=-1.23456, affinity=-1.6842, saturation_state=SaturationState.UNDERSATURATED
+    ),
+    PureSolidSaturation(name="Calcite", log_qk=0.00012, affinity=0.00016, saturation_state=SaturationState.SATURATED),
+    PureSolidSaturation(
+        name="Quartz", log_qk=0.52731, affinity=0.71933, saturation_state=SaturationState.SUPERSATURATED
+    ),
+    PureSolidSaturation(
+        name="antigorite", log_qk=-757.80781, affinity=float("nan"), saturation_state=SaturationState.UNDERSATURATED
+    ),
 ]
 
 ## The row that replaces the table when no phases are listed (format 1040)
@@ -194,7 +200,7 @@ def read_solids_table(lines: list[str]) -> list[PureSolidSaturation] | None:
             tokens = tokens[:-1]
         name, log_qk, affinity = tokens
         qk, affinity_value = (float("nan") if "*" in value else float(value) for value in (log_qk, affinity))
-        solids.append(PureSolidSaturation(name, qk, affinity_value, state))
+        solids.append(PureSolidSaturation(name=name, log_qk=qk, affinity=affinity_value, saturation_state=state))
     return solids
 
 

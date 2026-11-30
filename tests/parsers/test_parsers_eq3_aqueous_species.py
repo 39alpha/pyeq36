@@ -34,11 +34,15 @@ ROW_LINES = [
 
 ## The species in `ROW_LINES`
 SPECIES = [
-    AqueousSpecies("Na+", 5.6662e-03, (-2.2467), (-0.0390), (-2.2857)),
-    AqueousSpecies("B(OH)3(aq)", 4.4326e-02, (-1.3533), 0.0, (-1.3533)),
-    AqueousSpecies("S4-2", 4.4612e-262, (-261.3505), (-0.2320), (-261.5826)),
-    AqueousSpecies("S5-2", 7.4327e-320, (-319.1289), (-0.2320), (-319.3609)),
-    AqueousSpecies("O2(g)", 0.0, (-99999.0), 0.0, (-3.0)),
+    AqueousSpecies(name="Na+", molality=5.6662e-03, log_molality=-2.2467, log_gamma=-0.0390, log_activity=-2.2857),
+    AqueousSpecies(name="B(OH)3(aq)", molality=4.4326e-02, log_molality=-1.3533, log_gamma=0.0, log_activity=-1.3533),
+    AqueousSpecies(
+        name="S4-2", molality=4.4612e-262, log_molality=-261.3505, log_gamma=-0.2320, log_activity=-261.5826
+    ),
+    AqueousSpecies(
+        name="S5-2", molality=7.4327e-320, log_molality=-319.1289, log_gamma=-0.2320, log_activity=-319.3609
+    ),
+    AqueousSpecies(name="O2(g)", molality=0.0, log_molality=-99999.0, log_gamma=0.0, log_activity=-3.0),
 ]
 
 ## The note that follows the table when species are cut off (format 1030)
@@ -170,7 +174,18 @@ def read_species_table(lines: list[str]) -> list[AqueousSpecies]:
         if not line.strip():
             break
         name, *values = line.split()
-        species.append(AqueousSpecies(name, *(float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values)))
+        molality, log_molality, log_gamma, log_activity = (
+            float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values
+        )
+        species.append(
+            AqueousSpecies(
+                name=name,
+                molality=molality,
+                log_molality=log_molality,
+                log_gamma=log_gamma,
+                log_activity=log_activity,
+            )
+        )
     return species
 
 
