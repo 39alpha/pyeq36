@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import re
-from dataclasses import fields
 from typing import cast
 
 import pytest
+from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import Header, RedoxReaction, Section, parse_eq3, read_redox_reactions
@@ -192,7 +192,7 @@ def test_parse_eq3_reads_redox_reactions(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
-    reactions = cast("list[RedoxReaction]", parsed["redox_reactions"])
+    parsed = parse_eq3(DATA_DIR / output)
+    reactions = parsed.redox_reactions
     assert reactions[0].couple == "DEFAULT"
     assert_reactions_match(reactions, read_redox_table(read_lines(output)))

@@ -10,11 +10,11 @@ import pytest
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
-    EndMember,
+    EndMemberSaturation,
     Header,
     SaturationState,
     Section,
-    SolidSolution,
+    SolidSolutionSaturation,
     parse_eq3,
     read_solid_solution_saturations,
 )
@@ -133,7 +133,9 @@ PLAGIOCLASE_LINES = block(
 BLOCK_LINES = [BIOTITE_LINES, FELDSPAR_LINES, PLAGIOCLASE_LINES]
 
 
-def end_member(name: str, values: tuple[float, float, float, float, float, float], state: SaturationState) -> EndMember:
+def end_member(
+    name: str, values: tuple[float, float, float, float, float, float], state: SaturationState
+) -> EndMemberSaturation:
     """
     Build an end member.
 
@@ -144,7 +146,7 @@ def end_member(name: str, values: tuple[float, float, float, float, float, float
     @return The end member
     """
     x, log_x, log_lambda, log_activity, log_qk, affinity = map(float, values)
-    return EndMember(
+    return EndMemberSaturation(
         name=name,
         x=x,
         log_x=log_x,
@@ -160,7 +162,7 @@ U, S, SS = SaturationState.UNDERSATURATED, SaturationState.SATURATED, Saturation
 
 ## The solid solutions in `BLOCK_LINES`
 SOLID_SOLUTIONS = [
-    SolidSolution(
+    SolidSolutionSaturation(
         name="biotite-ss",
         model="Ideal solution",
         log_qk=(-58.3379),
@@ -171,7 +173,7 @@ SOLID_SOLUTIONS = [
         ],
         saturation_state=U,
     ),
-    SolidSolution(
+    SolidSolutionSaturation(
         name="feld_bin_marg2-ss",
         model="Binary, cubic Maclaurin (P,T)",
         log_qk=(-26.8535),
@@ -182,7 +184,7 @@ SOLID_SOLUTIONS = [
         ],
         saturation_state=U,
     ),
-    SolidSolution(
+    SolidSolutionSaturation(
         name="plagioclase_ternary_regular-ss",
         model="Ternary, regular",
         log_qk=0.0,
@@ -230,7 +232,9 @@ def solid_solutions_section(*lines: str) -> Section:
     return Section(header, 100, [header_text(SOLID_SOLUTIONS_HEADER), *lines], header_text=SOLID_SOLUTIONS_HEADER)
 
 
-def assert_solid_solutions_match(solid_solutions: list[SolidSolution], expected: list[SolidSolution]) -> None:
+def assert_solid_solutions_match(
+    solid_solutions: list[SolidSolutionSaturation], expected: list[SolidSolutionSaturation]
+) -> None:
     """
     Assert that solid solutions match the expected solid solutions, in order, to a relative tolerance of `1e-12`.
 
@@ -240,7 +244,7 @@ def assert_solid_solutions_match(solid_solutions: list[SolidSolution], expected:
     @param expected        The expected solid solutions
     """
 
-    def summary(solution: SolidSolution) -> tuple[object, ...]:
+    def summary(solution: SolidSolutionSaturation) -> tuple[object, ...]:
         members = [(member.name, member.saturation_state) for member in solution.end_members]
         return (solution.name, solution.model, solution.saturation_state, members)
 
@@ -278,8 +282,11 @@ def test_read_solid_solution_saturations(trailing: int) -> None:
     lines = [*LEADING_LINES, *(line for lines in BLOCK_LINES for line in lines)]
     lines = lines[: len(lines) - 2 + trailing]
     output = read_solid_solution_saturations(solid_solutions_section(*lines))
-    assert list(output) == ["solid_solutions"]
-    assert_solid_solutions_match(cast("list[SolidSolution]", output.get("solid_solutions")), SOLID_SOLUTIONS)
+    assert list(output) == ["hypothetical_solid_solution_saturation_states"]
+    assert_solid_solutions_match(
+        cast("list[SolidSolutionSaturation]", output.get("hypothetical_solid_solution_saturation_states")),
+        SOLID_SOLUTIONS,
+    )
 
 
 @pytest.mark.parametrize("model", MODELS)
@@ -291,7 +298,12 @@ def test_read_solid_solution_saturations_keeps_whole_model(model: str) -> None:
     """
     lines = [subheader("biotite-ss"), "\n", f"   {model}\n", *BIOTITE_LINES[3:]]
     output = read_solid_solution_saturations(solid_solutions_section(*LEADING_LINES, *lines))
-    assert [solution.model for solution in cast("list[SolidSolution]", output.get("solid_solutions"))] == [model]
+    assert [
+        solution.model
+        for solution in cast(
+            "list[SolidSolutionSaturation]", output.get("hypothetical_solid_solution_saturation_states")
+        )
+    ] == [model]
 
 
 @pytest.mark.parametrize("trailing", [["\n"], []], ids=["with-trailing-lines", "at-section-end"])
@@ -302,7 +314,7 @@ def test_read_solid_solution_saturations_of_none(trailing: list[str]) -> None:
     @param trailing The lines that follow the row
     """
     section = solid_solutions_section("\n", NONE_LINE, *trailing)
-    assert read_solid_solution_saturations(section) == {"solid_solutions": []}
+    assert read_solid_solution_saturations(section) == {"hypothetical_solid_solution_saturation_states": []}
 
 
 @pytest.mark.parametrize("lines", [[], LEADING_LINES], ids=["header-only", "blank-lines-only"])
@@ -323,7 +335,9 @@ def test_read_solid_solution_saturations_of_warnings_only() -> None:
     `scripx` writes a warning, but no header, in place of each solid solution whose calculation failed.
     """
     lines = [*LEADING_LINES, *warning_lines("biotite-ss"), *warning_lines("olivine-ss"), "\n"]
-    assert read_solid_solution_saturations(solid_solutions_section(*lines)) == {"solid_solutions": []}
+    assert read_solid_solution_saturations(solid_solutions_section(*lines)) == {
+        "hypothetical_solid_solution_saturation_states": []
+    }
 
 
 def test_read_solid_solution_saturations_skips_warnings() -> None:
@@ -344,7 +358,10 @@ def test_read_solid_solution_saturations_skips_warnings() -> None:
         *warning_lines("epidote-ss"),
     ]
     output = read_solid_solution_saturations(solid_solutions_section(*lines))
-    assert_solid_solutions_match(cast("list[SolidSolution]", output.get("solid_solutions")), SOLID_SOLUTIONS)
+    assert_solid_solutions_match(
+        cast("list[SolidSolutionSaturation]", output.get("hypothetical_solid_solution_saturation_states")),
+        SOLID_SOLUTIONS,
+    )
 
 
 ## The ways a solid solution can be malformed: its lines, and the error, without its location, at its header
@@ -435,7 +452,7 @@ def rows_after(lines: list[str], suffix: str) -> list[str]:
     return lines[start:stop]
 
 
-def read_solid_solution_block(name: str, lines: list[str]) -> SolidSolution:
+def read_solid_solution_block(name: str, lines: list[str]) -> SolidSolutionSaturation:
     """
     Read a solid solution of an EQ3 output independently of the parser.
 
@@ -453,14 +470,14 @@ def read_solid_solution_block(name: str, lines: list[str]) -> SolidSolution:
             tokens = tokens[:-1]
         saturations.append((" ".join(tokens[:-2]), [as_float(value) for value in tokens[-2:]], state))
     (_, (log_qk, affinity), state), *member_saturations = saturations
-    members: list[EndMember] = []
+    members: list[EndMemberSaturation] = []
     for row, (_, (member_qk, member_affinity), member_state) in zip(
         rows_after(lines, "Log activity"), member_saturations, strict=True
     ):
         member, *values = row.rsplit(maxsplit=4)
         x, log_x, log_lambda, log_activity = (as_float(value) for value in values)
         members.append(
-            EndMember(
+            EndMemberSaturation(
                 name=member.strip(),
                 x=x,
                 log_x=log_x,
@@ -471,12 +488,12 @@ def read_solid_solution_block(name: str, lines: list[str]) -> SolidSolution:
                 saturation_state=member_state,
             )
         )
-    return SolidSolution(
+    return SolidSolutionSaturation(
         name=name, model=model, log_qk=log_qk, affinity=affinity, end_members=members, saturation_state=state
     )
 
 
-def read_solid_solutions_table(lines: list[str]) -> list[SolidSolution] | None:
+def read_solid_solutions_table(lines: list[str]) -> list[SolidSolutionSaturation] | None:
     """
     Read the saturation states of hypothetical solid solutions of an EQ3 output independently of the parser.
 
@@ -507,9 +524,11 @@ def test_parse_eq3_reads_hypothetical_solid_solutions(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    parsed = parse_eq3(DATA_DIR / output)
     expected = read_solid_solutions_table(read_lines(output))
     if expected is None:
-        assert "solid_solutions" not in parsed
+        assert parsed.hypothetical_solid_solution_saturation_states is None
     else:
-        assert_solid_solutions_match(cast("list[SolidSolution]", parsed["solid_solutions"]), expected)
+        assert_solid_solutions_match(
+            cast("list[SolidSolutionSaturation]", parsed.hypothetical_solid_solution_saturation_states), expected
+        )

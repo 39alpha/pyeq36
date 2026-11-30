@@ -83,8 +83,8 @@ def test_read_pure_liquids(trailing: list[str]) -> None:
     @param trailing The lines that follow the table
     """
     output = read_pure_liquids(liquids_section(*COLUMN_LINES, *ROW_LINES, *trailing))
-    assert list(output) == ["liquids"]
-    liquids = cast("list[PureLiquidSaturation]", output.get("liquids"))
+    assert list(output) == ["pure_liquids_saturation_states"]
+    liquids = cast("list[PureLiquidSaturation]", output.get("pure_liquids_saturation_states"))
     assert_liquids_match(liquids, LIQUIDS)
     assert math.copysign(1.0, liquids[0].affinity) == -1.0
 
@@ -96,7 +96,9 @@ def test_read_pure_liquids_of_none(trailing: list[str]) -> None:
 
     @param trailing The lines that follow the table
     """
-    assert read_pure_liquids(liquids_section(*COLUMN_LINES, NONE_LINE, *trailing)) == {"liquids": []}
+    assert read_pure_liquids(liquids_section(*COLUMN_LINES, NONE_LINE, *trailing)) == {
+        "pure_liquids_saturation_states": []
+    }
 
 
 @pytest.mark.parametrize(
@@ -125,8 +127,8 @@ def test_read_pure_liquids_skips_blank_lines_after_column_header(blanks: int) ->
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
     output = read_pure_liquids(liquids_section(*head, *ROW_LINES, *NOTE_LINES))
-    assert_liquids_match(cast("list[PureLiquidSaturation]", output.get("liquids")), LIQUIDS)
-    assert read_pure_liquids(liquids_section(*head, NONE_LINE, *NOTE_LINES)) == {"liquids": []}
+    assert_liquids_match(cast("list[PureLiquidSaturation]", output.get("pure_liquids_saturation_states")), LIQUIDS)
+    assert read_pure_liquids(liquids_section(*head, NONE_LINE, *NOTE_LINES)) == {"pure_liquids_saturation_states": []}
 
 
 @pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])
@@ -137,7 +139,7 @@ def test_read_pure_liquids_of_cut_off_note(blanks: int) -> None:
     @param blanks The number of blank lines between the column header and the note
     """
     lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *NOTE_LINES[1:]]
-    assert read_pure_liquids(liquids_section(*lines)) == {"liquids": []}
+    assert read_pure_liquids(liquids_section(*lines)) == {"pure_liquids_saturation_states": []}
 
 
 @pytest.mark.parametrize("row", range(len(ROW_LINES)))
@@ -194,9 +196,9 @@ def test_parse_eq3_reads_pure_liquids(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    parsed = parse_eq3(DATA_DIR / output)
     expected = read_liquids_table(read_lines(output))
     if expected is None:
-        assert "liquids" not in parsed
+        assert parsed.pure_liquids_saturation_states is None
     else:
-        assert_liquids_match(cast("list[PureLiquidSaturation]", parsed["liquids"]), expected)
+        assert_liquids_match(cast("list[PureLiquidSaturation]", parsed.pure_liquids_saturation_states), expected)

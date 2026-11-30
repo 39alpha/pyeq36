@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import re
-from dataclasses import fields, replace
 from typing import cast
 
 import pytest
+from msgspec.structs import fields, replace
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
@@ -252,10 +252,10 @@ def test_parse_eq3_reads_aqueous_properties(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    parsed = parse_eq3(DATA_DIR / output)
     expected = read_properties_lines(read_lines(output))
-    oxygen = cast("OxygenFugacity | None", parsed["oxygen_fugacity"])
-    aqueous = cast("AqueousProperties", parsed["aqueous_properties"])
+    oxygen = parsed.oxygen_fugacity
+    aqueous = parsed.aqueous_properties
     volumetric = aqueous.volumetric_properties
     got: dict[str, float] = {}
     for source in (oxygen, aqueous, volumetric):

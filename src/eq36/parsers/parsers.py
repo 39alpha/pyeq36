@@ -9,6 +9,7 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeAlias
 
+import msgspec
 from typing_extensions import TypedDict
 
 from eq36.parsers.exceptions import ParserError
@@ -47,35 +48,13 @@ def field_as_float(field: str) -> float:
     raise ParserError(msg)
 
 
-@dataclass(frozen=True, slots=True)
-class Element:
-    """An element."""
-
-    name: str
-    concentration: float | None
-    mass_fraction: float
-    molarity: float | None
-    molality: float
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RedoxProperties:
-    """A set of redox properties on a given pH scale."""
-
-    scale: str
-    ph: float
-    Eh: float | None
-    pe: float | None
-    Ah: float | None
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Header:
     """A known header."""
 
     pattern: str | re.Pattern[str] | list[str] | list[re.Pattern[str]]
     is_container: bool = False
-    handler: Callable[[Section], Eq3Output] | None = None
+    handler: Callable[[Section], Eq3Data] | None = None
 
     @property
     def key(self) -> str:
@@ -107,7 +86,7 @@ class Section:
     ## The captured header pattern
     header_text: str
 
-    def parse(self) -> Eq3Output | None:
+    def parse(self) -> Eq3Data | None:
         """Parse the section with the header's handler if one exists."""
         if self.header.handler is not None:
             return self.header.handler(self)
@@ -122,6 +101,276 @@ class Property:
     key: str
     name: str
     units: list[str] | None = None
+
+
+@dataclass(frozen=True, slots=False)
+class Value:
+    """A value."""
+
+    key: str
+    unit: str | None
+
+
+class Element(msgspec.Struct, frozen=True, omit_defaults=True):
+    """An element."""
+
+    name: str
+    mass_fraction: float
+    molality: float
+    concentration: float | None = None
+    molarity: float | None = None
+
+
+class RedoxProperties(msgspec.Struct, frozen=True, omit_defaults=True):
+    """A set of redox properties on a given pH scale."""
+
+    scale: str
+    ph: float
+    Eh: float | None = None
+    pe: float | None = None
+    Ah: float | None = None
+
+
+class ReferenceCurve(msgspec.Struct, frozen=True, omit_defaults=True):
+    """Reference curve pressure."""
+
+    pressure: float
+    pressure_difference: float
+
+
+class Conditions(msgspec.Struct, frozen=True, omit_defaults=True):
+    """Physical conditions."""
+
+    temperature: float
+    pressure: float
+    reference_curve: ReferenceCurve | None = None
+
+
+class OxygenFugacity(msgspec.Struct, frozen=True, omit_defaults=True):
+    """Oxygen fugacity."""
+
+    fo2: float
+    log_fo2: float
+
+
+class VolumetricProperties(msgspec.Struct, frozen=True, omit_defaults=True):
+    """Density-dependent properties."""
+
+    volume: float
+    density_g_ml: float
+    density_g_l: float
+    tds_mg_l: float
+    tds_g_l: float
+    molarity_over_molality: float
+    molality_over_molarity: float
+
+
+class AqueousProperties(msgspec.Struct, frozen=True, omit_defaults=True):
+    """Water properties."""
+
+    activity_water: float
+    log_activity_water: float
+    mole_fraction_water: float
+    log_mole_fraction_water: float
+    activity_coefficient_water: float
+    log_activity_coefficient_water: float
+    osmotic_coefficient: float
+    stoichiometric_osmotic_coefficient: float
+    sum_of_molalities: float
+    sum_of_stoichiometric_molalities: float
+    ionic_strength: float
+    stoichiometric_ionic_strength: float
+    ionic_asymmetry: float
+    stoichiometric_ionic_asymmetry: float
+    solvent_mass: float
+    solute_mass: float
+    solution_mass: float
+    solvent_fraction: float
+    solute_fraction: float
+    tds_mg_kg: float
+    volumetric_properties: VolumetricProperties | None = None
+
+
+class Alkalinity(msgspec.Struct, frozen=True, omit_defaults=True):
+    """Alkalinity."""
+
+    eq_per_kg_h2o: float
+    mg_per_kg_sol_caco3: float
+    mg_per_kg_sol_hco3: float
+    eq_per_l: float | None = None
+    mg_per_l_caco3: float | None = None
+    mg_per_l_hco3: float | None = None
+
+
+class ElectricalBalanceTotals(msgspec.Struct, frozen=True, omit_defaults=True):
+    """Electrical balance totals."""
+
+    cations: float
+    anions: float
+    total_charge: float
+    mean_charge: float
+    charge_imbalance: float
+
+
+class AqueousSpecies(msgspec.Struct, frozen=True, omit_defaults=True):
+    """An aqueous species."""
+
+    name: str
+    molality: float
+    log_molality: float
+    log_gamma: float
+    log_activity: float
+
+
+class IonicProperty(msgspec.Struct, frozen=True, omit_defaults=True):
+    """An ionic property."""
+
+    species: tuple[str, str]
+    log_activity: float
+    log_molality: float
+    log_gamma: float
+    gamma: float
+
+
+class RedoxReaction(msgspec.Struct, frozen=True, omit_defaults=True):
+    """A redox reaction."""
+
+    couple: str | tuple[str, str]
+    Eh: float
+    pe: float
+    log_fo2: float
+    Ah: float
+
+
+class UnfixedReaction(msgspec.Struct, frozen=True, omit_defaults=True):
+    """An unfixed reaction."""
+
+    species: tuple[str, str]
+    log_qk: float
+    affinity: float
+
+
+class SaturationState(str, Enum):
+    """A saturation state."""
+
+    UNDERSATURATED = "USATD"
+    SATURATED = "SATD"
+    SUPERSATURATED = "SSATD"
+
+
+class PureSolidSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
+    """A pure solid."""
+
+    name: str
+    log_qk: float
+    affinity: float
+    saturation_state: SaturationState
+
+
+class PureLiquidSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
+    """A pure liquid."""
+
+    name: str
+    log_qk: float
+    affinity: float
+    saturation_state: SaturationState
+
+
+class IonExchangerSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
+    """A pure liquid."""
+
+    name: str
+    log_qk: float
+    affinity: float
+    saturation_state: SaturationState
+
+
+class EndMemberSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
+    """An End Member."""
+
+    name: str
+    x: float
+    log_x: float
+    log_lambda: float
+    log_activity: float
+    log_qk: float
+    affinity: float
+    saturation_state: SaturationState
+
+
+class SolidSolutionSaturation(msgspec.Struct, frozen=True, omit_defaults=True):
+    """A solid solution."""
+
+    name: str
+    model: str
+    log_qk: float
+    affinity: float
+    end_members: list[EndMemberSaturation]
+    saturation_state: SaturationState
+
+
+class Fugacity(msgspec.Struct, frozen=True, omit_defaults=True):
+    """A gas."""
+
+    name: str
+    fugacity: float
+    log_fugacity: float
+
+
+class Eq3Data(TypedDict, closed=True, total=False):
+    """The raw data read while parsing Eq3 output."""
+
+    conditions: Conditions
+    elemental_composition: list[Element]
+    numerical_composition: list[Element]
+    sensible_composition: list[Element]
+    oxygen_fugacity: OxygenFugacity | None
+    aqueous_properties: AqueousProperties
+    redox_properties: list[RedoxProperties]
+    pch: float | None
+    phcl: float | None
+    hco3_co3_oh_alkalinity: Alkalinity
+    extended_alkalinity: Alkalinity
+    input_alkalinity: Alkalinity
+    electrical_balance_totals: ElectricalBalanceTotals
+    aqueous_species: list[AqueousSpecies]
+    stoichiometric_mean_ionic_props: list[IonicProperty]
+    mean_ionic_props: list[IonicProperty]
+    redox_reactions: list[RedoxReaction]
+    unfixed_reactions: list[UnfixedReaction]
+    pure_solids_saturation_states: list[PureSolidSaturation]
+    pure_liquids_saturation_states: list[PureLiquidSaturation]
+    generic_ion_exchanger_saturation_states: list[IonExchangerSaturation]
+    hypothetical_solid_solution_saturation_states: list[SolidSolutionSaturation]
+    fugacities: list[Fugacity]
+
+
+class Eq3Output(msgspec.Struct, frozen=True, omit_defaults=True):
+    """The output of Eq3."""
+
+    conditions: Conditions
+    elemental_composition: list[Element]
+    numerical_composition: list[Element]
+    sensible_composition: list[Element]
+    aqueous_properties: AqueousProperties
+    redox_properties: list[RedoxProperties]
+    electrical_balance_totals: ElectricalBalanceTotals
+    aqueous_species: list[AqueousSpecies]
+    redox_reactions: list[RedoxReaction]
+    unfixed_reactions: list[UnfixedReaction]
+    oxygen_fugacity: OxygenFugacity | None = None
+    pch: float | None = None
+    phcl: float | None = None
+    hco3_co3_oh_alkalinity: Alkalinity | None = None
+    extended_alkalinity: Alkalinity | None = None
+    input_alkalinity: Alkalinity | None = None
+    stoichiometric_mean_ionic_props: list[IonicProperty] | None = None
+    mean_ionic_props: list[IonicProperty] | None = None
+    pure_solids_saturation_states: list[PureSolidSaturation] | None = None
+    pure_liquids_saturation_states: list[PureLiquidSaturation] | None = None
+    generic_ion_exchanger_saturation_states: list[IonExchangerSaturation] | None = None
+    hypothetical_solid_solution_saturation_states: list[SolidSolutionSaturation] | None = None
+    fugacities: list[Fugacity] | None = None
 
 
 def block_begin(lines: list[str], start: int, *, stop: int | None = None) -> int:
@@ -245,14 +494,6 @@ def read_basic_table(
     raise ParserError(msg, linenum=section.start + 1)
 
 
-class SaturationState(str, Enum):
-    """A saturation state."""
-
-    UNDERSATURATED = "USATD"
-    SATURATED = "SATD"
-    SUPERSATURATED = "SSATD"
-
-
 SaturationTable: TypeAlias = list[tuple[str, dict[str, float], SaturationState]]
 
 
@@ -306,24 +547,7 @@ def read_saturation_table(section: Section) -> SaturationTable:
     raise ParserError(msg, linenum=section.start + 1)
 
 
-@dataclass(frozen=True, slots=True)
-class ReferenceCurve:
-    """Reference curve pressure."""
-
-    pressure: float
-    pressure_difference: float
-
-
-@dataclass(frozen=True, slots=True)
-class Conditions:
-    """Physical conditions."""
-
-    temperature: float
-    pressure: float
-    reference_curve: ReferenceCurve | None
-
-
-def read_prolog(section: Section) -> Eq3Output:
+def read_prolog(section: Section) -> Eq3Data:
     """Read the prolog."""
     props: dict[str, float] = {}
     start = 0
@@ -355,7 +579,10 @@ def read_prolog(section: Section) -> Eq3Output:
     if missing_props:
         reference_curve = None
     else:
-        reference_curve = ReferenceCurve(props["reference_curve_pressure"], props["pressure_difference"])
+        reference_curve = ReferenceCurve(
+            pressure=props["reference_curve_pressure"],
+            pressure_difference=props["pressure_difference"],
+        )
 
     return {
         "conditions": Conditions(
@@ -410,64 +637,16 @@ def read_elements_table(
     ]
 
 
-def read_elemental_composition(section: Section) -> Eq3Output:
+def read_elemental_composition(section: Section) -> Eq3Data:
     """Read elemental compositions."""
     _, elements = read_elements_table(section)
     return {"elemental_composition": elements}
 
 
-def read_numerical_composition(section: Section) -> Eq3Output:
+def read_numerical_composition(section: Section) -> Eq3Data:
     """Read numerical compositions."""
     _, elements = read_elements_table(section)
     return {"numerical_composition": elements}
-
-
-@dataclass(frozen=True, slots=True)
-class OxygenFugacity:
-    """Oxygen fugacity."""
-
-    fo2: float
-    log_fo2: float
-
-
-@dataclass(frozen=True, slots=True)
-class VolumetricProperties:
-    """Density-dependent properties."""
-
-    volume: float
-    density_g_ml: float
-    density_g_l: float
-    tds_mg_l: float
-    tds_g_l: float
-    molarity_over_molality: float
-    molality_over_molarity: float
-
-
-@dataclass(frozen=True, slots=True)
-class AqueousProperties:
-    """Water properties."""
-
-    activity_water: float
-    log_activity_water: float
-    mole_fraction_water: float
-    log_mole_fraction_water: float
-    activity_coefficient_water: float
-    log_activity_coefficient_water: float
-    osmotic_coefficient: float
-    stoichiometric_osmotic_coefficient: float
-    sum_of_molalities: float
-    sum_of_stoichiometric_molalities: float
-    ionic_strength: float
-    stoichiometric_ionic_strength: float
-    ionic_asymmetry: float
-    stoichiometric_ionic_asymmetry: float
-    solvent_mass: float
-    solute_mass: float
-    solution_mass: float
-    solvent_fraction: float
-    solute_fraction: float
-    tds_mg_kg: float
-    volumetric_properties: VolumetricProperties | None
 
 
 OXYGEN_PROPS = [
@@ -509,7 +688,7 @@ VOLUMETRIC_PROPS: list[Property] = [
 ]
 
 
-def read_sensible_composition(section: Section) -> Eq3Output:
+def read_sensible_composition(section: Section) -> Eq3Data:
     """Read sensible composition."""
     end_elements, elements = read_elements_table(section)
 
@@ -570,7 +749,7 @@ OPTIONAL_REDOX_PROPS = [
 ]
 
 
-def read_ph(section: Section) -> Eq3Output:
+def read_ph(section: Section) -> Eq3Data:
     """Read the pH and other redox properties on various scales."""
     table: Table = []
     props: dict[str, float] = {}
@@ -599,29 +778,9 @@ def read_ph(section: Section) -> Eq3Output:
             )
             for scale, redox_props in table
         ],
-        "pcH": props.get("pcH"),
-        "pHCl": props.get("pHCl"),
+        "pch": props.get("pcH"),
+        "phcl": props.get("pHCl"),
     }
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Alkalinity:
-    """Alkalinity."""
-
-    eq_per_kg_h2o: float
-    mg_per_kg_sol_caco3: float
-    mg_per_kg_sol_hco3: float
-    eq_per_l: float | None = None
-    mg_per_l_caco3: float | None = None
-    mg_per_l_hco3: float | None = None
-
-
-@dataclass(frozen=True, slots=False)
-class Value:
-    """A value."""
-
-    key: str
-    unit: str | None
 
 
 def read_value_list(
@@ -689,33 +848,22 @@ def read_alkalinity(section: Section) -> Alkalinity | None:
     return Alkalinity(**output)
 
 
-def read_hco3_co3_oh_alkalinity(section: Section) -> Eq3Output:
+def read_hco3_co3_oh_alkalinity(section: Section) -> Eq3Data:
     """Read HCO3-CO3-OH total alkalinity."""
     alkalinity = read_alkalinity(section)
     return {"hco3_co3_oh_alkalinity": alkalinity} if alkalinity is not None else {}
 
 
-def read_extended_alkalinity(section: Section) -> Eq3Output:
+def read_extended_alkalinity(section: Section) -> Eq3Data:
     """Read extended total alkalinity."""
     alkalinity = read_alkalinity(section)
     return {"extended_alkalinity": alkalinity} if alkalinity is not None else {}
 
 
-def read_input_alkalinity(section: Section) -> Eq3Output:
+def read_input_alkalinity(section: Section) -> Eq3Data:
     """Read input total alkalinity."""
     alkalinity = read_alkalinity(section)
     return {"input_alkalinity": alkalinity} if alkalinity is not None else {}
-
-
-@dataclass(frozen=True, slots=True)
-class ElectricalBalanceTotals:
-    """Electrical balance totals."""
-
-    cations: float
-    anions: float
-    total_charge: float
-    mean_charge: float
-    charge_imbalance: float
 
 
 ELECTRICAL_BALANCE_PROPS = [
@@ -727,7 +875,7 @@ ELECTRICAL_BALANCE_PROPS = [
 ]
 
 
-def read_electrical_balance_totals(section: Section) -> Eq3Output:
+def read_electrical_balance_totals(section: Section) -> Eq3Data:
     """Read electrical balance totals."""
     props: dict[str, float] = {}
 
@@ -744,18 +892,7 @@ def read_electrical_balance_totals(section: Section) -> Eq3Output:
     return {"electrical_balance_totals": ElectricalBalanceTotals(**props)}
 
 
-@dataclass(frozen=True, slots=True)
-class AqueousSpecies:
-    """An aqueous species."""
-
-    name: str
-    molality: float
-    log_molality: float
-    log_gamma: float
-    log_activity: float
-
-
-def read_aqueous_species(section: Section) -> Eq3Output:
+def read_aqueous_species(section: Section) -> Eq3Data:
     """Read aqueous species."""
     _, table = read_basic_table(
         section,
@@ -778,17 +915,6 @@ def read_aqueous_species(section: Section) -> Eq3Output:
     }
 
 
-@dataclass(frozen=True, slots=True)
-class IonicProperty:
-    """An ionic property."""
-
-    species: tuple[str, str]
-    log_activity: float
-    log_molality: float
-    log_gamma: float
-    gamma: float
-
-
 def read_mean_ionic_props_table(section: Section) -> list[IonicProperty]:
     """Read mean ionic properties species."""
     table_start, table = read_basic_table(
@@ -808,28 +934,17 @@ def read_mean_ionic_props_table(section: Section) -> list[IonicProperty]:
     return ionic_properties
 
 
-def read_stoichiometric_ionic_props(section: Section) -> Eq3Output:
+def read_stoichiometric_ionic_props(section: Section) -> Eq3Data:
     """Read stoichiometric mean ionic properties."""
     return {"stoichiometric_mean_ionic_props": read_mean_ionic_props_table(section)}
 
 
-def read_mean_ionic_properties(section: Section) -> Eq3Output:
+def read_mean_ionic_properties(section: Section) -> Eq3Data:
     """Read mean ionic properties."""
     return {"mean_ionic_props": read_mean_ionic_props_table(section)}
 
 
-@dataclass(frozen=True, slots=True)
-class RedoxReaction:
-    """A redox reaction."""
-
-    couple: str | tuple[str, str]
-    Eh: float
-    pe: float
-    log_fo2: float
-    Ah: float
-
-
-def read_redox_reactions(section: Section) -> Eq3Output:
+def read_redox_reactions(section: Section) -> Eq3Data:
     """Read readox reactions."""
     table_start, table = read_basic_table(
         section,
@@ -848,16 +963,7 @@ def read_redox_reactions(section: Section) -> Eq3Output:
     return {"redox_reactions": redox_reactions}
 
 
-@dataclass(frozen=True, slots=True)
-class UnfixedReaction:
-    """An unfixed reaction."""
-
-    species: tuple[str, str]
-    log_qk: float
-    affinity: float
-
-
-def read_unfixed_reactions(section: Section) -> Eq3Output:
+def read_unfixed_reactions(section: Section) -> Eq3Data:
     """Read reactions that are not fixed at equilibrium.."""
     table_start, table = read_basic_table(
         section,
@@ -876,93 +982,37 @@ def read_unfixed_reactions(section: Section) -> Eq3Output:
     return {"unfixed_reactions": reactions}
 
 
-@dataclass(frozen=True, slots=True)
-class PureSolidSaturation:
-    """A pure solid."""
-
-    name: str
-    log_qk: float
-    affinity: float
-    saturation_state: SaturationState
-
-
-def read_pure_solids_saturations(section: Section) -> Eq3Output:
+def read_pure_solids_saturations(section: Section) -> Eq3Data:
     """Read the saturation states of pure solids."""
     table = read_saturation_table(section)
 
     solids: list[PureSolidSaturation] = []
     for name, props, state in table:
         solids.append(PureSolidSaturation(name=name, saturation_state=state, **props))
-    return {"pure_solids": solids}
+    return {"pure_solids_saturation_states": solids}
 
 
-@dataclass(frozen=True, slots=True)
-class PureLiquidSaturation:
-    """A pure liquid."""
-
-    name: str
-    log_qk: float
-    affinity: float
-    saturation_state: SaturationState
-
-
-def read_pure_liquids(section: Section) -> Eq3Output:
+def read_pure_liquids(section: Section) -> Eq3Data:
     """Read the saturation states of pure liquids."""
     table = read_saturation_table(section)
 
     liquids: list[PureLiquidSaturation] = []
     for name, props, state in table:
         liquids.append(PureLiquidSaturation(name=name, saturation_state=state, **props))
-    return {"liquids": liquids}
+    return {"pure_liquids_saturation_states": liquids}
 
 
-@dataclass(frozen=True, slots=True)
-class IonExchangerSaturation:
-    """A pure liquid."""
-
-    name: str
-    log_qk: float
-    affinity: float
-    saturation_state: SaturationState
-
-
-def read_ion_exchanger_saturations(section: Section) -> Eq3Output:
+def read_ion_exchanger_saturations(section: Section) -> Eq3Data:
     """Read the saturation states of generic ion exchangers."""
     table = read_saturation_table(section)
 
     ion_exchangers: list[IonExchangerSaturation] = []
     for name, props, state in table:
         ion_exchangers.append(IonExchangerSaturation(name=name, saturation_state=state, **props))
-    return {"ion_exchangers": ion_exchangers}
+    return {"generic_ion_exchanger_saturation_states": ion_exchangers}
 
 
-@dataclass(frozen=True, slots=True)
-class EndMember:
-    """An End Member."""
-
-    name: str
-    x: float
-    log_x: float
-    log_lambda: float
-    log_activity: float
-    log_qk: float
-    affinity: float
-    saturation_state: SaturationState
-
-
-@dataclass(frozen=True, slots=True)
-class SolidSolution:
-    """A solid solution."""
-
-    name: str
-    model: str
-    log_qk: float
-    affinity: float
-    end_members: list[EndMember]
-    saturation_state: SaturationState
-
-
-def read_solid_solution(section: Section) -> SolidSolution:
+def read_solid_solution(section: Section) -> SolidSolutionSaturation:
     """Read a solid solution."""
     start = block_begin(section.lines, 1)
     stop = block_end(section.lines, start)
@@ -999,14 +1049,14 @@ def read_solid_solution(section: Section) -> SolidSolution:
         end_members.setdefault(em_name, {}).update(em_sat_props)
     end_member_sat = {name: sat for name, _, sat in table[1:]}
 
-    return SolidSolution(
+    return SolidSolutionSaturation(
         name=section.header_text,
         model=model,
         log_qk=sat_props["log_qk"],
         affinity=sat_props["affinity"],
         saturation_state=sat,
         end_members=[
-            EndMember(
+            EndMemberSaturation(
                 name=em_name,
                 x=props["x"],
                 log_x=props["log_x"],
@@ -1021,7 +1071,7 @@ def read_solid_solution(section: Section) -> SolidSolution:
     )
 
 
-def read_solid_solution_saturations(section: Section) -> Eq3Output:
+def read_solid_solution_saturations(section: Section) -> Eq3Data:
     """Read saturation states of solid solutions."""
     start = block_begin(section.lines, 1)
     if start >= len(section.lines):
@@ -1029,7 +1079,7 @@ def read_solid_solution_saturations(section: Section) -> Eq3Output:
         raise ParserError(msg, linenum=section.start + 1)
 
     if section.lines[start].strip() == "None":
-        return {"solid_solutions": []}
+        return {"hypothetical_solid_solution_saturation_states": []}
 
     matches = [
         (i, m[1].strip())
@@ -1038,7 +1088,7 @@ def read_solid_solution_saturations(section: Section) -> Eq3Output:
     ]
 
     if not matches:
-        return {"solid_solutions": []}
+        return {"hypothetical_solid_solution_saturation_states": []}
 
     ends = [j for j, _ in matches[1:]] + [len(section.lines)]
 
@@ -1052,19 +1102,10 @@ def read_solid_solution_saturations(section: Section) -> Eq3Output:
         for (i, header_text), j in zip(matches, ends, strict=True)
     )
 
-    return {"solid_solutions": [read_solid_solution(s) for s in subsections]}
+    return {"hypothetical_solid_solution_saturation_states": [read_solid_solution(s) for s in subsections]}
 
 
-@dataclass(frozen=True, slots=True)
-class Gas:
-    """A gas."""
-
-    name: str
-    fugacity: float
-    log_fugacity: float
-
-
-def read_fugacities(section: Section) -> Eq3Output:
+def read_fugacities(section: Section) -> Eq3Data:
     """Read the fugacities of gases."""
     _, table = read_basic_table(
         section,
@@ -1074,8 +1115,8 @@ def read_fugacities(section: Section) -> Eq3Output:
     )
 
     return {
-        "gases": [
-            Gas(
+        "fugacities": [
+            Fugacity(
                 name=name,
                 fugacity=props["fugacity"],
                 log_fugacity=props["log_fugacity"],
@@ -1176,35 +1217,7 @@ HEADERS = [
 ]
 
 
-class Eq3Output(TypedDict, closed=True, total=False):
-    """The output of Eq3."""
-
-    conditions: Conditions
-    elemental_composition: list[Element]
-    numerical_composition: list[Element]
-    sensible_composition: list[Element]
-    oxygen_fugacity: OxygenFugacity | None
-    aqueous_properties: AqueousProperties
-    redox_properties: list[RedoxProperties]
-    pcH: float | None
-    pHCl: float | None
-    hco3_co3_oh_alkalinity: Alkalinity
-    extended_alkalinity: Alkalinity
-    input_alkalinity: Alkalinity
-    electrical_balance_totals: ElectricalBalanceTotals
-    aqueous_species: list[AqueousSpecies]
-    stoichiometric_mean_ionic_props: list[IonicProperty]
-    mean_ionic_props: list[IonicProperty]
-    redox_reactions: list[RedoxReaction]
-    unfixed_reactions: list[UnfixedReaction]
-    pure_solids: list[PureSolidSaturation]
-    liquids: list[PureLiquidSaturation]
-    ion_exchangers: list[IonExchangerSaturation]
-    solid_solutions: list[SolidSolution]
-    gases: list[Gas]
-
-
-OutputType: TypeAlias = Eq3Output
+OutputType: TypeAlias = Eq3Data
 
 
 def parse(
@@ -1247,4 +1260,9 @@ def parse(
 
 def parse_eq3(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> Eq3Output:
     """Parse an EQ3 output file."""
-    return parse(file, HEADERS, Eq3Output, filename=filename)
+    parsed = parse(file, HEADERS, Eq3Data, filename=filename)
+    try:
+        return msgspec.convert(parsed, Eq3Output)
+    except msgspec.ValidationError as err:
+        msg = "parser produced invalid data"
+        raise ParserError(msg) from err

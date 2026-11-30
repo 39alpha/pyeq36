@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 import pytest
+from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
@@ -23,7 +24,7 @@ from tests.parsers.test_parsers_eq3 import DATA_DIR, MULTIPLE_PROBLEMS, header_t
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from eq36.parsers.parsers import Eq3Output
+    from eq36.parsers.parsers import Eq3Data
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,7 @@ class AlkalinitySection:
     ## The text of the section's header
     header: str
     ## The handler of the section
-    handler: Callable[[Section], Eq3Output]
+    handler: Callable[[Section], Eq3Data]
 
 
 SECTIONS = {
@@ -347,9 +348,9 @@ def test_parse_eq3_reads_alkalinity(output: str, key: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     @param key    The key of the alkalinity
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    parsed = parse_eq3(DATA_DIR / output)
     expected = read_alkalinity_table(read_lines(output), SECTIONS[key])
     if expected is None:
-        assert key not in parsed
+        assert getattr(parsed, key) is None
     else:
-        assert_alkalinity_matches(cast("Alkalinity", parsed[key]), expected)
+        assert_alkalinity_matches(cast("Alkalinity", getattr(parsed, key)), expected)

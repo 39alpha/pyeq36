@@ -8,7 +8,7 @@ from typing import cast
 import pytest
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import Gas, Header, Section, parse_eq3, read_fugacities
+from eq36.parsers.parsers import Fugacity, Header, Section, parse_eq3, read_fugacities
 from tests.parsers.test_parsers_eq3 import DATA_DIR, MULTIPLE_PROBLEMS, header_text, outputs, read_lines
 
 ## The header of the fugacities
@@ -34,12 +34,12 @@ ROW_LINES = [
 
 ## The gases in `ROW_LINES`
 GASES = [
-    Gas(name="O2(g)", fugacity=2.0, log_fugacity=0.30103),
-    Gas(name="H2O(g)", fugacity=2.64150e-02, log_fugacity=(-1.57815)),
-    Gas(name="SO2(g)", fugacity=2.03929e-22, log_fugacity=(-21.69052)),
-    Gas(name="Mg(g)", fugacity=2.50703e-123, log_fugacity=(-122.60084)),
-    Gas(name="Ca(g)", fugacity=7.80028e-147, log_fugacity=(-146.10789)),
-    Gas(name="Fe(g)", fugacity=0.0, log_fugacity=float("nan")),
+    Fugacity(name="O2(g)", fugacity=2.0, log_fugacity=0.30103),
+    Fugacity(name="H2O(g)", fugacity=2.64150e-02, log_fugacity=(-1.57815)),
+    Fugacity(name="SO2(g)", fugacity=2.03929e-22, log_fugacity=(-21.69052)),
+    Fugacity(name="Mg(g)", fugacity=2.50703e-123, log_fugacity=(-122.60084)),
+    Fugacity(name="Ca(g)", fugacity=7.80028e-147, log_fugacity=(-146.10789)),
+    Fugacity(name="Fe(g)", fugacity=0.0, log_fugacity=float("nan")),
 ]
 
 ## The row that `prtfug` writes if no gas is listed (format 1030)
@@ -63,7 +63,7 @@ def fugacities_section(*lines: str) -> Section:
     )
 
 
-def assert_gases_match(gases: list[Gas], expected: list[Gas]) -> None:
+def assert_gases_match(gases: list[Fugacity], expected: list[Fugacity]) -> None:
     """
     Assert that gases match the expected gases, in order, to a relative tolerance of `1e-12`.
 
@@ -90,8 +90,8 @@ def test_read_fugacities(trailing: list[str]) -> None:
     @param trailing The lines that follow the table
     """
     output = read_fugacities(fugacities_section(*COLUMN_LINES, *ROW_LINES, *trailing))
-    assert list(output) == ["gases"]
-    assert_gases_match(cast("list[Gas]", output.get("gases")), GASES)
+    assert list(output) == ["fugacities"]
+    assert_gases_match(cast("list[Fugacity]", output.get("fugacities")), GASES)
 
 
 @pytest.mark.parametrize("trailing", [TRAILING_LINES, []], ids=["with-trailing-lines", "at-section-end"])
@@ -101,15 +101,15 @@ def test_read_fugacities_of_none(trailing: list[str]) -> None:
 
     @param trailing The lines that follow the table
     """
-    assert read_fugacities(fugacities_section(*COLUMN_LINES, NONE_LINE, *trailing)) == {"gases": []}
+    assert read_fugacities(fugacities_section(*COLUMN_LINES, NONE_LINE, *trailing)) == {"fugacities": []}
 
 
 def test_read_fugacities_keeps_names_with_spaces() -> None:
     """Ensure that `read_fugacities` keeps the whole name of a gas whose name contains spaces."""
     line = f"   {'Gas with spaces(g)':<24}   {-3.44761:10.5f}    3.56770E-04\n"
     output = read_fugacities(fugacities_section(*COLUMN_LINES, line, *TRAILING_LINES))
-    expected = Gas(name="Gas with spaces(g)", fugacity=3.56770e-04, log_fugacity=(-3.44761))
-    assert_gases_match(cast("list[Gas]", output.get("gases")), [expected])
+    expected = Fugacity(name="Gas with spaces(g)", fugacity=3.56770e-04, log_fugacity=(-3.44761))
+    assert_gases_match(cast("list[Fugacity]", output.get("fugacities")), [expected])
 
 
 @pytest.mark.parametrize(
@@ -138,8 +138,8 @@ def test_read_fugacities_skips_blank_lines_after_column_header(blanks: int) -> N
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
     output = read_fugacities(fugacities_section(*head, *ROW_LINES, *TRAILING_LINES))
-    assert_gases_match(cast("list[Gas]", output.get("gases")), GASES)
-    assert read_fugacities(fugacities_section(*head, NONE_LINE, *TRAILING_LINES)) == {"gases": []}
+    assert_gases_match(cast("list[Fugacity]", output.get("fugacities")), GASES)
+    assert read_fugacities(fugacities_section(*head, NONE_LINE, *TRAILING_LINES)) == {"fugacities": []}
 
 
 @pytest.mark.parametrize("row", range(len(ROW_LINES)))
@@ -159,7 +159,7 @@ def test_read_fugacities_rejects_short_row(row: int) -> None:
 FORTRAN_EXPONENT = re.compile(r"(?<=\d)([-+]\d{3})$")
 
 
-def read_fugacities_table(lines: list[str]) -> list[Gas] | None:
+def read_fugacities_table(lines: list[str]) -> list[Fugacity] | None:
     """
     Read the fugacities of an EQ3 output independently of the parser.
 
@@ -173,7 +173,7 @@ def read_fugacities_table(lines: list[str]) -> list[Gas] | None:
     start = next((i for i, line in enumerate(lines) if line.strip() == header), None)
     if start is None:
         return None
-    gases: list[Gas] = []
+    gases: list[Fugacity] = []
     for line in lines[start + 4 :]:
         if not line.strip() or line.strip() == "None":
             break
@@ -182,7 +182,7 @@ def read_fugacities_table(lines: list[str]) -> list[Gas] | None:
             float("nan") if "*" in field else float(FORTRAN_EXPONENT.sub(r"E\1", field))
             for field in (log_fugacity, fugacity)
         )
-        gases.append(Gas(name=name.strip(), fugacity=value, log_fugacity=log_value))
+        gases.append(Fugacity(name=name.strip(), fugacity=value, log_fugacity=log_value))
     return gases
 
 
@@ -195,9 +195,9 @@ def test_parse_eq3_reads_fugacities(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    parsed = parse_eq3(DATA_DIR / output)
     expected = read_fugacities_table(read_lines(output))
     if expected is None:
-        assert "gases" not in parsed
+        assert parsed.fugacities is None
     else:
-        assert_gases_match(cast("list[Gas]", parsed["gases"]), expected)
+        assert_gases_match(cast("list[Fugacity]", parsed.fugacities), expected)

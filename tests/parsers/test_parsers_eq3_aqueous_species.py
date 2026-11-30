@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import re
-from dataclasses import fields
 from typing import cast
 
 import pytest
+from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import AqueousSpecies, Header, Section, parse_eq3, read_aqueous_species
@@ -181,6 +181,6 @@ def test_parse_eq3_reads_aqueous_species(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    parsed = parse_eq3(DATA_DIR / output)
     expected = read_species_table(read_lines(output))
-    assert_species_match(cast("list[AqueousSpecies]", parsed["aqueous_species"]), expected)
+    assert_species_match(parsed.aqueous_species, expected)

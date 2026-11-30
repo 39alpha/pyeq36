@@ -86,8 +86,8 @@ def test_read_ion_exchanger_saturations(trailing: list[str]) -> None:
     @param trailing The lines that follow the table
     """
     output = read_ion_exchanger_saturations(exchangers_section(*COLUMN_LINES, *ROW_LINES, *trailing))
-    assert list(output) == ["ion_exchangers"]
-    exchangers = cast("list[IonExchangerSaturation]", output.get("ion_exchangers"))
+    assert list(output) == ["generic_ion_exchanger_saturation_states"]
+    exchangers = cast("list[IonExchangerSaturation]", output.get("generic_ion_exchanger_saturation_states"))
     assert_exchangers_match(exchangers, EXCHANGERS)
     assert math.copysign(1.0, exchangers[0].affinity) == -1.0
 
@@ -100,7 +100,7 @@ def test_read_ion_exchanger_saturations_of_none(trailing: list[str]) -> None:
     @param trailing The lines that follow the table
     """
     section = exchangers_section(*COLUMN_LINES, NONE_LINE, *trailing)
-    assert read_ion_exchanger_saturations(section) == {"ion_exchangers": []}
+    assert read_ion_exchanger_saturations(section) == {"generic_ion_exchanger_saturation_states": []}
 
 
 @pytest.mark.parametrize(
@@ -129,8 +129,12 @@ def test_read_ion_exchanger_saturations_skips_blank_lines_after_column_header(bl
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
     output = read_ion_exchanger_saturations(exchangers_section(*head, *ROW_LINES, *NOTE_LINES))
-    assert_exchangers_match(cast("list[IonExchangerSaturation]", output.get("ion_exchangers")), EXCHANGERS)
-    assert read_ion_exchanger_saturations(exchangers_section(*head, NONE_LINE, *NOTE_LINES)) == {"ion_exchangers": []}
+    assert_exchangers_match(
+        cast("list[IonExchangerSaturation]", output.get("generic_ion_exchanger_saturation_states")), EXCHANGERS
+    )
+    assert read_ion_exchanger_saturations(exchangers_section(*head, NONE_LINE, *NOTE_LINES)) == {
+        "generic_ion_exchanger_saturation_states": []
+    }
 
 
 @pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])
@@ -141,7 +145,7 @@ def test_read_ion_exchanger_saturations_of_cut_off_note(blanks: int) -> None:
     @param blanks The number of blank lines between the column header and the note
     """
     lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *NOTE_LINES[1:]]
-    assert read_ion_exchanger_saturations(exchangers_section(*lines)) == {"ion_exchangers": []}
+    assert read_ion_exchanger_saturations(exchangers_section(*lines)) == {"generic_ion_exchanger_saturation_states": []}
 
 
 def read_exchangers_table(lines: list[str]) -> list[IonExchangerSaturation] | None:
@@ -179,9 +183,11 @@ def test_parse_eq3_reads_ion_exchanger_saturations(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    parsed = parse_eq3(DATA_DIR / output)
     expected = read_exchangers_table(read_lines(output))
     if expected is None:
-        assert "ion_exchangers" not in parsed
+        assert parsed.generic_ion_exchanger_saturation_states is None
     else:
-        assert_exchangers_match(cast("list[IonExchangerSaturation]", parsed["ion_exchangers"]), expected)
+        assert_exchangers_match(
+            cast("list[IonExchangerSaturation]", parsed.generic_ion_exchanger_saturation_states), expected
+        )

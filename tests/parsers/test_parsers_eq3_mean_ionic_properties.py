@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, fields
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 import pytest
+from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
@@ -22,7 +23,7 @@ from tests.parsers.test_parsers_eq3 import DATA_DIR, MULTIPLE_PROBLEMS, header_t
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from eq36.parsers.parsers import Eq3Output
+    from eq36.parsers.parsers import Eq3Data
 
 
 @dataclass(frozen=True)
@@ -34,7 +35,7 @@ class MeanIonicSection:
     ## The text of the section's header
     header: str
     ## The handler of the section
-    handler: Callable[[Section], Eq3Output]
+    handler: Callable[[Section], Eq3Data]
     ## The note that follows the table, as `prtmip` writes it (format 1030 or 1110)
     note: list[str]
 
@@ -259,9 +260,9 @@ def test_parse_eq3_reads_mean_ionic_properties(output: str, key: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     @param key    The key of the properties
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    parsed = parse_eq3(DATA_DIR / output)
     expected = read_properties_table(read_lines(output), SECTIONS[key])
     if expected is None:
-        assert key not in parsed
+        assert getattr(parsed, key) is None
     else:
-        assert_properties_match(cast("list[IonicProperty]", parsed[key]), expected)
+        assert_properties_match(cast("list[IonicProperty]", getattr(parsed, key)), expected)

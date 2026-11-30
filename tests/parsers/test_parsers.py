@@ -15,7 +15,7 @@ from hypothesis import strategies as st
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
-    Eq3Output,
+    Eq3Data,
     Header,
     Property,
     SaturationState,
@@ -1075,12 +1075,12 @@ def test_section_parse_calls_handler() -> None:
     """Ensure that `Section.parse` returns the result of calling the header's handler on the section."""
     seen: list[Section] = []
 
-    def handler(section: Section) -> Eq3Output:
+    def handler(section: Section) -> Eq3Data:
         seen.append(section)
-        return {"pcH": 25.0}
+        return {"pch": 25.0}
 
     section = Section(Header(pattern="A", handler=handler), 3, ["--- A ---\n"], header_text="A")
-    assert section.parse() == {"pcH": 25.0}
+    assert section.parse() == {"pch": 25.0}
     assert seen == [section]
 
 
@@ -1273,7 +1273,7 @@ def test_split_sections_partitions_file(case: tuple[list[str], list[str], list[i
         assert section.lines[0] == header_line(section.header.key)
 
 
-def handler_returning(output: Eq3Output) -> Callable[[Section], Eq3Output]:
+def handler_returning(output: Eq3Data) -> Callable[[Section], Eq3Data]:
     """
     Build a handler that returns a fixed output.
 
@@ -1284,7 +1284,7 @@ def handler_returning(output: Eq3Output) -> Callable[[Section], Eq3Output]:
     return lambda _: output
 
 
-def handler_raising(error: Exception) -> Callable[[Section], Eq3Output]:
+def handler_raising(error: Exception) -> Callable[[Section], Eq3Data]:
     """
     Build a handler that raises an error.
 
@@ -1293,13 +1293,13 @@ def handler_raising(error: Exception) -> Callable[[Section], Eq3Output]:
     @return The handler
     """
 
-    def handler(_: Section) -> Eq3Output:
+    def handler(_: Section) -> Eq3Data:
         raise error
 
     return handler
 
 
-def parse_headers(a: Callable[[Section], Eq3Output] | None = None) -> list[Header]:
+def parse_headers(a: Callable[[Section], Eq3Data] | None = None) -> list[Header]:
     """
     Build headers for the file `LINES`, with handlers for the prolog and `B`, and optionally for `A`.
 
@@ -1308,9 +1308,9 @@ def parse_headers(a: Callable[[Section], Eq3Output] | None = None) -> list[Heade
     @return The headers
     """
     return [
-        Header(pattern="_prolog_", handler=handler_returning({"pcH": 25.0})),
+        Header(pattern="_prolog_", handler=handler_returning({"pch": 25.0})),
         Header(pattern="A", handler=a),
-        Header(pattern="B", handler=handler_returning({"pHCl": 1.0})),
+        Header(pattern="B", handler=handler_returning({"phcl": 1.0})),
         Header(pattern="C", handler=handler_returning({})),
         Header(pattern="_epilog_"),
     ]
@@ -1346,8 +1346,8 @@ def test_parse_merges_handler_outputs(tmp_path: Path, kind: SourceKind) -> None:
     @param tmp_path The pytest temporary directory
     @param kind     The kind of source
     """
-    output = parse(source(kind, tmp_path / "problem.3o"), parse_headers(), Eq3Output)
-    assert output == {"pcH": 25.0, "pHCl": 1.0}
+    output = parse(source(kind, tmp_path / "problem.3o"), parse_headers(), Eq3Data)
+    assert output == {"pch": 25.0, "phcl": 1.0}
 
 
 def test_parse_rejects_missing_file(tmp_path: Path) -> None:
@@ -1357,7 +1357,7 @@ def test_parse_rejects_missing_file(tmp_path: Path) -> None:
     @param tmp_path The pytest temporary directory
     """
     with pytest.raises(ParserError, match="failed to open") as info:
-        _ = parse(tmp_path / "missing.3o", parse_headers(), Eq3Output)
+        _ = parse(tmp_path / "missing.3o", parse_headers(), Eq3Data)
     assert isinstance(info.value.__cause__, FileNotFoundError)
 
 
@@ -1396,7 +1396,7 @@ def test_parse_locates_handler_errors(
     """
     path = tmp_path / "problem.3o"
     with pytest.raises(ParserError, match="failed to parse section A") as info:
-        _ = parse(source(kind, path), parse_headers(a=handler_raising(error)), Eq3Output, filename=filename)
+        _ = parse(source(kind, path), parse_headers(a=handler_raising(error)), Eq3Data, filename=filename)
     assert info.value.linenum == LINES.index(header_line("A")) + 1
     assert info.value.filename == (str(path) if expected == "PATH" else expected)
     assert info.value.__cause__ is error
@@ -1406,5 +1406,5 @@ def test_parse_propagates_parser_errors() -> None:
     """Ensure that `parse` lets a `ParserError` from a handler propagate unchanged."""
     error = ParserError("expected Temperature entry")
     with pytest.raises(ParserError) as info:
-        _ = parse(LINES, parse_headers(a=handler_raising(error)), Eq3Output, filename="given.3o")
+        _ = parse(LINES, parse_headers(a=handler_raising(error)), Eq3Data, filename="given.3o")
     assert info.value is error

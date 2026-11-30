@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import fields
 from typing import cast
 
 import pytest
+from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import Header, Section, UnfixedReaction, parse_eq3, read_unfixed_reactions
@@ -191,6 +191,6 @@ def test_parse_eq3_reads_unfixed_reactions(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    parsed = parse_eq3(DATA_DIR / output)
     expected = read_unfixed_table(read_lines(output))
-    assert_reactions_match(cast("list[UnfixedReaction]", parsed["unfixed_reactions"]), expected)
+    assert_reactions_match(parsed.unfixed_reactions, expected)

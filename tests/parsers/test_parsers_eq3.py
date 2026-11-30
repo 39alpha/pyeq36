@@ -15,6 +15,7 @@ from eq36.parsers.parsers import (
     HEADERS,
     Conditions,
     Element,
+    Eq3Output,
     Header,
     RedoxProperties,
     ReferenceCurve,
@@ -32,7 +33,7 @@ from eq36.parsers.parsers import (
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from eq36.parsers.parsers import Eq3Output
+    from eq36.parsers.parsers import Eq3Data
 
 DATA_DIR = Path(__file__).parent.parent / "data" / "parsers"
 
@@ -142,20 +143,7 @@ def test_parse_eq3(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = parse_eq3(DATA_DIR / output)
-    assert {
-        "conditions",
-        "elemental_composition",
-        "numerical_composition",
-        "sensible_composition",
-        "oxygen_fugacity",
-        "aqueous_properties",
-        "redox_properties",
-        "electrical_balance_totals",
-        "aqueous_species",
-        "redox_reactions",
-        "unfixed_reactions",
-    } <= set(parsed)
+    assert isinstance(parse_eq3(DATA_DIR / output), Eq3Output)
 
 
 ## The line of an EQ3 output giving the temperature, in C
@@ -185,7 +173,7 @@ def test_parse_eq3_reads_temperature_and_pressure(output: str) -> None:
     pressures = [float(m[1]) for line in lines if (m := PRESSURE_LINE.match(line))]
     assert len(temperatures) == 1
     assert len(pressures) == 1
-    conditions = cast("Conditions", cast("dict[str, object]", parsed)["conditions"])
+    conditions = parsed.conditions
     assert conditions.temperature == pytest.approx(temperatures[0])
     assert conditions.pressure == pytest.approx(pressures[0])
     assert (conditions.reference_curve is None) == (not any(REFERENCE_CURVE_LINE.match(line) for line in lines))
@@ -390,7 +378,7 @@ class Composition:
     ## The label of the first column of the table
     label: str
     ## The handler of the section
-    handler: Callable[[Section], Eq3Output]
+    handler: Callable[[Section], Eq3Data]
     ## The names of the rows in the example tables
     names: tuple[str, str, str]
 
@@ -487,10 +475,10 @@ def expected_elements(composition: Composition, layout: str) -> list[Element]:
     return [
         Element(
             name,
-            float(mg_l) if density else None,
             float(mg_kg),
-            float(molarity) if density else None,
             float(molality),
+            float(mg_l) if density else None,
+            float(molarity) if density else None,
         )
         for name, (mg_l, mg_kg, molarity, molality) in zip(composition.names, ROW_VALUES, strict=True)
     ]
@@ -775,7 +763,7 @@ def read_composition_table(lines: list[str], composition: Composition) -> list[E
         name, values = fields[: -len(columns)], fields[-len(columns) :]
         row = {column: float(value) for column, value in zip(columns, values, strict=True)}
         elements.append(
-            Element(" ".join(name), row.get("mg/L"), row["mg/kg.sol"], row.get("Molarity"), row["Molality"])
+            Element(" ".join(name), row["mg/kg.sol"], row["Molality"], row.get("mg/L"), row.get("Molarity"))
         )
     return elements
 
@@ -789,10 +777,9 @@ def test_parse_eq3_reads_compositions(output: str, key: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     @param key    The key of the composition
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
-    assert key in parsed
+    parsed = parse_eq3(DATA_DIR / output)
     expected = read_composition_table(read_lines(output), COMPOSITIONS[key])
-    assert_elements_match(cast("list[Element]", parsed[key]), expected)
+    assert_elements_match(getattr(parsed, key), expected)
 
 
 ## The scales printed in every pH table, with their values with and without redox
@@ -953,7 +940,7 @@ def test_read_ph_reads_pch_and_phcl(pch: float | None, phcl: float | None) -> No
     @param phcl The pHCl, or `None` if it is undefined
     """
     output = cast("dict[str, object]", read_ph(ph_section(pch=pch, phcl=phcl)))
-    assert_ph_extras_match(output, {"pcH": pch, "pHCl": phcl})
+    assert_ph_extras_match(output, {"pch": pch, "phcl": phcl})
 
 
 def assert_ph_extras_match(output: dict[str, object], expected: dict[str, float | None]) -> None:
@@ -963,7 +950,7 @@ def assert_ph_extras_match(output: dict[str, object], expected: dict[str, float 
     @param output   The output
     @param expected The expected pcH and pHCl, by key
     """
-    for key in ("pcH", "pHCl"):
+    for key in ("pch", "phcl"):
         assert key in output, key
         value, expected_value = output[key], expected[key]
         if expected_value is None:
@@ -1054,7 +1041,9 @@ def test_parse_eq3_reads_ph(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    parsed = parse_eq3(DATA_DIR / output)
     expected_properties, expected_extra = read_ph_table(read_lines(output))
-    assert_redox_properties_list_match(cast("list[RedoxProperties]", parsed["redox_properties"]), expected_properties)
-    assert_ph_extras_match(parsed, {key: expected_extra.get(key) for key in ("pcH", "pHCl")})
+    assert_redox_properties_list_match(parsed.redox_properties, expected_properties)
+    assert_ph_extras_match(
+        {"pch": parsed.pch, "phcl": parsed.phcl}, {"pch": expected_extra.get("pcH"), "phcl": expected_extra.get("pHCl")}
+    )

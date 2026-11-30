@@ -89,8 +89,8 @@ def test_read_pure_solids_saturations(trailing: list[str]) -> None:
     @param trailing The lines that follow the table
     """
     output = read_pure_solids_saturations(solids_section(*COLUMN_LINES, *ROW_LINES, *trailing))
-    assert list(output) == ["pure_solids"]
-    assert_solids_match(cast("list[PureSolidSaturation]", output.get("pure_solids")), SOLIDS)
+    assert list(output) == ["pure_solids_saturation_states"]
+    assert_solids_match(cast("list[PureSolidSaturation]", output.get("pure_solids_saturation_states")), SOLIDS)
 
 
 @pytest.mark.parametrize("trailing", [NOTE_LINES, ["\n"], []], ids=["with-note", "all-listed", "at-section-end"])
@@ -101,7 +101,7 @@ def test_read_pure_solids_saturations_of_none(trailing: list[str]) -> None:
     @param trailing The lines that follow the table
     """
     section = solids_section(*COLUMN_LINES, NONE_LINE, *trailing)
-    assert read_pure_solids_saturations(section) == {"pure_solids": []}
+    assert read_pure_solids_saturations(section) == {"pure_solids_saturation_states": []}
 
 
 @pytest.mark.parametrize(
@@ -130,8 +130,10 @@ def test_read_pure_solids_saturations_skips_blank_lines_after_column_header(blan
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
     output = read_pure_solids_saturations(solids_section(*head, *ROW_LINES, *NOTE_LINES))
-    assert_solids_match(cast("list[PureSolidSaturation]", output.get("pure_solids")), SOLIDS)
-    assert read_pure_solids_saturations(solids_section(*head, NONE_LINE, *NOTE_LINES)) == {"pure_solids": []}
+    assert_solids_match(cast("list[PureSolidSaturation]", output.get("pure_solids_saturation_states")), SOLIDS)
+    assert read_pure_solids_saturations(solids_section(*head, NONE_LINE, *NOTE_LINES)) == {
+        "pure_solids_saturation_states": []
+    }
 
 
 @pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])
@@ -142,7 +144,7 @@ def test_read_pure_solids_saturations_of_cut_off_note(blanks: int) -> None:
     @param blanks The number of blank lines between the column header and the note
     """
     lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *NOTE_LINES[1:]]
-    assert read_pure_solids_saturations(solids_section(*lines)) == {"pure_solids": []}
+    assert read_pure_solids_saturations(solids_section(*lines)) == {"pure_solids_saturation_states": []}
 
 
 @pytest.mark.parametrize("row", range(len(ROW_LINES)))
@@ -203,9 +205,9 @@ def test_parse_eq3_reads_pure_solids(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = cast("dict[str, object]", parse_eq3(DATA_DIR / output))
+    parsed = parse_eq3(DATA_DIR / output)
     expected = read_solids_table(read_lines(output))
     if expected is None:
-        assert "pure_solids" not in parsed
+        assert parsed.pure_solids_saturation_states is None
     else:
-        assert_solids_match(cast("list[PureSolidSaturation]", parsed["pure_solids"]), expected)
+        assert_solids_match(cast("list[PureSolidSaturation]", parsed.pure_solids_saturation_states), expected)
