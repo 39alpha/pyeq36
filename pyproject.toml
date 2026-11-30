@@ -97,7 +97,7 @@ dev = [
   "codespell",
   "ipython",
   "pre-commit",
-  "pyrefly",
+  "pyrefly==1.4.0",
   "pytest-cov",
   "python-lsp-isort",
   "python-lsp-ruff",
