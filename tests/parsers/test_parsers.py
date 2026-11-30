@@ -59,7 +59,7 @@ def header_line(text: str) -> str:
 
 def headers(*names: str, containers: tuple[str, ...] = ()) -> list[Header]:
     """
-    Build a header list, with the `_prolog_` and `_epilog_` headers, for the given section names.
+    Build a header list, with the `_problem_statement_` and `_problem_summary_` headers, for the given section names.
 
     @param names      The names of the sections, in order
     @param containers The names of the sections that may contain unknown subheaders
@@ -67,18 +67,18 @@ def headers(*names: str, containers: tuple[str, ...] = ()) -> list[Header]:
     @return The headers
     """
     return [
-        Header(pattern="_prolog_"),
+        Header(pattern="_problem_statement_"),
         *(Header(pattern=name, is_container=name in containers) for name in names),
-        Header(pattern="_epilog_"),
+        Header(pattern="_problem_summary_"),
     ]
 
 
-def document(*sections: tuple[str | None, list[str]], epilog: tuple[str, ...] = (" Normal exit\n",)) -> list[str]:
+def document(*sections: tuple[str | None, list[str]], summary: tuple[str, ...] = (" Normal exit\n",)) -> list[str]:
     """
-    Build the lines of an output file from its sections, ending with a separator and an epilog.
+    Build the lines of an output file from its sections, ending with a separator and a problem summary.
 
-    @param sections The `(header, body)` of each section; the header of the prolog is `None`
-    @param epilog   The lines that follow the closing separator
+    @param sections The `(header, body)` of each section; the header of the problem statement is `None`
+    @param summary  The lines that follow the closing separator
 
     @return The lines of the file
     """
@@ -87,7 +87,7 @@ def document(*sections: tuple[str | None, list[str]], epilog: tuple[str, ...] = 
         if header is not None:
             lines.append(header_line(header))
         lines.extend(body)
-    return [*lines, SEPARATOR, *epilog]
+    return [*lines, SEPARATOR, *summary]
 
 
 def section_of(lines: list[str], start: int = 100) -> Section:
@@ -1101,10 +1101,15 @@ def test_split_sections() -> None:
         (None, ["title\n", "\n"]),
         ("A", ["a\n"]),
         ("B", ["b\n", "b\n"]),
-        epilog=("\n", " Normal exit\n"),
+        summary=("\n", " Normal exit\n"),
     )
     sections = split_sections(lines, headers("A", "B"))
-    assert section_summary(sections) == [("_prolog_", 0, 2), ("A", 2, 2), ("B", 4, 3), ("_epilog_", 7, 3)]
+    assert section_summary(sections) == [
+        ("_problem_statement_", 0, 2),
+        ("A", 2, 2),
+        ("B", 4, 3),
+        ("_problem_summary_", 7, 3),
+    ]
     assert sections[-1].lines[0] == SEPARATOR
     assert [line for s in sections for line in s.lines] == lines
 
@@ -1112,35 +1117,44 @@ def test_split_sections() -> None:
 def test_split_sections_skips_absent_headers() -> None:
     """Ensure that `split_sections` allows known headers to be absent."""
     lines = document((None, []), ("A", []), ("C", []))
-    assert [s.header.key for s in split_sections(lines, headers("A", "B", "C"))] == ["_prolog_", "A", "C", "_epilog_"]
+    assert [s.header.key for s in split_sections(lines, headers("A", "B", "C"))] == [
+        "_problem_statement_",
+        "A",
+        "C",
+        "_problem_summary_",
+    ]
 
 
 def test_split_sections_matches_headers_without_spaces() -> None:
     """Ensure that `split_sections` recognizes headers without spaces inside the dashes."""
     lines = ["--- A---\n", "a\n", SEPARATOR, " Normal exit\n"]
-    assert [s.header.key for s in split_sections(lines, headers("A"))] == ["_prolog_", "A", "_epilog_"]
+    assert [s.header.key for s in split_sections(lines, headers("A"))] == [
+        "_problem_statement_",
+        "A",
+        "_problem_summary_",
+    ]
 
 
 def test_split_sections_absorbs_subheaders_of_containers() -> None:
     """Ensure that `split_sections` keeps unknown headers inside a container section."""
     lines = document((None, []), ("A", ["a\n"]), ("biotite-ss", ["x\n"]), ("garnet-ss", ["y\n"]), ("B", []))
     sections = split_sections(lines, headers("A", "B", containers=("A",)))
-    assert section_summary(sections)[:3] == [("_prolog_", 0, 0), ("A", 0, 6), ("B", 6, 1)]
+    assert section_summary(sections)[:3] == [("_problem_statement_", 0, 0), ("A", 0, 6), ("B", 6, 1)]
 
 
-def test_split_sections_splits_epilog_at_last_separator() -> None:
-    """Ensure that `split_sections` starts the epilog at the last separator in the final section."""
+def test_split_sections_splits_problem_summary_at_last_separator() -> None:
+    """Ensure that `split_sections` starts the problem summary at the last separator in the final section."""
     lines = document((None, []), ("A", ["a\n", SEPARATOR, "subtotal\n"]))
     sections = split_sections(lines, headers("A"))
-    assert section_summary(sections) == [("_prolog_", 0, 0), ("A", 0, 4), ("_epilog_", 4, 2)]
+    assert section_summary(sections) == [("_problem_statement_", 0, 0), ("A", 0, 4), ("_problem_summary_", 4, 2)]
 
 
 def test_split_sections_records_header_text() -> None:
     """
     Ensure that `split_sections` records the text of each section's header, stripped of its dashes and spaces.
 
-    The text is the whole header, not a group captured by its pattern. The prolog and epilog, which have no header
-    line, take their pattern as their text, and a container keeps its own text after absorbing subheaders.
+    The text is the whole header, not a group captured by its pattern. The problem statement and summary, which have no
+    header line, take their pattern as their text, and a container keeps its own text after absorbing subheaders.
     """
     lines = document(
         (None, ["title\n"]),
@@ -1150,19 +1164,19 @@ def test_split_sections_records_header_text() -> None:
     )
     lines.insert(4, "--- C---\n")
     header_list = [
-        Header(pattern="_prolog_"),
+        Header(pattern="_problem_statement_"),
         Header(pattern="A", is_container=True),
         Header(pattern="C"),
         Header(pattern=re.compile(r"Balancing on (.*)")),
-        Header(pattern="_epilog_"),
+        Header(pattern="_problem_summary_"),
     ]
     sections = split_sections(lines, header_list)
     assert [(s.header.key, s.header_text) for s in sections] == [
-        ("_prolog_", "_prolog_"),
+        ("_problem_statement_", "_problem_statement_"),
         ("A", "A"),
         ("C", "C"),
         ("Balancing on (.*)", "Balancing on Na+"),
-        ("_epilog_", "_epilog_"),
+        ("_problem_summary_", "_problem_summary_"),
     ]
 
 
@@ -1174,7 +1188,7 @@ def test_split_sections_records_header_text() -> None:
         (document((None, []), ("B", []), ("A", [])), "unexpected header 'A' at line 2"),
         (document((None, []), ("A", []), ("A", [])), "unexpected header 'A' at line 2"),
     ],
-    ids=["unknown-in-prolog", "unknown-in-section", "out-of-order", "repeated"],
+    ids=["unknown-in-problem-statement", "unknown-in-section", "out-of-order", "repeated"],
 )
 def test_split_sections_rejects_unexpected_headers(lines: list[str], message: str) -> None:
     """
@@ -1190,12 +1204,12 @@ def test_split_sections_rejects_unexpected_headers(lines: list[str], message: st
 @pytest.mark.parametrize(
     ("lines", "message"),
     [
-        ([], 'the final section must be an "_epilog_", found "_prolog_"'),
-        ([header_line("A"), "a\n", " Normal exit\n"], 'the final section must be an "_epilog_", found "A"'),
+        ([], 'the final section must be a "_problem_summary_", found "_problem_statement_"'),
+        ([header_line("A"), "a\n", " Normal exit\n"], 'the final section must be a "_problem_summary_", found "A"'),
     ],
     ids=["empty", "no-separator"],
 )
-def test_split_sections_requires_epilog(lines: list[str], message: str) -> None:
+def test_split_sections_requires_problem_summary(lines: list[str], message: str) -> None:
     """
     Ensure that `split_sections` raises a `ParserError` if the file has no closing separator.
 
@@ -1213,7 +1227,7 @@ def test_split_sections_records_filename(filename: str | Path | None) -> None:
 
     @param filename The file name passed to `split_sections`
     """
-    lines = document((None, ["title\n"]), ("A", ["a\n"]), epilog=(" Normal exit\n",))
+    lines = document((None, ["title\n"]), ("A", ["a\n"]), summary=(" Normal exit\n",))
     sections = split_sections(lines, headers("A"), filename=filename)
     assert [section.filename for section in sections] == [filename] * len(sections)
 
@@ -1225,7 +1239,7 @@ def test_split_sections_records_filename(filename: str | Path | None) -> None:
         ([], headers("A")),
         ([], headers("A")[1:]),
     ],
-    ids=["unexpected-header", "no-epilog", "no-prolog-header"],
+    ids=["unexpected-header", "no-problem-summary", "no-problem-statement-header"],
 )
 def test_split_sections_locates_errors_in_file(lines: list[str], header_list: list[Header]) -> None:
     """
@@ -1242,15 +1256,17 @@ def test_split_sections_locates_errors_in_file(lines: list[str], header_list: li
 @pytest.mark.parametrize(
     ("header_list", "message"),
     [
-        ([], "headers must have a _prolog_ and _epilog_"),
-        (headers("A")[1:], 'the first header of the headers list must be a "_prolog_"'),
-        (headers("A")[:-1], 'the last header of the headers list must be an "_epilog_"'),
+        ([], "headers must have _problem_statement_ and _problem_summary_ headers"),
+        (headers("A")[1:], 'the first header of the headers list must be a "_problem_statement_"'),
+        (headers("A")[:-1], 'the last header of the headers list must be a "_problem_summary_"'),
     ],
-    ids=["empty", "no-prolog", "no-epilog"],
+    ids=["empty", "no-problem-statement", "no-problem-summary"],
 )
-def test_split_sections_requires_prolog_and_epilog_headers(header_list: list[Header], message: str) -> None:
+def test_split_sections_requires_problem_statement_and_problem_summary_headers(
+    header_list: list[Header], message: str
+) -> None:
     """
-    Ensure that `split_sections` raises a `ParserError` unless the headers run from `_prolog_` to `_epilog_`.
+    Ensure that `split_sections` raises a `ParserError` unless the headers run from statement to summary.
 
     @param header_list The headers
     @param message     The expected error message
@@ -1287,7 +1303,7 @@ def documents(draw: st.DrawFn) -> tuple[list[str], list[str], list[int]]:
     starts.append(len(lines))
     lines.append(SEPARATOR)
     lines.extend(draw(st.lists(FILLER, max_size=5)))
-    return lines, ["_prolog_", *names, "_epilog_"], starts
+    return lines, ["_problem_statement_", *names, "_problem_summary_"], starts
 
 
 @given(documents())
@@ -1334,18 +1350,18 @@ def handler_raising(error: Exception) -> Callable[[Section], Eq3Data]:
 
 def parse_headers(a: Callable[[Section], Eq3Data] | None = None) -> list[Header]:
     """
-    Build headers for the file `LINES`, with handlers for the prolog and `B`, and optionally for `A`.
+    Build headers for the file `LINES`, with handlers for the problem statement and `B`, and optionally for `A`.
 
     @param a The handler for section `A`
 
     @return The headers
     """
     return [
-        Header(pattern="_prolog_", handler=handler_returning({"pch": 25.0})),
+        Header(pattern="_problem_statement_", handler=handler_returning({"pch": 25.0})),
         Header(pattern="A", handler=a),
         Header(pattern="B", handler=handler_returning({"phcl": 1.0})),
         Header(pattern="C", handler=handler_returning({})),
-        Header(pattern="_epilog_"),
+        Header(pattern="_problem_summary_"),
     ]
 
 

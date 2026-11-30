@@ -558,7 +558,7 @@ def read_saturation_table(section: Section) -> SaturationTable:
     raise ParserError(msg, section.filename, linenum=section.start + 1)
 
 
-def read_prolog(section: Section) -> Eq3Data:
+def read_problem_statement(section: Section) -> Eq3Data:
     """Read the prolog."""
     props: dict[str, float] = {}
     start = 0
@@ -1144,13 +1144,13 @@ def read_fugacities(section: Section) -> Eq3Data:
 def split_sections(lines: list[str], headers: list[Header], *, filename: str | Path | None = None) -> list[Section]:  # noqa: C901
     """Split the sections."""
     if not headers:
-        msg = "headers must have a _prolog_ and _epilog_ header at least"
+        msg = "headers must have _problem_statement_ and _problem_summary_ headers at least"
         raise ParserError(msg, filename)
-    if headers[0].pattern != "_prolog_":
-        msg = 'the first header of the headers list must be a "_prolog_"'
+    if headers[0].pattern != "_problem_statement_":
+        msg = 'the first header of the headers list must be a "_problem_statement_"'
         raise ParserError(msg, filename)
-    if headers[-1].pattern != "_epilog_":
-        msg = 'the last header of the headers list must be an "_epilog_"'
+    if headers[-1].pattern != "_problem_summary_":
+        msg = 'the last header of the headers list must be a "_problem_summary_"'
         raise ParserError(msg, filename)
 
     sections: list[Section] = []
@@ -1160,7 +1160,7 @@ def split_sections(lines: list[str], headers: list[Header], *, filename: str | P
     headers = headers[1:-1]
 
     header = prolog_header
-    section = Section(header, 0, [], header_text="_prolog_", filename=filename)
+    section = Section(header, 0, [], header_text="_problem_statement_", filename=filename)
     for j, line in enumerate(lines):
         next_header = CAPTURE_HEADER_PATTERN.match(line) if "---" in line else None
         if next_header:
@@ -1182,22 +1182,22 @@ def split_sections(lines: list[str], headers: list[Header], *, filename: str | P
                 epilog_header,
                 section.start + len(sections[-1].lines),
                 [],
-                header_text="_epilog_",
+                header_text="_problem_summary_",
                 filename=filename,
             )
             break
 
     sections.append(replace(section, lines=lines[section.start :]))
 
-    if sections[-1].header.pattern != "_epilog_":
-        msg = f'the final section must be an "_epilog_", found "{header.pattern!s}"'
+    if sections[-1].header.pattern != "_problem_summary_":
+        msg = f'the final section must be a "_problem_summary_", found "{header.pattern!s}"'
         raise ParserError(msg, filename)
 
     return sections
 
 
 HEADERS = [
-    Header(pattern="_prolog_", is_container=True, handler=read_prolog),
+    Header(pattern="_problem_statement_", is_container=True, handler=read_problem_statement),
     Header(pattern="Elemental Composition of the Aqueous Solution", handler=read_elemental_composition),
     Header(pattern="Numerical Composition of the Aqueous Solution", handler=read_numerical_composition),
     Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_sensible_composition),
@@ -1234,7 +1234,7 @@ HEADERS = [
     Header(pattern="Saturation States of Input Generic Ion Exchangers"),
     Header(pattern="Generic Ion Exchangers", is_container=True),
     Header(pattern="Fugacities", handler=read_fugacities),
-    Header(pattern="_epilog_"),
+    Header(pattern="_problem_summary_"),
 ]
 
 

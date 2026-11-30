@@ -25,7 +25,7 @@ from eq36.parsers.parsers import (
     read_elements_table,
     read_numerical_composition,
     read_ph,
-    read_prolog,
+    read_problem_statement,
     read_sensible_composition,
     split_sections,
 )
@@ -122,15 +122,15 @@ def test_split_sections_finds_always_printed_sections(output: str) -> None:
 
 
 @pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
-def test_split_sections_finds_epilog(output: str) -> None:
+def test_split_sections_finds_problem_summary(output: str) -> None:
     """
-    Ensure that the epilog of an EQ3 output starts at the closing separator and ends with a normal exit.
+    Ensure that the problem summary of an EQ3 output starts at the closing separator and ends with a normal exit.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    epilog = split_sections(read_lines(output), HEADERS)[-1]
-    assert epilog.lines[0].startswith(" - - -")
-    assert epilog.lines[-1].strip() == "Normal exit"
+    summary = split_sections(read_lines(output), HEADERS)[-1]
+    assert summary.lines[0].startswith(" - - -")
+    assert summary.lines[-1].strip() == "Normal exit"
 
 
 @pytest.mark.parametrize(
@@ -274,19 +274,25 @@ def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
     ],
     ids=["jpres3=0", "jpres3=1", "jpres3=2"],
 )
-def test_read_prolog(lines: list[str], expected: Conditions) -> None:
+def test_read_problem_statement(lines: list[str], expected: Conditions) -> None:
     """
-    Ensure that `read_prolog` reads the conditions from the prolog for each pressure option.
+    Ensure that `read_problem_statement` reads the conditions from the problem statement for each pressure option.
 
     The reference curve pressure and the pressure difference are only printed when the pressure is not the reference
-    curve value, i.e. when `jpres3` is nonzero. The prolog continues past the conditions with lines that also contain
-    `=`, which must not be read as part of them.
+    curve value, i.e. when `jpres3` is nonzero. The problem statement continues past the conditions with lines that
+    also contain `=`, which must not be read as part of them.
 
-    @param lines    The lines of the prolog
+    @param lines    The lines of the problem statement
     @param expected The expected conditions
     """
-    section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST], header_text="_prolog_", filename=None)
-    output = read_prolog(section)
+    section = Section(
+        Header(pattern="_problem_statement_"),
+        0,
+        [*lines, *PROBLEM_STATEMENT_REST],
+        header_text="_problem_statement_",
+        filename=None,
+    )
+    output = read_problem_statement(section)
     assert list(output) == ["conditions"]
     assert_conditions_match(cast("Conditions", output.get("conditions")), expected)
 
@@ -312,8 +318,9 @@ def assert_conditions_match(conditions: Conditions, expected: Conditions) -> Non
         )
 
 
-## The rest of the prolog after the conditions, abridged: the input options and constraints, ending with an iteration
-PROLOG_REST = [
+## The rest of the problem statement after the conditions, abridged: the input options and constraints, ending with an
+## iteration
+PROBLEM_STATEMENT_REST = [
     "       --- Numbers of Phases, Species, and Groups Thereof---\n",
     "\n",
     "   Chemical Elements             81          81          11\n",
@@ -330,8 +337,9 @@ PROLOG_REST = [
     "   Done. Hybrid Newton-Raphson iteration converged in   8 iterations.\n",
 ]
 
-## The subsections that may precede the conditions in the prolog, e.g. the Pitzer tables and the ion exchange setup
-PROLOG_SUBSECTIONS = [
+## The subsections that may precede the conditions in the problem statement, e.g. the Pitzer tables and the ion exchange
+## setup
+PROBLEM_STATEMENT_SUBSECTIONS = [
     "               --- Pitzer Interaction Coefficient Sets ---\n",
     *(f" line {i}\n" for i in range(5)),
     "            --- Generic Ion Exchange Phase Setup ---\n",
@@ -341,27 +349,33 @@ PROLOG_SUBSECTIONS = [
 ]
 
 
-def test_read_prolog_after_subsections() -> None:
-    """Ensure that `read_prolog` reads the conditions from a prolog that contains subsections before them."""
+def test_read_problem_statement_after_subsections() -> None:
+    """Ensure that `read_problem_statement` reads the conditions when subsections precede them."""
     lines = [
-        *PROLOG_SUBSECTIONS,
+        *PROBLEM_STATEMENT_SUBSECTIONS,
         *conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n"),
-        *PROLOG_REST,
+        *PROBLEM_STATEMENT_REST,
     ]
-    section = Section(Header(pattern="_prolog_"), 0, lines, header_text="_prolog_", filename=None)
-    output = read_prolog(section)
+    section = Section(Header(pattern="_problem_statement_"), 0, lines, header_text="_problem_statement_", filename=None)
+    output = read_problem_statement(section)
     assert_conditions_match(
         cast("Conditions", output.get("conditions")),
         Conditions(temperature=25.5, pressure=1.0132, reference_curve=None),
     )
 
 
-def test_read_prolog_without_conditions() -> None:
-    """Ensure that `read_prolog` raises a `ParserError`, located at the prolog's first line, without the conditions."""
+def test_read_problem_statement_without_conditions() -> None:
+    """Ensure that `read_problem_statement` raises a `ParserError`, at the first line, without the conditions."""
     message = "failed to find system conditions: ['pressure', 'temperature'] at line 1"
     with pytest.raises(ParserError, match=re.escape(message)):
-        _ = read_prolog(
-            Section(Header(pattern="_prolog_"), 0, PROLOG_SUBSECTIONS, header_text="_prolog_", filename=None)
+        _ = read_problem_statement(
+            Section(
+                Header(pattern="_problem_statement_"),
+                0,
+                PROBLEM_STATEMENT_SUBSECTIONS,
+                header_text="_problem_statement_",
+                filename=None,
+            )
         )
 
 
@@ -386,9 +400,9 @@ def test_read_prolog_without_conditions() -> None:
     ],
     ids=["no-pressure", "no-pressure-difference", "no-reference-curve-pressure"],
 )
-def test_read_prolog_rejects_incomplete_conditions(pressure_lines: list[str], missing: str) -> None:
+def test_read_problem_statement_rejects_incomplete_conditions(pressure_lines: list[str], missing: str) -> None:
     """
-    Ensure that `read_prolog` raises a `ParserError`, located at the `Temperature` line, for incomplete conditions.
+    Ensure that `read_problem_statement` raises a `ParserError`, at the `Temperature` line, for incomplete conditions.
 
     The reference curve pressure and the pressure difference are printed together or not at all.
 
@@ -396,26 +410,32 @@ def test_read_prolog_rejects_incomplete_conditions(pressure_lines: list[str], mi
     @param missing        The keys of the missing conditions, as printed in the message
     """
     section = Section(
-        Header(pattern="_prolog_"),
+        Header(pattern="_problem_statement_"),
         0,
-        [*conditions(2, *pressure_lines), *PROLOG_REST],
-        header_text="_prolog_",
+        [*conditions(2, *pressure_lines), *PROBLEM_STATEMENT_REST],
+        header_text="_problem_statement_",
         filename=None,
     )
     with pytest.raises(ParserError, match=re.escape(f"failed to find system conditions: {missing} at line 5")):
-        _ = read_prolog(section)
+        _ = read_problem_statement(section)
 
 
-def test_read_prolog_rejects_temperature_without_value() -> None:
-    """Ensure that `read_prolog` raises a `ParserError`, at its line, if the `Temperature` line has no value."""
+def test_read_problem_statement_rejects_temperature_without_value() -> None:
+    """Ensure that `read_problem_statement` raises a `ParserError`, at its line, for a `Temperature` without a value."""
     lines = [
         line.replace(" Temperature=  25.50 C", " Temperature not given")
         for line in conditions(0, "   Pressure=   1.0132     bars (data file reference curve value)\n")
     ]
-    section = Section(Header(pattern="_prolog_"), 0, [*lines, *PROLOG_REST], header_text="_prolog_", filename=None)
+    section = Section(
+        Header(pattern="_problem_statement_"),
+        0,
+        [*lines, *PROBLEM_STATEMENT_REST],
+        header_text="_problem_statement_",
+        filename=None,
+    )
     message = "failed to find system conditions: ['pressure', 'temperature'] at line 5"
     with pytest.raises(ParserError, match=re.escape(message)):
-        _ = read_prolog(section)
+        _ = read_problem_statement(section)
 
 
 @dataclass(frozen=True)
