@@ -43,6 +43,9 @@ OUTPUTS = sorted(path.relative_to(DATA_DIR).as_posix() for path in DATA_DIR.rglo
 MULTIPLE_PROBLEMS = {"eq36/eq3nr/cmp/bo3bufs.3o", "eq36/eq3nr/ymp/bo3bufs.3o"}
 """Files with more than one problem, which `split_sections` does not support."""
 
+## The EQ3 output files with a single problem, to which `split_sections` applies, relative to `DATA_DIR`
+SINGLE_PROBLEM_OUTPUTS = [output for output in OUTPUTS if output not in MULTIPLE_PROBLEMS]
+
 ALWAYS_PRINTED = {
     "Elemental Composition of the Aqueous Solution",
     "Numerical Composition of the Aqueous Solution",
@@ -54,22 +57,6 @@ ALWAYS_PRINTED = {
     "Saturation States of Aqueous Reactions Not Fixed at Equilibrium",
 }
 """The keys of the sections of the body that EQ3NR prints regardless of the run options (see `HEADERS`)."""
-
-
-def outputs(*xfails: tuple[set[str], str]) -> list[object]:
-    """
-    Build the parameters of a test over `OUTPUTS`, marking the given files as strict expected failures.
-
-    @param xfails The files expected to fail, with the reason, as `(files, reason)` pairs
-
-    @return The parameters
-    """
-    params: list[object] = []
-    for output in OUTPUTS:
-        reasons = [reason for files, reason in xfails if output in files]
-        marks = [pytest.mark.xfail(raises=ParserError, strict=True, reason=reasons[0])] if reasons else []
-        params.append(pytest.param(output, marks=marks, id=output))
-    return params
 
 
 def read_lines(output: str) -> list[str]:
@@ -84,7 +71,7 @@ def read_lines(output: str) -> list[str]:
         return handle.readlines()
 
 
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", SINGLE_PROBLEM_OUTPUTS)
 def test_split_sections_partitions_output(output: str) -> None:
     """
     Ensure that `split_sections` partitions an EQ3 output into sections at known headers, in order.
@@ -110,7 +97,7 @@ def test_split_sections_partitions_output(output: str) -> None:
         assert section.header.match(match[1].strip())
 
 
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", SINGLE_PROBLEM_OUTPUTS)
 def test_split_sections_finds_always_printed_sections(output: str) -> None:
     """
     Ensure that `split_sections` finds every section that EQ3NR prints regardless of the run options.
@@ -121,7 +108,7 @@ def test_split_sections_finds_always_printed_sections(output: str) -> None:
     assert ALWAYS_PRINTED <= found
 
 
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", SINGLE_PROBLEM_OUTPUTS)
 def test_split_sections_finds_problem_summary(output: str) -> None:
     """
     Ensure that the problem summary of an EQ3 output starts at the closing separator and ends with a normal exit.
@@ -133,17 +120,30 @@ def test_split_sections_finds_problem_summary(output: str) -> None:
     assert summary.lines[-1].strip() == "Normal exit"
 
 
-@pytest.mark.parametrize(
-    "output",
-    outputs((MULTIPLE_PROBLEMS, "multiple problems")),
-)
+def problem_lines(lines: list[str]) -> list[list[str]]:
+    """
+    Split the lines of an EQ3 output into its problems independently of the parser.
+
+    Each problem starts at its `Reading problem` line; the lines before the first problem are dropped.
+
+    @param lines The lines of the output
+
+    @return The lines of each problem, in order
+    """
+    starts = [i for i, line in enumerate(lines) if line.startswith(" Reading problem")]
+    return [lines[i:j] for i, j in zip(starts, [*starts[1:], len(lines)], strict=True)]
+
+
+@pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq3(output: str) -> None:
     """
-    Ensure that `parse_eq3` parses an EQ3 output, running the handler of each section.
+    Ensure that `parse_eq3` parses each problem of an EQ3 output, running the handler of each section.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    assert isinstance(parse_eq3(DATA_DIR / output), Eq3Output)
+    parsed = parse_eq3(DATA_DIR / output)
+    assert len(parsed) == len(problem_lines(read_lines(output)))
+    assert all(isinstance(problem, Eq3Output) for problem in parsed)
 
 
 @pytest.mark.parametrize(
@@ -162,8 +162,8 @@ def test_parse_eq3_locates_invalid_data(
     """
     Ensure that `parse_eq3` raises a `ParserError` with the file name if the parsed data are not a valid `Eq3Output`.
 
-    The file name defaults to the path of the file. The parser is replaced by one that returns no data, which lacks the
-    required fields.
+    The file name defaults to the path of the file. The parser is replaced by one that returns a single problem with no
+    data, which lacks the required fields.
 
     @param monkeypatch The pytest monkeypatch fixture
     @param file        The file passed to `parse_eq3`
@@ -171,11 +171,11 @@ def test_parse_eq3_locates_invalid_data(
     @param expected    The expected file name of the error
     """
 
-    def parse_nothing(*_: object, **__: object) -> Eq3Data:
-        return {}
+    def parse_nothing(*_: object, **__: object) -> list[Eq3Data]:
+        return [{}]
 
     monkeypatch.setattr("eq36.parsers.parsers.parse", parse_nothing)
-    with pytest.raises(ParserError, match="parser produced invalid data") as info:
+    with pytest.raises(ParserError, match="parser produced invalid data while parsing problem 1") as info:
         _ = parse_eq3(file, filename=filename)
     assert info.value.filename == expected
 
@@ -190,27 +190,28 @@ PRESSURE_LINE = re.compile(r"^\s+Pressure=\s*(\S+)\s+bars")
 REFERENCE_CURVE_LINE = re.compile(r"^\s+Data file reference curve pressure=\s*(\S+)\s+bars")
 
 
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq3_reads_temperature_and_pressure(output: str) -> None:
     """
-    Ensure that `parse_eq3` reads the conditions that EQ3NR echoes before the body of the output.
+    Ensure that `parse_eq3` reads the conditions that EQ3NR echoes before the body of each problem.
 
-    The expected values are taken from the only `Temperature=` and `Pressure=` lines of the file, and the reference
-    curve is expected only if the file gives a reference curve pressure.
+    The expected values are taken from the only `Temperature=` and `Pressure=` lines of each problem, and the reference
+    curve is expected only if the problem gives a reference curve pressure.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
     parsed = parse_eq3(DATA_DIR / output)
-
-    lines = read_lines(output)
-    temperatures = [float(m[1]) for line in lines if (m := TEMPERATURE_LINE.match(line))]
-    pressures = [float(m[1]) for line in lines if (m := PRESSURE_LINE.match(line))]
-    assert len(temperatures) == 1
-    assert len(pressures) == 1
-    conditions = parsed.conditions
-    assert conditions.temperature == pytest.approx(temperatures[0])
-    assert conditions.pressure == pytest.approx(pressures[0])
-    assert (conditions.reference_curve is None) == (not any(REFERENCE_CURVE_LINE.match(line) for line in lines))
+    problems = problem_lines(read_lines(output))
+    assert len(parsed) == len(problems)
+    for problem, lines in zip(parsed, problems, strict=True):
+        temperatures = [float(m[1]) for line in lines if (m := TEMPERATURE_LINE.match(line))]
+        pressures = [float(m[1]) for line in lines if (m := PRESSURE_LINE.match(line))]
+        assert len(temperatures) == 1
+        assert len(pressures) == 1
+        conditions = problem.conditions
+        assert conditions.temperature == pytest.approx(temperatures[0])
+        assert conditions.pressure == pytest.approx(pressures[0])
+        assert (conditions.reference_curve is None) == (not any(REFERENCE_CURVE_LINE.match(line) for line in lines))
 
 
 def conditions(jpres3: int, *pressure_lines: str) -> list[str]:
@@ -847,7 +848,7 @@ def read_composition_table(lines: list[str], composition: Composition) -> list[E
 
 
 @pytest.mark.parametrize("key", list(COMPOSITIONS))
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq3_reads_compositions(output: str, key: str) -> None:
     """
     Ensure that `parse_eq3` reads the elemental, numerical and sensible compositions of an EQ3 output.
@@ -855,9 +856,9 @@ def test_parse_eq3_reads_compositions(output: str, key: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     @param key    The key of the composition
     """
-    parsed = parse_eq3(DATA_DIR / output)
-    expected = read_composition_table(read_lines(output), COMPOSITIONS[key])
-    assert_elements_match(getattr(parsed, key), expected)
+    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+        expected = read_composition_table(lines, COMPOSITIONS[key])
+        assert_elements_match(getattr(parsed, key), expected)
 
 
 ## The scales printed in every pH table, with their values with and without redox
@@ -1112,16 +1113,17 @@ def read_ph_table(lines: list[str]) -> tuple[list[RedoxProperties], dict[str, fl
     return properties, extra
 
 
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq3_reads_ph(output: str) -> None:
     """
     Ensure that `parse_eq3` reads the pH table, pcH and pHCl of an EQ3 output, with `None` for those not printed.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = parse_eq3(DATA_DIR / output)
-    expected_properties, expected_extra = read_ph_table(read_lines(output))
-    assert_redox_properties_list_match(parsed.redox_properties, expected_properties)
-    assert_ph_extras_match(
-        {"pch": parsed.pch, "phcl": parsed.phcl}, {"pch": expected_extra.get("pcH"), "phcl": expected_extra.get("pHCl")}
-    )
+    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+        expected_properties, expected_extra = read_ph_table(lines)
+        assert_redox_properties_list_match(parsed.redox_properties, expected_properties)
+        assert_ph_extras_match(
+            {"pch": parsed.pch, "phcl": parsed.phcl},
+            {"pch": expected_extra.get("pcH"), "phcl": expected_extra.get("pHCl")},
+        )

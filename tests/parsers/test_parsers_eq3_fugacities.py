@@ -9,7 +9,7 @@ import pytest
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import Fugacity, Header, Section, parse_eq3, read_fugacities
-from tests.parsers.test_parsers_eq3 import DATA_DIR, MULTIPLE_PROBLEMS, header_text, outputs, read_lines
+from tests.parsers.test_parsers_eq3 import DATA_DIR, OUTPUTS, header_text, problem_lines, read_lines
 
 ## The header of the fugacities
 FUGACITIES_HEADER = "Fugacities"
@@ -190,7 +190,7 @@ def read_fugacities_table(lines: list[str]) -> list[Fugacity] | None:
     return gases
 
 
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq3_reads_fugacities(output: str) -> None:
     """
     Ensure that `parse_eq3` reads the fugacities of an EQ3 output, and none if the section is absent.
@@ -199,9 +199,9 @@ def test_parse_eq3_reads_fugacities(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = parse_eq3(DATA_DIR / output)
-    expected = read_fugacities_table(read_lines(output))
-    if expected is None:
-        assert parsed.fugacities is None
-    else:
-        assert_gases_match(cast("list[Fugacity]", parsed.fugacities), expected)
+    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+        expected = read_fugacities_table(lines)
+        if expected is None:
+            assert parsed.fugacities is None
+        else:
+            assert_gases_match(cast("list[Fugacity]", parsed.fugacities), expected)

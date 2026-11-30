@@ -16,7 +16,7 @@ from eq36.parsers.parsers import (
     parse_eq3,
     read_electrical_balance_totals,
 )
-from tests.parsers.test_parsers_eq3 import DATA_DIR, MULTIPLE_PROBLEMS, header_text, outputs, read_lines
+from tests.parsers.test_parsers_eq3 import DATA_DIR, OUTPUTS, header_text, problem_lines, read_lines
 
 ## The header of the electrical balance totals
 TOTALS_HEADER = "Electrical Balance Totals"
@@ -186,12 +186,12 @@ def read_totals(lines: list[str]) -> ElectricalBalanceTotals:
     return ElectricalBalanceTotals(**values)
 
 
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq3_reads_electrical_balance_totals(output: str) -> None:
     """
     Ensure that `parse_eq3` reads the electrical balance totals of an EQ3 output.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = parse_eq3(DATA_DIR / output)
-    assert_totals_match(parsed.electrical_balance_totals, read_totals(read_lines(output)))
+    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+        assert_totals_match(parsed.electrical_balance_totals, read_totals(lines))

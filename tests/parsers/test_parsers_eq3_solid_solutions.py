@@ -18,7 +18,7 @@ from eq36.parsers.parsers import (
     parse_eq3,
     read_solid_solution_saturations,
 )
-from tests.parsers.test_parsers_eq3 import DATA_DIR, MULTIPLE_PROBLEMS, header_text, outputs, read_lines
+from tests.parsers.test_parsers_eq3 import DATA_DIR, OUTPUTS, header_text, problem_lines, read_lines
 from tests.parsers.test_parsers_eq3_pure_solids import STATUSES
 
 ## The header of the saturation states of hypothetical solid solutions
@@ -517,7 +517,7 @@ def read_solid_solutions_table(lines: list[str]) -> list[SolidSolutionSaturation
     return [read_solid_solution_block(name, lines[i + 1 : end]) for (i, name), end in zip(headers, ends, strict=True)]
 
 
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq3_reads_hypothetical_solid_solutions(output: str) -> None:
     """
     Ensure that `parse_eq3` reads the saturation states of hypothetical solid solutions, and none if it is absent.
@@ -526,11 +526,11 @@ def test_parse_eq3_reads_hypothetical_solid_solutions(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = parse_eq3(DATA_DIR / output)
-    expected = read_solid_solutions_table(read_lines(output))
-    if expected is None:
-        assert parsed.hypothetical_solid_solution_saturation_states is None
-    else:
-        assert_solid_solutions_match(
-            cast("list[SolidSolutionSaturation]", parsed.hypothetical_solid_solution_saturation_states), expected
-        )
+    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+        expected = read_solid_solutions_table(lines)
+        if expected is None:
+            assert parsed.hypothetical_solid_solution_saturation_states is None
+        else:
+            assert_solid_solutions_match(
+                cast("list[SolidSolutionSaturation]", parsed.hypothetical_solid_solution_saturation_states), expected
+            )

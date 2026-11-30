@@ -1392,11 +1392,13 @@ def test_parse_merges_handler_outputs(tmp_path: Path, kind: SourceKind) -> None:
     """
     Ensure that `parse` reads a file from any source and merges the outputs of the sections' handlers.
 
+    A file without a `Reading problem` line is read as a single problem.
+
     @param tmp_path The pytest temporary directory
     @param kind     The kind of source
     """
     output = parse(source(kind, tmp_path / "problem.3o"), parse_headers(), Eq3Data)
-    assert output == {"pch": 25.0, "phcl": 1.0}
+    assert output == [{"pch": 25.0, "phcl": 1.0}]
 
 
 @pytest.mark.parametrize("filename", [None, "given.3o"], ids=["no-filename", "explicit-filename"])
@@ -1462,17 +1464,17 @@ def test_parse_locates_handler_errors(
     [
         ("lines", None, None),
         ("lines", "given.3o", "given.3o"),
-        ("lines", Path("given.3o"), "given.3o"),
+        ("lines", Path("given.3o"), Path("given.3o")),
         ("path", None, "PATH"),
         ("str", "given.3o", "given.3o"),
     ],
     ids=["no-filename", "str-filename", "path-filename", "from-path", "explicit-over-path"],
 )
 def test_parse_passes_filename_to_sections(
-    tmp_path: Path, kind: SourceKind, filename: str | Path | None, expected: str | None
+    tmp_path: Path, kind: SourceKind, filename: str | Path | None, expected: str | Path | None
 ) -> None:
     """
-    Ensure that `parse` gives each section the file name as a `str`, defaulting to the path of the file.
+    Ensure that `parse` gives each section the file name as given, defaulting to the path of the file.
 
     @param tmp_path The pytest temporary directory
     @param kind     The kind of source
@@ -1487,7 +1489,7 @@ def test_parse_passes_filename_to_sections(
         return {}
 
     _ = parse(source(kind, path), parse_headers(a=handler), Eq3Data, filename=filename)
-    assert seen == [str(path) if expected == "PATH" else expected]
+    assert seen == [path if expected == "PATH" else expected]
 
 
 def test_parse_propagates_parser_errors() -> None:
@@ -1496,3 +1498,95 @@ def test_parse_propagates_parser_errors() -> None:
     with pytest.raises(ParserError) as info:
         _ = parse(LINES, parse_headers(a=handler_raising(error)), Eq3Data, filename="given.3o")
     assert info.value is error
+
+
+def reading_problem(n: int) -> str:
+    """
+    Format the line with which EQ3/6 starts reading a problem.
+
+    @param n The number of the problem, counted from 1
+
+    @return The line
+    """
+    return f" Reading problem {n:3d} from the input file ...\n"
+
+
+## A file of three problems, after a banner, with the pickup line closing each problem but the last
+MULTIPLE_LINES = [
+    " banner\n",
+    "\n",
+    reading_problem(1),
+    *document(
+        (None, ["title 1\n"]), ("A", ["a1\n"]), ("B", ["b1\n"]), summary=(" The pickup file has been written.\n",)
+    ),
+    reading_problem(2),
+    *document((None, ["title 2\n"]), ("B", ["b2\n"]), summary=(" The pickup file has been written.\n",)),
+    reading_problem(3),
+    *document((None, ["title 3\n"]), ("A", ["a3\n"]), ("C", ["c3\n"])),
+]
+
+
+def test_parse_splits_problems() -> None:
+    """
+    Ensure that `parse` returns the output of each problem, in order, starting each at its `Reading problem` line.
+
+    Each section starts at its line in the file, numbered from 0, and the lines before the first problem belong to no
+    problem.
+    """
+    seen: list[tuple[str, int, int]] = []
+
+    def record(section: Section) -> Eq3Data:
+        seen.append((section.header_text, section.start, len(section.lines)))
+        return {"pch": float(section.start)} if section.header_text == "_problem_statement_" else {}
+
+    header_list = [Header(pattern=h.pattern, handler=record) for h in headers("A", "B", "C")]
+    assert parse(MULTIPLE_LINES, header_list, Eq3Data) == [{"pch": 2.0}, {"pch": 10.0}, {"pch": 16.0}]
+    assert seen == [
+        ("_problem_statement_", 2, 2),
+        ("A", 4, 2),
+        ("B", 6, 2),
+        ("_problem_summary_", 8, 2),
+        ("_problem_statement_", 10, 2),
+        ("B", 12, 2),
+        ("_problem_summary_", 14, 2),
+        ("_problem_statement_", 16, 2),
+        ("A", 18, 2),
+        ("C", 20, 2),
+        ("_problem_summary_", 22, 2),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("name", "start"), [("A", 4), ("B", 12), ("C", 20)], ids=["problem-1", "problem-2", "problem-3"]
+)
+def test_parse_locates_handler_errors_in_problems(name: str, start: int) -> None:
+    """
+    Ensure that `parse` locates an error from a handler in any problem at the line of its section's header in the file.
+
+    @param name  The name of the section whose handler raises
+    @param start The line of the section's header in `MULTIPLE_LINES`, numbered from 0
+    """
+    error = ValueError("bad value")
+
+    def handler(section: Section) -> Eq3Data:
+        if section.start == start:
+            raise error
+        return {}
+
+    header_list = [Header(pattern=h.pattern, handler=handler) for h in headers("A", "B", "C")]
+    with pytest.raises(ParserError, match=re.escape(f"failed to parse section {name} at given.3o:{start + 1}")):
+        _ = parse(MULTIPLE_LINES, header_list, Eq3Data, filename="given.3o")
+
+
+@pytest.mark.parametrize("position", [3, 11, 17], ids=["problem-1", "problem-2", "problem-3"])
+def test_parse_locates_unexpected_headers_in_problems(position: int) -> None:
+    """
+    Ensure that `parse` locates an unexpected header in any problem at its line in the file.
+
+    @param position The index in `MULTIPLE_LINES` at which the unexpected header is inserted, just after a problem's
+                    `Reading problem` line
+    """
+    lines = list(MULTIPLE_LINES)
+    lines.insert(position, header_line("X"))
+    with pytest.raises(ParserError, match=re.escape(f"unexpected header 'X' at given.3o:{position + 1}")):
+        _ = parse(lines, headers("A", "B", "C"), Eq3Data, filename="given.3o")

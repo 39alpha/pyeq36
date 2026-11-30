@@ -19,7 +19,7 @@ from eq36.parsers.parsers import (
     read_hco3_co3_oh_alkalinity,
     read_input_alkalinity,
 )
-from tests.parsers.test_parsers_eq3 import DATA_DIR, MULTIPLE_PROBLEMS, header_text, outputs, read_lines
+from tests.parsers.test_parsers_eq3 import DATA_DIR, OUTPUTS, header_text, problem_lines, read_lines
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -347,7 +347,7 @@ def read_alkalinity_table(lines: list[str], section: AlkalinitySection) -> Alkal
 
 
 @pytest.mark.parametrize("key", list(SECTIONS))
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq3_reads_alkalinity(output: str, key: str) -> None:
     """
     Ensure that `parse_eq3` reads each alkalinity of an EQ3 output, and nothing for an alkalinity that is not printed.
@@ -355,9 +355,9 @@ def test_parse_eq3_reads_alkalinity(output: str, key: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     @param key    The key of the alkalinity
     """
-    parsed = parse_eq3(DATA_DIR / output)
-    expected = read_alkalinity_table(read_lines(output), SECTIONS[key])
-    if expected is None:
-        assert getattr(parsed, key) is None
-    else:
-        assert_alkalinity_matches(cast("Alkalinity", getattr(parsed, key)), expected)
+    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+        expected = read_alkalinity_table(lines, SECTIONS[key])
+        if expected is None:
+            assert getattr(parsed, key) is None
+        else:
+            assert_alkalinity_matches(cast("Alkalinity", getattr(parsed, key)), expected)

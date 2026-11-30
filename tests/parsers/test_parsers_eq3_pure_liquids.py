@@ -17,7 +17,7 @@ from eq36.parsers.parsers import (
     parse_eq3,
     read_pure_liquids,
 )
-from tests.parsers.test_parsers_eq3 import DATA_DIR, MULTIPLE_PROBLEMS, header_text, outputs, read_lines
+from tests.parsers.test_parsers_eq3 import DATA_DIR, OUTPUTS, header_text, problem_lines, read_lines
 from tests.parsers.test_parsers_eq3_pure_solids import COLUMN_LINES, NONE_LINE, NOTE_LINES, STATUSES
 
 ## The header of the saturation states of pure liquids
@@ -199,16 +199,16 @@ def read_liquids_table(lines: list[str]) -> list[PureLiquidSaturation] | None:
     return liquids
 
 
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq3_reads_pure_liquids(output: str) -> None:
     """
     Ensure that `parse_eq3` reads the saturation states of pure liquids, and none if the table is `None`.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = parse_eq3(DATA_DIR / output)
-    expected = read_liquids_table(read_lines(output))
-    if expected is None:
-        assert parsed.pure_liquids_saturation_states is None
-    else:
-        assert_liquids_match(cast("list[PureLiquidSaturation]", parsed.pure_liquids_saturation_states), expected)
+    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+        expected = read_liquids_table(lines)
+        if expected is None:
+            assert parsed.pure_liquids_saturation_states is None
+        else:
+            assert_liquids_match(cast("list[PureLiquidSaturation]", parsed.pure_liquids_saturation_states), expected)

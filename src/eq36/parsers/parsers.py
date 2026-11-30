@@ -43,6 +43,18 @@ def field_as_float(field: str, filename: str | Path | None, linenum: int | None)
     raise ParserError(msg, filename, linenum)
 
 
+@dataclass(frozen=True, slots=True)
+class FileChunk:
+    """A problem."""
+
+    ## The line number of the file at which the section starts, i.e. the line number of the section header
+    start: int
+    ## The newline terminated lines of the section
+    lines: list[str]
+    ## The filename of the file from which the section was read
+    filename: str | Path | None
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Header:
     """A known header."""
@@ -1141,7 +1153,13 @@ def read_fugacities(section: Section) -> Eq3Data:
     }
 
 
-def split_sections(lines: list[str], headers: list[Header], *, filename: str | Path | None = None) -> list[Section]:  # noqa: C901
+def split_sections(  # noqa: C901
+    lines: list[str],
+    headers: list[Header],
+    *,
+    start: int = 0,
+    filename: str | Path | None = None,
+) -> list[Section]:
     """Split the sections."""
     if not headers:
         msg = "headers must have _problem_statement_ and _problem_summary_ headers at least"
@@ -1160,24 +1178,24 @@ def split_sections(lines: list[str], headers: list[Header], *, filename: str | P
     headers = headers[1:-1]
 
     header = prolog_header
-    section = Section(header, 0, [], header_text="_problem_statement_", filename=filename)
+    section = Section(header, start, [], header_text="_problem_statement_", filename=filename)
     for j, line in enumerate(lines):
         next_header = CAPTURE_HEADER_PATTERN.match(line) if "---" in line else None
         if next_header:
             next_header = next_header[1].strip()
             section_num = next((i for i, h in enumerate(headers) if h.match(next_header)), None)
             if section_num is not None:
-                sections.append(replace(section, lines=lines[section.start : j]))
+                sections.append(replace(section, lines=lines[section.start - start : j]))
                 header = headers[section_num]
-                section = Section(header, j, [], header_text=next_header, filename=filename)
+                section = Section(header, start + j, [], header_text=next_header, filename=filename)
                 headers = headers[section_num + 1 :]
             elif not header.is_container:
                 msg = f"unexpected header {next_header!r}"
-                raise ParserError(msg, section.filename, linenum=j + 1)
+                raise ParserError(msg, section.filename, linenum=start + j + 1)
 
-    for k, line in enumerate(reversed(lines[section.start :])):
+    for k, line in enumerate(reversed(lines[section.start - start :])):
         if SEPARATOR_PATTERN.match(line):
-            sections.append(replace(section, lines=lines[section.start : -k - 1]))
+            sections.append(replace(section, lines=lines[section.start - start : -k - 1]))
             section = Section(
                 epilog_header,
                 section.start + len(sections[-1].lines),
@@ -1187,7 +1205,7 @@ def split_sections(lines: list[str], headers: list[Header], *, filename: str | P
             )
             break
 
-    sections.append(replace(section, lines=lines[section.start :]))
+    sections.append(replace(section, lines=lines[section.start - start :]))
 
     if sections[-1].header.pattern != "_problem_summary_":
         msg = f'the final section must be a "_problem_summary_", found "{header.pattern!s}"'
@@ -1241,13 +1259,33 @@ HEADERS = [
 OutputType: TypeAlias = Eq3Data
 
 
+def parse_problem(problem: FileChunk, headers: list[Header], output_type: type[OutputType]) -> OutputType:
+    """Parse a single problem."""
+    sections = split_sections(problem.lines, headers, start=problem.start, filename=problem.filename)
+
+    output: output_type = {}
+    for section in sections:
+        try:
+            parsed_section = section.parse()
+        except ParserError:
+            raise
+        except (IndexError, ValueError) as err:
+            msg = f"failed to parse section {section.header.key!s}"
+            raise ParserError(msg, problem.filename, linenum=section.start + 1) from err
+
+        if parsed_section:
+            output.update(parsed_section)
+
+    return output
+
+
 def parse(
     file: str | Path | io.TextIOBase | list[str],
     headers: list[Header],
     output_type: type[OutputType],
     *,
     filename: str | Path | None = None,
-) -> OutputType:
+) -> list[OutputType]:
     """Parse an output file based on the headers provided."""
     try:
         if isinstance(file, (str, Path)):
@@ -1260,34 +1298,30 @@ def parse(
         msg = "failed to open 3o file"
         raise ParserError(msg, filename) from e
 
-    filename = str(filename) if isinstance(filename, Path) else filename
+    matches = [i for i in range(len(file)) if file[i].startswith(" Reading problem")]
+    if not matches:
+        return [parse_problem(FileChunk(0, file, filename), headers, output_type)]
 
-    sections = split_sections(file, headers, filename=filename)
+    ends = [*matches[1:], len(file)]
 
-    output: output_type = {}
-    for section in sections:
-        try:
-            parsed_section = section.parse()
-        except ParserError:
-            raise
-        except (IndexError, ValueError) as err:
-            msg = f"failed to parse section {section.header.key!s}"
-            raise ParserError(msg, filename=filename, linenum=section.start + 1) from err
-
-        if parsed_section:
-            output.update(parsed_section)
-
-    return output
+    problems = [FileChunk(i, file[i:j], filename) for i, j in zip(matches, ends, strict=True)]
+    return [parse_problem(problem, headers, output_type) for problem in problems]
 
 
-def parse_eq3(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> Eq3Output:
+def parse_eq3(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> list[Eq3Output]:
     """Parse an EQ3 output file."""
     if filename is None and isinstance(file, (str, Path)):
         filename = file
 
     parsed = parse(file, HEADERS, Eq3Data, filename=filename)
+
+    results: list[Eq3Output] = []
+    problem_num = 1
     try:
-        return msgspec.convert(parsed, Eq3Output)
+        for problem in parsed:
+            results.append(msgspec.convert(problem, Eq3Output))
+            problem_num += 1
     except msgspec.ValidationError as err:
-        msg = "parser produced invalid data"
+        msg = f"parser produced invalid data while parsing problem {problem_num}"
         raise ParserError(msg, filename=filename) from err
+    return results

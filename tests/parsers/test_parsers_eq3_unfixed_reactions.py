@@ -11,7 +11,7 @@ from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import Header, Section, UnfixedReaction, parse_eq3, read_unfixed_reactions
-from tests.parsers.test_parsers_eq3 import DATA_DIR, MULTIPLE_PROBLEMS, header_text, outputs, read_lines
+from tests.parsers.test_parsers_eq3 import DATA_DIR, OUTPUTS, header_text, problem_lines, read_lines
 
 ## The header of the saturation states of the aqueous reactions not fixed at equilibrium
 UNFIXED_HEADER = "Saturation States of Aqueous Reactions Not Fixed at Equilibrium"
@@ -188,13 +188,13 @@ def read_unfixed_table(lines: list[str]) -> list[UnfixedReaction]:
     return reactions
 
 
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq3_reads_unfixed_reactions(output: str) -> None:
     """
     Ensure that `parse_eq3` reads the unfixed reactions of an EQ3 output, and none if the table is `None`.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = parse_eq3(DATA_DIR / output)
-    expected = read_unfixed_table(read_lines(output))
-    assert_reactions_match(parsed.unfixed_reactions, expected)
+    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+        expected = read_unfixed_table(lines)
+        assert_reactions_match(parsed.unfixed_reactions, expected)

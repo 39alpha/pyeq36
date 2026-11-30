@@ -22,7 +22,7 @@ from tests.parsers.test_parsers_eq3 import (
     COMPOSITIONS,
     DATA_DIR,
     DENSITY_LINES,
-    MULTIPLE_PROBLEMS,
+    OUTPUTS,
     OXYGEN_LINES,
     UNDEFINED_OXYGEN_LINES,
     VOLUME_LINES,
@@ -30,7 +30,7 @@ from tests.parsers.test_parsers_eq3 import (
     column_header,
     composition_section,
     expected_elements,
-    outputs,
+    problem_lines,
     properties_lines,
     read_lines,
     rows,
@@ -245,23 +245,25 @@ def read_properties_lines(lines: list[str]) -> dict[str, float]:
     return values
 
 
-@pytest.mark.parametrize("output", outputs((MULTIPLE_PROBLEMS, "multiple problems")))
+@pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq3_reads_aqueous_properties(output: str) -> None:
     """
     Ensure that `parse_eq3` reads every oxygen fugacity and aqueous property of an EQ3 output.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = parse_eq3(DATA_DIR / output)
-    expected = read_properties_lines(read_lines(output))
-    oxygen = parsed.oxygen_fugacity
-    aqueous = parsed.aqueous_properties
-    volumetric = aqueous.volumetric_properties
-    got: dict[str, float] = {}
-    for source in (oxygen, aqueous, volumetric):
-        if source is not None:
-            got.update({f.name: getattr(source, f.name) for f in fields(source) if f.name != "volumetric_properties"})
-    assert got == {key: pytest.approx(value, rel=1e-12) for key, value in expected.items()}
+    for parsed, lines in zip(parse_eq3(DATA_DIR / output), problem_lines(read_lines(output)), strict=True):
+        expected = read_properties_lines(lines)
+        oxygen = parsed.oxygen_fugacity
+        aqueous = parsed.aqueous_properties
+        volumetric = aqueous.volumetric_properties
+        got: dict[str, float] = {}
+        for source in (oxygen, aqueous, volumetric):
+            if source is not None:
+                got.update(
+                    {f.name: getattr(source, f.name) for f in fields(source) if f.name != "volumetric_properties"}
+                )
+        assert got == {key: pytest.approx(value, rel=1e-12) for key, value in expected.items()}
 
 
 @pytest.mark.parametrize(
