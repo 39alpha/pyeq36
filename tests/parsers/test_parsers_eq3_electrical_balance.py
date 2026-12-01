@@ -15,7 +15,8 @@ from eq36.parsers.parsers import (
     Section,
     read_electrical_balance_totals,
 )
-from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, header_text, parse_outputs, problem_lines, read_lines
+from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 ## The header of the electrical balance totals
 TOTALS_HEADER = "Electrical Balance Totals"

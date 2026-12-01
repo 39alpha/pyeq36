@@ -365,7 +365,7 @@ class Eq3SensibleCompositionData(TypedDict, closed=True, total=True):
     aqueous_properties: ReadOnly[AqueousProperties]
 
 
-class RedoxData(TypedDict, closed=True, total=True):
+class Eq3RedoxData(TypedDict, closed=True, total=True):
     """Redox data."""
 
     redox_properties: ReadOnly[list[RedoxProperties]]
@@ -842,34 +842,30 @@ VOLUMETRIC_PROPS: list[Property] = [
 ]
 
 
-def read_eq3_sensible_composition(section: Section[S]) -> Eq3SensibleCompositionData:
-    """Read sensible composition."""
-    end_elements, elements = read_elements_table(section)
-
-    oxygen: dict[str, float] = {}
-    aqueous_volume_props: dict[str, float] = {}
-    end_oxygen = None
-    oxygen_fugacity = None
-
-    for start in range(end_elements, len(section.lines)):
-        line = section.lines[start].strip()
+def read_fo2_and_aqueous_properties(
+    section: Section[S],
+    start: int = 0,
+) -> tuple[int, OxygenFugacity | None, AqueousProperties]:
+    """Read oxygen fugacity and aqueous properties from a section."""
+    for i in range(start, len(section.lines)):
+        line = section.lines[i].strip()
         if line.startswith("Oxygen fugacity"):
             if line.endswith("is not defined."):
-                end_oxygen = start + 1
+                end_oxygen = i + 1
+                oxygen_fugacity = None
             else:
-                end_oxygen, oxygen = read_properties_block(section, start, OXYGEN_PROPS, stop=start + 2)
+                end_oxygen, oxygen = read_properties_block(section, i, OXYGEN_PROPS, stop=i + 2)
                 missing_oxygen_props = sorted({prop.key for prop in OXYGEN_PROPS} - set(oxygen))
                 if missing_oxygen_props:
                     msg = f"failed to find oxygen properties: {missing_oxygen_props!r}"
-                    raise ParserError(msg, section.filename, linenum=section.start + start + 1)
+                    raise ParserError(msg, section.filename, linenum=section.start + i + 1)
                 oxygen_fugacity = OxygenFugacity(**oxygen)
 
-            _, aqueous_volume_props = read_properties_block(section, end_oxygen, AQUEOUS_PROPS + VOLUMETRIC_PROPS)
+            stop, aqueous_volume_props = read_properties_block(section, end_oxygen, AQUEOUS_PROPS + VOLUMETRIC_PROPS)
             break
-
-    if end_oxygen is None:
-        msg = "section does not contain any aqueous solution properties"
-        raise ParserError(msg, section.filename, linenum=section.start + end_elements + 1)
+    else:
+        msg = "no aqueous properties found"
+        raise ParserError(msg, section.filename, linenum=section.start + start + 1)
 
     missing_aqueous_props = sorted({prop.key for prop in AQUEOUS_PROPS} - set(aqueous_volume_props))
     if missing_aqueous_props:
@@ -887,13 +883,18 @@ def read_eq3_sensible_composition(section: Section[S]) -> Eq3SensibleComposition
         else None
     )
 
+    return stop, oxygen_fugacity, AqueousProperties(**aqueous, volumetric_properties=volume)
+
+
+def read_eq3_sensible_composition(section: Section[S]) -> Eq3SensibleCompositionData:
+    """Read sensible composition."""
+    end_elements, elements = read_elements_table(section)
+    _, oxygen_fugacity, aqueous_properties = read_fo2_and_aqueous_properties(section, end_elements)
+
     return {
         "sensible_composition": elements,
         "oxygen_fugacity": oxygen_fugacity,
-        "aqueous_properties": AqueousProperties(
-            **aqueous,
-            volumetric_properties=volume,
-        ),
+        "aqueous_properties": aqueous_properties,
     }
 
 
@@ -903,38 +904,37 @@ OPTIONAL_REDOX_PROPS = [
 ]
 
 
-def read_ph(section: Section[S]) -> RedoxData:
-    """Read the pH and other redox properties on various scales."""
-    table: Table = []
-    props: dict[str, float] = {}
-
+def read_ph(section: Section[S]) -> tuple[int, list[RedoxProperties], float | None, float | None]:
+    """Read redox properties, including pcH and pHCl."""
     table_keys = ["pH", "Eh", "pe-", "Ah"] if "Eh" in section.lines[0] else ["pH"]
-
-    for start in range(len(section.lines)):
-        line = section.lines[start].strip()
+    for i in range(len(section.lines)):
+        line = section.lines[i].strip()
         if line.endswith(("Ah, kcal", "pH")):
-            table_start = block_begin(section.lines, start + 1)
+            table_start = block_begin(section.lines, i + 1)
             stop, table = read_table_block(section, table_start, table_keys)
-            _, props = read_properties_block(section, stop, OPTIONAL_REDOX_PROPS)
+            end_ph, props = read_properties_block(section, stop, OPTIONAL_REDOX_PROPS)
             break
     else:
         msg = "no redox properties found"
         raise ParserError(msg, section.filename, linenum=section.start + 1)
 
-    return {
-        "redox_properties": [
-            RedoxProperties(
-                scale=scale,
-                ph=redox_props["pH"],
-                Eh=redox_props.get("Eh"),
-                pe=redox_props.get("pe-"),
-                Ah=redox_props.get("Ah"),
-            )
-            for scale, redox_props in table
-        ],
-        "pch": props.get("pcH"),
-        "phcl": props.get("pHCl"),
-    }
+    redox_properties = [
+        RedoxProperties(
+            scale=scale,
+            ph=redox_props["pH"],
+            Eh=redox_props.get("Eh"),
+            pe=redox_props.get("pe-"),
+            Ah=redox_props.get("Ah"),
+        )
+        for scale, redox_props in table
+    ]
+    return end_ph, redox_properties, props.get("pcH"), props.get("pHCl")
+
+
+def read_eq3_ph(section: Section[S]) -> Eq3RedoxData:
+    """Read the pH and other redox properties on various scales."""
+    _, redox_properties, pch, phcl = read_ph(section)
+    return {"redox_properties": redox_properties, "pch": pch, "phcl": phcl}
 
 
 def read_value_list(
@@ -1491,7 +1491,10 @@ EQ3_HEADERS: list[Header[Eq3Data]] = [
     Header(pattern="Elemental Composition of the Aqueous Solution", handler=read_elemental_composition),
     Header(pattern="Numerical Composition of the Aqueous Solution", handler=read_numerical_composition),
     Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_eq3_sensible_composition),
-    Header(pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"], handler=read_ph),
+    Header(
+        pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"],
+        handler=read_eq3_ph,
+    ),
     Header(pattern="HCO3-CO3-OH Total Alkalinity", handler=read_hco3_co3_oh_alkalinity),
     Header(pattern="Extended Total Alkalinity", handler=read_extended_alkalinity),
     Header(pattern="Input Total Alkalinity", handler=read_input_alkalinity),
@@ -1583,6 +1586,16 @@ class Eq6SensibleCompositionData(TypedDict, closed=True, total=True):
     sensible_composition: ReadOnly[list[Element]]
 
 
+class Eq6RedoxData(TypedDict, closed=True, total=True):
+    """Redox data."""
+
+    redox_properties: ReadOnly[list[RedoxProperties]]
+    pch: ReadOnly[float | None]
+    phcl: ReadOnly[float | None]
+    oxygen_fugacity: ReadOnly[OxygenFugacity | None]
+    aqueous_properties: ReadOnly[AqueousProperties]
+
+
 class Eq6Data(TypedDict, closed=True, total=False):
     """The raw data read while parsing Eq3 output."""
 
@@ -1593,6 +1606,11 @@ class Eq6Data(TypedDict, closed=True, total=False):
     elemental_composition: ReadOnly[list[Element]]
     numerical_composition: ReadOnly[list[Element]]
     sensible_composition: ReadOnly[list[Element]]
+    redox_properties: ReadOnly[list[RedoxProperties]]
+    pch: ReadOnly[float | None]
+    phcl: ReadOnly[float | None]
+    oxygen_fugacity: ReadOnly[OxygenFugacity | None]
+    aqueous_properties: ReadOnly[AqueousProperties]
 
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
@@ -1605,6 +1623,11 @@ class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     elemental_composition: list[Element] | None = None
     numerical_composition: list[Element] | None = None
     sensible_composition: list[Element] | None = None
+    redox_properties: list[RedoxProperties] | None = None
+    pch: float | None = None
+    phcl: float | None = None
+    oxygen_fugacity: OxygenFugacity | None = None
+    aqueous_properties: AqueousProperties | None = None
 
 
 CONDITION_PROPS = [
@@ -1707,13 +1730,30 @@ def read_eq6_sensible_composition(section: Section[S]) -> Eq6SensibleComposition
     return {"sensible_composition": elements}
 
 
+def read_eq6_ph(section: Section[S]) -> Eq6RedoxData:
+    """Read pH composition."""
+    end_ph, redox_properties, pch, phcl = read_ph(section)
+    _, oxygen_fugacity, aqueous_properties = read_fo2_and_aqueous_properties(section, end_ph)
+
+    return {
+        "redox_properties": redox_properties,
+        "pch": pch,
+        "phcl": phcl,
+        "oxygen_fugacity": oxygen_fugacity,
+        "aqueous_properties": aqueous_properties,
+    }
+
+
 EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(pattern="_problem_statement_", handler=read_eq6_conditions),
     Header(pattern="Reactant Summary", handler=read_reactants),
     Header(pattern="Elemental Composition of the Aqueous Solution", handler=read_elemental_composition),
     Header(pattern="Numerical Composition of the Aqueous Solution", handler=read_numerical_composition),
     Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_eq6_sensible_composition),
-    Header(pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"], is_container=True),
+    Header(
+        pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"], handler=read_eq6_ph
+    ),
+    Header(pattern="More Precise Aqueous Phase Masses", is_container=True),
     Header(pattern="Summary of Solid Phases (ES, Instantaneous Basis)", is_container=True),
     Header(pattern="_problem_summary_"),
 ]

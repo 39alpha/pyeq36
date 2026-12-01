@@ -28,18 +28,39 @@ from eq36.parsers.parsers import (
     parse_eq3,
     read_elemental_composition,
     read_elements_table,
+    read_eq3_ph,
     read_eq3_sensible_composition,
     read_numerical_composition,
     read_ph,
     read_problem_statement,
 )
-from tests.parsers.test_parsers import ERROR_LINES, ERROR_MESSAGE, split
+from tests.parsers.common import (
+    AQUEOUS_LINES,
+    COMPOSITION_HEADERS,
+    DATA_DIR,
+    DENSITY_LINES,
+    ERROR_LINES,
+    ERROR_MESSAGE,
+    FRACTION_LINES,
+    OXYGEN_LINES,
+    TRAILING_LINES,
+    VOLUME_LINES,
+    assert_elements_match,
+    assert_ph_extras_match,
+    assert_redox_properties_list_match,
+    expected_redox_properties,
+    header_text,
+    ph_section,
+    problem_lines,
+    read_composition_table,
+    read_lines,
+    read_ph_table,
+    split,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-
-DATA_DIR = Path(__file__).parent.parent / "data" / "parsers"
 
 ## The EQ3 output files, relative to `DATA_DIR`.
 OUTPUTS = sorted(path.relative_to(DATA_DIR).as_posix() for path in DATA_DIR.rglob("*.3o"))
@@ -78,18 +99,6 @@ ALWAYS_PRINTED = {
     "Saturation States of Aqueous Reactions Not Fixed at Equilibrium",
 }
 """The keys of the sections of the body that EQ3NR prints regardless of the run options (see `HEADERS`)."""
-
-
-def read_lines(output: str) -> list[str]:
-    """
-    Read the lines of an output file.
-
-    @param output The path of the file, relative to `DATA_DIR`
-
-    @return The lines of the file
-    """
-    with (DATA_DIR / output).open() as handle:
-        return handle.readlines()
 
 
 @pytest.mark.parametrize("output", SINGLE_PROBLEM_OUTPUTS)
@@ -139,20 +148,6 @@ def test_split_sections_finds_problem_summary(output: str) -> None:
     summary = split(read_lines(output), EQ3_HEADERS)[-1]
     assert summary.lines[0].startswith(" - - -")
     assert summary.lines[-1].strip() == "Normal exit"
-
-
-def problem_lines(lines: list[str]) -> list[list[str]]:
-    """
-    Split the lines of an EQ3 output into its problems independently of the parser.
-
-    Each problem starts at its `Reading problem` line; the lines before the first problem are dropped.
-
-    @param lines The lines of the output
-
-    @return The lines of each problem, in order
-    """
-    starts = [i for i, line in enumerate(lines) if line.startswith(" Reading problem")]
-    return [lines[i:j] for i, j in zip(starts, [*starts[1:], len(lines)], strict=True)]
 
 
 def parse_outputs(output: str) -> list[Eq3Output]:
@@ -555,21 +550,21 @@ COMPOSITIONS = {
     for composition in [
         Composition(
             "elemental_composition",
-            "Elemental Composition of the Aqueous Solution",
+            COMPOSITION_HEADERS["elemental_composition"],
             "Element",
             read_elemental_composition,
             ("O", "Cl", "Fe"),
         ),
         Composition(
             "numerical_composition",
-            "Numerical Composition of the Aqueous Solution",
+            COMPOSITION_HEADERS["numerical_composition"],
             "Species",
             read_numerical_composition,
             ("H2O", "Cl-", "Fe+++"),
         ),
         Composition(
             "sensible_composition",
-            "Sensible Composition of the Aqueous Solution",
+            COMPOSITION_HEADERS["sensible_composition"],
             "Species",
             read_eq3_sensible_composition,
             ("Al+++", "Cl-", "O2(aq)"),
@@ -586,17 +581,6 @@ ROW_VALUES = [
 
 LAYOUTS = ["density", "no-density"]
 """The layouts of a composition table: with all four columns, or without the mg/L and molarity (unknown density)."""
-
-
-def header_text(text: str) -> str:
-    """
-    Format a section header as EQ3NR writes it.
-
-    @param text The text of the header
-
-    @return The header line
-    """
-    return f"           --- {text} ---\n"
 
 
 def column_header(composition: Composition, layout: str) -> str:
@@ -669,109 +653,12 @@ def composition_section(composition: Composition, *lines: str) -> Section[Eq3Dat
     )
 
 
-def assert_element_matches(element: Element, expected: Element) -> None:
-    """
-    Assert that an element matches the expected element, comparing values to a relative tolerance of `1e-12`.
-
-    @param element  The element
-    @param expected The expected element
-    """
-    assert element.name == expected.name
-    for field in ("concentration", "mass_fraction", "molarity", "molality"):
-        value, expected_value = getattr(element, field), getattr(expected, field)
-        if expected_value is None:
-            assert value is None, field
-        else:
-            assert type(value) is float, field
-            assert value == pytest.approx(expected_value, rel=1e-12), field
-
-
-def assert_elements_match(elements: list[Element], expected: list[Element]) -> None:
-    """
-    Assert that a list of elements matches the expected elements, in order.
-
-    @param elements The elements
-    @param expected The expected elements
-    """
-    assert [element.name for element in elements] == [element.name for element in expected]
-    for element, expected_element in zip(elements, expected, strict=True):
-        assert_element_matches(element, expected_element)
-
-
 ## The lines between the sensible composition table and the oxygen fugacity
 PREAMBLE_LINES = [
     "   The above data have physical significance, but some may be\n",
     "   inconsistent with certain analytical methods or reporting schemes.\n",
     "\n",
 ]
-
-## The oxygen fugacity, as `prtvpa` writes it (format 1000)
-OXYGEN_LINES = [
-    "\n",
-    "\n",
-    "                    Oxygen fugacity= 2.60827E-37 bars\n",
-    "                Log oxygen fugacity= -36.584\n",
-]
-
-## The oxygen fugacity when it is not defined (format 1010)
-UNDEFINED_OXYGEN_LINES = ["\n", "        Oxygen fugacity is not defined.\n"]
-
-## The aqueous properties that `prtvpa` always writes (formats 1020 to 1080, 1100, 1120 and 1140), split around the
-## volume, which is only written if the density is known
-AQUEOUS_LINES = [
-    "\n",
-    "                  Activity of water= 0.98698\n",
-    "              Log activity of water= -5.69361E-03\n",
-    "\n",
-    "             Mole fraction of water= 0.98506\n",
-    "         Log mole fraction of water= -6.53809E-03\n",
-    "\n",
-    "      Activity coefficient of water= 1.0019\n",
-    "  Log activity coefficient of water= 8.44484E-04\n",
-    "\n",
-    "                Osmotic coefficient= 0.86430\n",
-    " Stoichiometric osmotic coefficient= 0.55727\n",
-    "\n",
-    "                  Sum of molalities= 0.84197\n",
-    "   Sum of stoichiometric molalities= 1.3058\n",
-    "\n",
-    "                 Ionic strength (I)= 0.92575 molal\n",
-    "      Stoichiometric ionic strength= 2.2779 molal\n",
-    "\n",
-    "                Ionic asymmetry (J)= 7.77526E-02 molal\n",
-    "     Stoichiometric ionic asymmetry= -6.21570E-02 molal\n",
-    "\n",
-    "                       Solvent mass= 1000.0 g\n",
-    "                 Solutes (TDS) mass= 74.738 g\n",
-    "              Aqueous solution mass= 1074.7 g\n",
-]
-
-## The volume, as `prtvpa` writes it if the density is known (format 1110)
-VOLUME_LINES = ["\n", "            Aqueous solution volume= 1.0259 L\n"]
-
-## The fractions and the TDS per mass of solution that `prtvpa` always writes (formats 1120 and 1140)
-FRACTION_LINES = [
-    "\n",
-    "                   Solvent fraction= 0.93046 kg.H2O/kg.sol\n",
-    "                    Solute fraction= 6.95406E-02 kg.tds/kg.sol\n",
-    "\n",
-    "      Total dissolved solutes (TDS)= 69541. mg/kg.sol\n",
-]
-
-## The properties that `prtvpa` writes after the TDS if the density is known (formats 1210, 1220 and 1240)
-DENSITY_LINES = [
-    "                                TDS= 72849. mg/L\n",
-    "                                TDS= 72.849 g/L\n",
-    "\n",
-    "                   Solution density= 1.0476 g/mL\n",
-    "                   Solution density= 1047.6 g/L\n",
-    "\n",
-    "                  Molarity/molality= 0.97473 kg.H2O/L\n",
-    "                  Molality/molarity= 1.0259 L/kg.H2O\n",
-]
-
-## The lines that follow the aqueous properties to the end of the section
-TRAILING_LINES = ["\n", "\n"]
 
 
 def properties_lines(*, oxygen: list[str] = OXYGEN_LINES, density: bool = True) -> list[str]:
@@ -912,36 +799,6 @@ def test_read_elements_table_rejects_header_past_stop() -> None:
         _ = read_elements_table(section, stop=2)
 
 
-def read_composition_table(lines: list[str], composition: Composition) -> list[Element]:
-    """
-    Read a composition table of an EQ3 or EQ6 output independently of the parser.
-
-    @param lines       The lines of the output
-    @param composition The composition
-
-    @return The elements, with the concentration and molarity `None` if they are not printed
-    """
-    start = next(i for i, line in enumerate(lines) if line.strip() == header_text(composition.header).strip())
-    columns = lines[start + 2].split()[1:]
-    elements: list[Element] = []
-    for line in lines[start + 4 :]:
-        if not line.strip():
-            break
-        fields = line.split()
-        name, values = fields[: -len(columns)], fields[-len(columns) :]
-        row = {column: float(value) for column, value in zip(columns, values, strict=True)}
-        elements.append(
-            Element(
-                name=" ".join(name),
-                mass_fraction=row["mg/kg.sol"],
-                molality=row["Molality"],
-                concentration=row.get("mg/L"),
-                molarity=row.get("Molarity"),
-            )
-        )
-    return elements
-
-
 @pytest.mark.parametrize("key", list(COMPOSITIONS))
 @pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3_reads_compositions(output: str, key: str) -> None:
@@ -952,139 +809,15 @@ def test_parse_eq3_reads_compositions(output: str, key: str) -> None:
     @param key    The key of the composition
     """
     for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
-        expected = read_composition_table(lines, COMPOSITIONS[key])
+        expected = read_composition_table(lines, COMPOSITIONS[key].header)
         assert_elements_match(getattr(parsed, key), expected)
-
-
-## The scales printed in every pH table, with their values with and without redox
-PH_SCALES = {
-    "NBS pH scale": (8.2233, 0.7325, 12.382, 16.8926),
-    "Mesmer pH (pmH) scale": (8.1185, 0.7387, 12.487, 17.0356),
-}
-
-## The scale of the activity coefficient model, printed first unless it is the NBS or Mesmer scale
-MODEL_SCALE = ("Pitzer pH scale", (8.2526, 0.7307, 12.353, 16.8526))
-
-
-def ph_row(scale: str, values: tuple[float, float, float, float], *, redox: bool) -> str:
-    """
-    Format a row of the pH table, as `prpheh` writes it.
-
-    @param scale  The name of the pH scale
-    @param values The pH, Eh (volts), pe- and Ah (kcal)
-    @param redox  Whether redox is defined, in which case the Eh, pe- and Ah are printed
-
-    @return The row line
-    """
-    ph, eh, pe, ah = values
-    if redox:
-        return f" {scale:<24}  {ph:8.4f}   {eh:8.4f}    {pe:11.4E}  {ah:10.4f}\n"
-    return f"      {scale:<24}   {ph:11.4f}\n"
-
-
-def ph_section(
-    *,
-    redox: bool = True,
-    model_scale: bool = False,
-    pch: float | None = 8.1238,
-    phcl: float | None = 8.6615,
-    rows: bool = True,
-) -> Section[Eq3Data]:
-    """
-    Build a pH section, starting at index 100, as `prpheh` writes it.
-
-    @param redox       Whether redox is defined, which selects the header, the columns and the number of values
-    @param model_scale Whether to print the row of the model's pH scale before the NBS and Mesmer rows
-    @param pch         The pcH, or `None` if the density is unknown and so it is not printed
-    @param phcl        The pHCl, or `None` if it is undefined because no Cl- is present
-    @param rows        Whether to print the rows of the table
-
-    @return The section
-    """
-    if redox:
-        header = "The pH, Eh, pe-, and Ah on various pH scales"
-        columns = "                               pH     Eh, volts        pe-       Ah, kcal\n"
-    else:
-        header = "The pH on various pH scales"
-        columns = "                                        pH\n"
-    scales = [MODEL_SCALE] if model_scale else []
-    scales.extend(PH_SCALES.items())
-    table = [ph_row(scale, values, redox=redox) for scale, values in scales] if rows else []
-    lines = [header_text(header), "\n", columns, "\n", *table, "\n", "\n"]
-    if pch is not None:
-        lines.append(f"      pcH= {pch:11.4f}\n")
-    if phcl is None:
-        lines.append("     The pHCl is undefined because no Cl- is present.\n")
-    else:
-        lines.append(f"     pHCl= {phcl:11.4f}\n")
-    lines += [
-        "\n",
-        "\n",
-        "   The single ion activities and activity coefficients listed below\n",
-        "   are consistent with the NBS pH scale.\n",
-        "\n",
-        "      pcH=      9.9999\n",
-    ]
-    return Section(Header(pattern=header), 100, lines, header_text=header, filename=None)
-
-
-def assert_redox_properties_match(properties: RedoxProperties, expected: RedoxProperties) -> None:
-    """
-    Assert that redox properties match the expected properties, comparing values to a relative tolerance of `1e-12`.
-
-    @param properties The redox properties
-    @param expected   The expected redox properties
-    """
-    assert properties.scale == expected.scale
-    for field in ("ph", "Eh", "pe", "Ah"):
-        value, expected_value = getattr(properties, field), getattr(expected, field)
-        if expected_value is None:
-            assert value is None, field
-        else:
-            assert type(value) is float, field
-            assert value == pytest.approx(expected_value, rel=1e-12), field
-
-
-def expected_redox_properties(*, redox: bool, model_scale: bool) -> list[RedoxProperties]:
-    """
-    Build the redox properties of a pH section built by `ph_section`.
-
-    @param redox       Whether redox is defined
-    @param model_scale Whether the row of the model's pH scale is printed
-
-    @return The redox properties, in the order printed
-    """
-    scales = [MODEL_SCALE] if model_scale else []
-    scales.extend(PH_SCALES.items())
-    return [
-        RedoxProperties(
-            scale=scale,
-            ph=float(ph),
-            Eh=float(eh) if redox else None,
-            pe=float(pe) if redox else None,
-            Ah=float(ah) if redox else None,
-        )
-        for scale, (ph, eh, pe, ah) in scales
-    ]
-
-
-def assert_redox_properties_list_match(properties: list[RedoxProperties], expected: list[RedoxProperties]) -> None:
-    """
-    Assert that a list of redox properties matches the expected list, in order.
-
-    @param properties The redox properties
-    @param expected   The expected redox properties
-    """
-    assert [entry.scale for entry in properties] == [entry.scale for entry in expected]
-    for entry, expected_entry in zip(properties, expected, strict=True):
-        assert_redox_properties_match(entry, expected_entry)
 
 
 @pytest.mark.parametrize("model_scale", [False, True], ids=["nbs-or-mesmer", "model-scale"])
 @pytest.mark.parametrize("redox", [True, False], ids=["redox", "no-redox"])
-def test_read_ph(redox: bool, model_scale: bool) -> None:
+def test_read_eq3_ph(redox: bool, model_scale: bool) -> None:
     """
-    Ensure that `read_ph` reads the pH, and the Eh, pe- and Ah if redox is defined, on each scale printed.
+    Ensure that `read_eq3_ph` reads the pH, and the Eh, pe- and Ah if redox is defined, on each scale printed.
 
     The NBS and Mesmer scales are always printed. The model's scale is printed first unless it is one of them. Without
     redox, the Eh, pe- and Ah are `None`.
@@ -1092,7 +825,7 @@ def test_read_ph(redox: bool, model_scale: bool) -> None:
     @param redox       Whether redox is defined
     @param model_scale Whether the row of the model's pH scale is printed
     """
-    output = cast("dict[str, object]", read_ph(ph_section(redox=redox, model_scale=model_scale)))
+    output = cast("dict[str, object]", read_eq3_ph(ph_section(redox=redox, model_scale=model_scale)))
     properties = cast("list[RedoxProperties]", output["redox_properties"])
     assert_redox_properties_list_match(properties, expected_redox_properties(redox=redox, model_scale=model_scale))
 
@@ -1102,9 +835,9 @@ def test_read_ph(redox: bool, model_scale: bool) -> None:
     [(8.1238, 8.6615), (8.1238, None), (None, 8.6615), (None, None)],
     ids=["both", "phcl-undefined", "density-unknown", "neither"],
 )
-def test_read_ph_reads_pch_and_phcl(pch: float | None, phcl: float | None) -> None:
+def test_read_eq3_ph_reads_pch_and_phcl(pch: float | None, phcl: float | None) -> None:
     """
-    Ensure that `read_ph` reads the pcH and pHCl after the table, and nothing after them.
+    Ensure that `read_eq3_ph` reads the pcH and pHCl after the table, and nothing after them.
 
     The pcH is only printed if the density is known, and the pHCl is replaced by a sentence if no Cl- is present. Both
     are always in the output, and are `None` if they are not printed. A `pcH=` line after the closing sentence is not
@@ -1113,35 +846,18 @@ def test_read_ph_reads_pch_and_phcl(pch: float | None, phcl: float | None) -> No
     @param pch  The pcH, or `None` if it is not printed
     @param phcl The pHCl, or `None` if it is undefined
     """
-    output = cast("dict[str, object]", read_ph(ph_section(pch=pch, phcl=phcl)))
+    output = cast("dict[str, object]", read_eq3_ph(ph_section(pch=pch, phcl=phcl)))
     assert_ph_extras_match(output, {"pch": pch, "phcl": phcl})
 
 
-def assert_ph_extras_match(output: dict[str, object], expected: dict[str, float | None]) -> None:
+def test_read_eq3_ph_rejects_empty_table() -> None:
     """
-    Assert that an output has the expected pcH and pHCl, each `None` or a `float` close to the expected value.
-
-    @param output   The output
-    @param expected The expected pcH and pHCl, by key
-    """
-    for key in ("pch", "phcl"):
-        assert key in output, key
-        value, expected_value = output[key], expected[key]
-        if expected_value is None:
-            assert value is None, key
-        else:
-            assert type(value) is float, key
-            assert value == pytest.approx(expected_value), key
-
-
-def test_read_ph_rejects_empty_table() -> None:
-    """
-    Ensure that `read_ph` raises a `ParserError` if the table has no rows.
+    Ensure that `read_eq3_ph` raises a `ParserError` if the table has no rows.
 
     The first line after the column header, here the `pcH=` line, is read as a row, and rejected at its line.
     """
     with pytest.raises(ParserError, match=re.escape("expected 4 columns, got 1 at line 107")):
-        _ = read_ph(ph_section(rows=False))
+        _ = read_eq3_ph(ph_section(rows=False))
 
 
 @pytest.mark.parametrize(
@@ -1149,11 +865,11 @@ def test_read_ph_rejects_empty_table() -> None:
     [(1, "no redox properties found"), (3, "no table entries found"), (4, "no table entries found")],
     ids=["header-only", "ends-at-column-header", "ends-after-column-header"],
 )
-def test_read_ph_rejects_truncated_section(length: int, message: str) -> None:
+def test_read_eq3_ph_rejects_truncated_section(length: int, message: str) -> None:
     """
-    Ensure that `read_ph` raises a `ParserError`, located at the section's header, if the section ends before the table.
+    Ensure `read_eq3_ph` raises a `ParserError`, located at the section's header, if the section ends before the table.
 
-    Without a column header, `read_ph` reports that there are no redox properties, and with one, that the table is
+    Without a column header, `read_eq3_ph` reports that there are no redox properties, and with one, that the table is
     empty.
 
     @param length  The number of lines of the section that are kept
@@ -1162,50 +878,15 @@ def test_read_ph_rejects_truncated_section(length: int, message: str) -> None:
     section = ph_section()
     truncated = replace(section, lines=section.lines[:length])
     with pytest.raises(ParserError, match=re.escape(f"{message} at line 101")):
-        _ = read_ph(truncated)
+        _ = read_eq3_ph(truncated)
 
 
-def test_read_ph_of_section_ending_after_first_row() -> None:
-    """Ensure that `read_ph` reads the table of a section that ends right after its first row."""
+def test_read_eq3_ph_of_section_ending_after_first_row() -> None:
+    """Ensure that `read_eq3_ph` reads the table of a section that ends right after its first row."""
     section = ph_section()
     truncated = replace(section, lines=section.lines[:5])
-    output = cast("dict[str, object]", read_ph(truncated))
+    output = cast("dict[str, object]", read_eq3_ph(truncated))
     assert [entry.scale for entry in cast("list[RedoxProperties]", output["redox_properties"])] == ["NBS pH scale"]
-
-
-def read_ph_table(lines: list[str]) -> tuple[list[RedoxProperties], dict[str, float]]:
-    """
-    Read the pH table, pcH and pHCl of an EQ3 output independently of the parser.
-
-    @param lines The lines of the output
-
-    @return The redox properties, in the order printed, and the pcH and pHCl, by key, if they are printed
-    """
-    start = next(i for i, line in enumerate(lines) if "on various pH scales" in line)
-    redox = "Eh" in lines[start]
-    count = 4 if redox else 1
-    properties: list[RedoxProperties] = []
-    i = start + 4
-    while lines[i].strip():
-        fields = lines[i].split()
-        scale, values = " ".join(fields[:-count]), [float(value) for value in fields[-count:]]
-        properties.append(
-            RedoxProperties(
-                scale=scale,
-                ph=values[0],
-                Eh=values[1] if redox else None,
-                pe=values[2] if redox else None,
-                Ah=values[3] if redox else None,
-            )
-        )
-        i += 1
-    extra: dict[str, float] = {}
-    while not lines[i].strip() or "=" in lines[i]:
-        if "=" in lines[i]:
-            key, value = lines[i].split("=")
-            extra[key.strip()] = float(value)
-        i += 1
-    return properties, extra
 
 
 @pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
@@ -1222,3 +903,25 @@ def test_parse_eq3_reads_ph(output: str) -> None:
             {"pch": parsed.pch, "phcl": parsed.phcl},
             {"pch": expected_extra.get("pcH"), "phcl": expected_extra.get("pHCl")},
         )
+
+
+@pytest.mark.parametrize(
+    ("pch", "phcl"),
+    [(8.1238, 8.6615), (8.1238, None), (None, 8.6615), (None, None)],
+    ids=["both", "phcl-undefined", "density-unknown", "neither"],
+)
+def test_read_ph_returns_end_of_ph(pch: float | None, phcl: float | None) -> None:
+    """
+    Ensure that `read_ph` returns the index of the first line after the pcH and pHCl, with what it reads.
+
+    The first line after them is the sentence that replaces an undefined pHCl, or else the closing sentence.
+
+    @param pch  The pcH, or `None` if it is not printed
+    @param phcl The pHCl, or `None` if it is undefined
+    """
+    section = ph_section(pch=pch, phcl=phcl)
+    end, properties, got_pch, got_phcl = read_ph(section)
+    sentence = "The pHCl is undefined" if phcl is None else "The single ion activities"
+    assert end == next(i for i, line in enumerate(section.lines) if sentence in line)
+    assert_redox_properties_list_match(properties, expected_redox_properties(redox=True, model_scale=False))
+    assert_ph_extras_match({"pch": got_pch, "phcl": got_phcl}, {"pch": pch, "phcl": phcl})

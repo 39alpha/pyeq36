@@ -17,7 +17,8 @@ from eq36.parsers.parsers import (
     Section,
     read_ion_exchanger_saturations,
 )
-from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, header_text, parse_outputs, problem_lines, read_lines
+from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 from tests.parsers.test_parsers_eq3_pure_solids import COLUMN_LINES, NONE_LINE, NOTE_LINES, STATUSES
 
 ## The header of the saturation states of generic ion exchangers

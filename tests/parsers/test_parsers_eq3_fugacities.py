@@ -9,7 +9,8 @@ import pytest
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import Eq3Data, Fugacity, Header, Section, read_fugacities
-from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, header_text, parse_outputs, problem_lines, read_lines
+from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 ## The header of the fugacities
 FUGACITIES_HEADER = "Fugacities"

@@ -38,14 +38,13 @@ from eq36.parsers.parsers import (
     read_value_list,
     split_sections,
 )
+from tests.parsers.common import ERROR_LINES, ERROR_MESSAGE, XI_PREFIX, split
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 SEPARATOR = " - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\n"
 
-## The prefix of the line that starts a step of a problem
-XI_PREFIX = " " * 20 + "Xi="
 
 ## Lines that are neither headers, separators, nor the lines that start a problem or a step.
 FILLER = (
@@ -1110,23 +1109,6 @@ def section_summary(sections: list[Section[Eq3Data]]) -> list[tuple[str, int, in
     return [(s.header.key, s.start, len(s.lines)) for s in sections]
 
 
-def split(
-    lines: list[str], header_list: list[Header[Eq3Data]], *, filename: str | Path | None = None
-) -> list[Section[Eq3Data]]:
-    """
-    Split the lines of a file with `split_sections`, asserting that no error is reported.
-
-    @param lines       The lines of the file
-    @param header_list The headers
-    @param filename    The file name passed to `split_sections`
-
-    @return The sections
-    """
-    sections = split_sections(lines, header_list, filename=filename)
-    assert isinstance(sections, list)
-    return sections
-
-
 def test_split_sections() -> None:
     """Ensure that `split_sections` splits a file at known headers and its closing separator."""
     lines = document(
@@ -1649,22 +1631,6 @@ def test_parse_locates_unexpected_headers_in_problems(position: int) -> None:
     lines.insert(position, header_line("X"))
     with pytest.raises(ParserError, match=re.escape(f"unexpected header 'X' at given.3o:{position + 1}")):
         _ = parse(lines, headers("A", "B", "C"), StepOutput, filename="given.3o")
-
-
-## An error that EQ3NR reports over several lines, followed by a blank line and a second error
-ERROR_LINES = [
-    " * Error - (EQ3NR/eq3nr) Hybrid Newton-Raphson iteration failed\n",
-    "       after 12 iterations because the code detected that\n",
-    "       iteration was diverging.\n",
-    "\n",
-    " * Error - (EQ3NR/eq3nr) A second error.\n",
-]
-
-## The message of the first error in `ERROR_LINES`
-ERROR_MESSAGE = (
-    "(EQ3NR/eq3nr) Hybrid Newton-Raphson iteration failed after 12 iterations because the code detected that iteration"
-    " was diverging."
-)
 
 
 @pytest.mark.parametrize(

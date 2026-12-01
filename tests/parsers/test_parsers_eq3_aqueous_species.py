@@ -9,7 +9,8 @@ from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import AqueousSpecies, Eq3Data, Header, Section, read_aqueous_species
-from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, header_text, parse_outputs, problem_lines, read_lines
+from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 ## The header of the distribution of aqueous species
 SPECIES_HEADER = "Distribution of Aqueous Solute Species"

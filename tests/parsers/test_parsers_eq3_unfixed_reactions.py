@@ -10,7 +10,8 @@ from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import Eq3Data, Header, Section, UnfixedReaction, read_unfixed_reactions
-from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, header_text, parse_outputs, problem_lines, read_lines
+from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 ## The header of the saturation states of the aqueous reactions not fixed at equilibrium
 UNFIXED_HEADER = "Saturation States of Aqueous Reactions Not Fixed at Equilibrium"

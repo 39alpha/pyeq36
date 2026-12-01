@@ -13,70 +13,39 @@ from eq36.parsers.parsers import (
     AqueousProperties,
     Element,
     Eq3Data,
+    Header,
     OxygenFugacity,
     Section,
     VolumetricProperties,
     read_eq3_sensible_composition,
+    read_fo2_and_aqueous_properties,
+)
+from tests.parsers.common import (
+    AQUEOUS,
+    DENSITY_LINES,
+    OXYGEN,
+    OXYGEN_LINES,
+    PRINTED_FIELDS,
+    UNDEFINED_OXYGEN_LINES,
+    VOLUME_LINES,
+    VOLUMETRIC,
+    assert_elements_match,
+    problem_lines,
+    read_lines,
 )
 from tests.parsers.test_parsers_eq3 import (
     COMPOSITIONS,
-    DENSITY_LINES,
-    OXYGEN_LINES,
     SUCCESSFUL_OUTPUTS,
-    UNDEFINED_OXYGEN_LINES,
-    VOLUME_LINES,
-    assert_elements_match,
     column_header,
     composition_section,
     expected_elements,
     parse_outputs,
-    problem_lines,
     properties_lines,
-    read_lines,
     rows,
 )
 
 ## The sensible composition
 SENSIBLE = COMPOSITIONS["sensible_composition"]
-
-## The oxygen fugacity in `OXYGEN_LINES`
-OXYGEN = OxygenFugacity(fo2=2.60827e-37, log_fo2=-36.584)
-
-## The volumetric properties in `VOLUME_LINES` and `DENSITY_LINES`
-VOLUMETRIC = VolumetricProperties(
-    volume=1.0259,
-    density_g_ml=1.0476,
-    density_g_l=1047.6,
-    tds_mg_l=72849.0,
-    tds_g_l=72.849,
-    molarity_over_molality=0.97473,
-    molality_over_molarity=1.0259,
-)
-
-## The aqueous properties in `AQUEOUS_LINES` and `FRACTION_LINES`, without the volumetric properties
-AQUEOUS = AqueousProperties(
-    activity_water=0.98698,
-    log_activity_water=(-5.69361e-03),
-    mole_fraction_water=0.98506,
-    log_mole_fraction_water=(-6.53809e-03),
-    activity_coefficient_water=1.0019,
-    log_activity_coefficient_water=8.44484e-04,
-    osmotic_coefficient=0.86430,
-    stoichiometric_osmotic_coefficient=0.55727,
-    sum_of_molalities=0.84197,
-    sum_of_stoichiometric_molalities=1.3058,
-    ionic_strength=0.92575,
-    stoichiometric_ionic_strength=2.2779,
-    ionic_asymmetry=7.77526e-02,
-    stoichiometric_ionic_asymmetry=(-6.21570e-02),
-    solvent_mass=1000.0,
-    solute_mass=74.738,
-    solution_mass=1074.7,
-    solvent_fraction=0.93046,
-    solute_fraction=6.95406e-02,
-    tds_mg_kg=69541.0,
-    volumetric_properties=None,
-)
 
 
 def sensible_section(*lines: str) -> Section[Eq3Data]:
@@ -191,40 +160,6 @@ def test_read_eq3_sensible_composition_rejects_wrong_unit() -> None:
         _ = read_eq3_sensible_composition(sensible_section(*lines))
 
 
-## The fields of `OxygenFugacity`, `AqueousProperties` and `VolumetricProperties` by the name and unit printed
-PRINTED_FIELDS = {
-    ("Oxygen fugacity", "bars"): "fo2",
-    ("Log oxygen fugacity", None): "log_fo2",
-    ("Activity of water", None): "activity_water",
-    ("Log activity of water", None): "log_activity_water",
-    ("Mole fraction of water", None): "mole_fraction_water",
-    ("Log mole fraction of water", None): "log_mole_fraction_water",
-    ("Activity coefficient of water", None): "activity_coefficient_water",
-    ("Log activity coefficient of water", None): "log_activity_coefficient_water",
-    ("Osmotic coefficient", None): "osmotic_coefficient",
-    ("Stoichiometric osmotic coefficient", None): "stoichiometric_osmotic_coefficient",
-    ("Sum of molalities", None): "sum_of_molalities",
-    ("Sum of stoichiometric molalities", None): "sum_of_stoichiometric_molalities",
-    ("Ionic strength (I)", "molal"): "ionic_strength",
-    ("Stoichiometric ionic strength", "molal"): "stoichiometric_ionic_strength",
-    ("Ionic asymmetry (J)", "molal"): "ionic_asymmetry",
-    ("Stoichiometric ionic asymmetry", "molal"): "stoichiometric_ionic_asymmetry",
-    ("Solvent mass", "g"): "solvent_mass",
-    ("Solutes (TDS) mass", "g"): "solute_mass",
-    ("Aqueous solution mass", "g"): "solution_mass",
-    ("Solvent fraction", "kg.H2O/kg.sol"): "solvent_fraction",
-    ("Solute fraction", "kg.tds/kg.sol"): "solute_fraction",
-    ("Total dissolved solutes (TDS)", "mg/kg.sol"): "tds_mg_kg",
-    ("Aqueous solution volume", "L"): "volume",
-    ("TDS", "mg/L"): "tds_mg_l",
-    ("TDS", "g/L"): "tds_g_l",
-    ("Solution density", "g/mL"): "density_g_ml",
-    ("Solution density", "g/L"): "density_g_l",
-    ("Molarity/molality", "kg.H2O/L"): "molarity_over_molality",
-    ("Molality/molarity", "L/kg.H2O"): "molality_over_molarity",
-}
-
-
 def read_properties_lines(lines: list[str]) -> dict[str, float]:
     """
     Read the oxygen fugacity and aqueous properties of an EQ3 output independently of the parser.
@@ -306,3 +241,44 @@ def test_read_eq3_sensible_composition_rejects_missing_oxygen_fugacity(oxygen: l
     with pytest.raises(ParserError) as info:
         _ = read_eq3_sensible_composition(sensible_section(*properties_lines(oxygen=oxygen)))
     assert info.value.linenum is not None
+
+
+def properties_section(*lines: str) -> Section[Eq3Data]:
+    """
+    Build a section, starting at index 100, of a header followed by the given lines.
+
+    @param lines The lines that follow the header
+
+    @return The section
+    """
+    return Section(Header(pattern="A"), 100, [" --- A ---\n", *lines], header_text="A", filename=None)
+
+
+@pytest.mark.parametrize("density", [True, False], ids=["density", "no-density"])
+def test_read_fo2_and_aqueous_properties(density: bool) -> None:
+    """
+    Ensure that `read_fo2_and_aqueous_properties` returns the index of the first line after the properties it reads.
+
+    @param density Whether the density is known, so that the volumetric properties are written
+    """
+    section = properties_section(*properties_lines(density=density), " Next line.\n")
+    stop, oxygen, aqueous = read_fo2_and_aqueous_properties(section)
+    assert stop == len(section.lines) - 1
+    assert oxygen == OXYGEN
+    assert aqueous == replace(AQUEOUS, volumetric_properties=VOLUMETRIC if density else None)
+
+
+@pytest.mark.parametrize(("second", "oxygen"), [(False, None), (True, OXYGEN)], ids=["from-first", "from-second"])
+def test_read_fo2_and_aqueous_properties_from_start(second: bool, oxygen: OxygenFugacity | None) -> None:
+    """
+    Ensure that `read_fo2_and_aqueous_properties` reads the first properties at or after `start`.
+
+    The section has two blocks of properties: the first without an oxygen fugacity, and the second with one.
+
+    @param second Whether to start at the second block
+    @param oxygen The expected oxygen fugacity
+    """
+    first = properties_lines(oxygen=UNDEFINED_OXYGEN_LINES)
+    section = properties_section(*first, *properties_lines())
+    _, got, _ = read_fo2_and_aqueous_properties(section, 1 + len(first) if second else 0)
+    assert got == oxygen

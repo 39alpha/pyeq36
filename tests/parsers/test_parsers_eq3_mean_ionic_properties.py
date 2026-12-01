@@ -17,7 +17,8 @@ from eq36.parsers.parsers import (
     read_mean_ionic_properties,
     read_stoichiometric_ionic_props,
 )
-from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, header_text, parse_outputs, problem_lines, read_lines
+from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
