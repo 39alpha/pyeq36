@@ -5,8 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from msgspec.structs import fields
 
 from eq36.parsers.parsers import (
+    Alkalinity,
     AqueousProperties,
     Element,
     Eq3Data,
@@ -489,3 +491,75 @@ PRINTED_FIELDS = {
     ("Molarity/molality", "kg.H2O/L"): "molarity_over_molality",
     ("Molality/molarity", "L/kg.H2O"): "molality_over_molarity",
 }
+
+
+## The headers of the alkalinity sections, by the key of the alkalinity in the output
+ALKALINITY_HEADERS = {
+    "hco3_co3_oh_alkalinity": "HCO3-CO3-OH Total Alkalinity",
+    "extended_alkalinity": "Extended Total Alkalinity",
+    "input_alkalinity": "Input Total Alkalinity",
+}
+
+
+## The units of an alkalinity, as printed, by the field of `Alkalinity` holding them
+UNITS = {
+    "eq/kg.H2O": "eq_per_kg_h2o",
+    "eq/L": "eq_per_l",
+    "mg/kg.sol CaCO3": "mg_per_kg_sol_caco3",
+    "mg/kg.sol HCO3-": "mg_per_kg_sol_hco3",
+    "mg/L CaCO3": "mg_per_l_caco3",
+    "mg/L HCO3-": "mg_per_l_hco3",
+}
+
+
+def read_alkalinity_table(lines: list[str], header: str) -> Alkalinity | None:
+    """
+    Read an alkalinity section of an EQ3 or EQ6 output independently of the parser.
+
+    @param lines  The lines of the output
+    @param header The text of the header of the alkalinity section
+
+    @return The alkalinity, or `None` if the section is absent or has no values
+    """
+    text = header_text(header).strip()
+    start = next((i for i, line in enumerate(lines) if line.strip() == text), None)
+    if start is None:
+        return None
+    values: dict[str, float | None] = dict.fromkeys(UNITS.values())
+    for line in lines[start + 2 :]:
+        if not line.strip():
+            break
+        value, unit = line.split(maxsplit=1)
+        if unit.strip() in UNITS:
+            values[UNITS[unit.strip()]] = float(value)
+    eq_per_kg_h2o, mg_per_kg_sol_caco3, mg_per_kg_sol_hco3 = (
+        values["eq_per_kg_h2o"],
+        values["mg_per_kg_sol_caco3"],
+        values["mg_per_kg_sol_hco3"],
+    )
+    if eq_per_kg_h2o is None or mg_per_kg_sol_caco3 is None or mg_per_kg_sol_hco3 is None:
+        return None
+    return Alkalinity(
+        eq_per_kg_h2o=eq_per_kg_h2o,
+        eq_per_l=values["eq_per_l"],
+        mg_per_kg_sol_caco3=mg_per_kg_sol_caco3,
+        mg_per_kg_sol_hco3=mg_per_kg_sol_hco3,
+        mg_per_l_caco3=values["mg_per_l_caco3"],
+        mg_per_l_hco3=values["mg_per_l_hco3"],
+    )
+
+
+def assert_alkalinity_matches(alkalinity: Alkalinity, expected: Alkalinity) -> None:
+    """
+    Assert that an alkalinity matches the expected alkalinity, comparing values to a relative tolerance of `1e-12`.
+
+    @param alkalinity The alkalinity
+    @param expected   The expected alkalinity
+    """
+    for field in fields(Alkalinity):
+        value, expected_value = getattr(alkalinity, field.name), getattr(expected, field.name)
+        if expected_value is None:
+            assert value is None, field.name
+        else:
+            assert type(value) is float, field.name
+            assert value == pytest.approx(expected_value, rel=1e-12), field.name

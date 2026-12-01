@@ -1566,6 +1566,14 @@ class Reactant(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     delta_mass: float
 
 
+class MorePreciseAqueousPhaseMasses(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """More precise aqueous phase masses."""
+
+    solvent_mass: float
+    solute_mass: float
+    solution_mass: float
+
+
 class Eq6ConditionsData(TypedDict, closed=True, total=True):
     """Eq6 conditions data."""
 
@@ -1596,6 +1604,12 @@ class Eq6RedoxData(TypedDict, closed=True, total=True):
     aqueous_properties: ReadOnly[AqueousProperties]
 
 
+class MorePreciseAqueousPhaseMassesData(TypedDict, closed=True, total=True):
+    """More precise aqueous phase masses."""
+
+    more_precise_aqueous_phase_masses: ReadOnly[MorePreciseAqueousPhaseMasses]
+
+
 class Eq6Data(TypedDict, closed=True, total=False):
     """The raw data read while parsing Eq3 output."""
 
@@ -1611,6 +1625,10 @@ class Eq6Data(TypedDict, closed=True, total=False):
     phcl: ReadOnly[float | None]
     oxygen_fugacity: ReadOnly[OxygenFugacity | None]
     aqueous_properties: ReadOnly[AqueousProperties]
+    more_precise_aqueous_phase_masses: ReadOnly[MorePreciseAqueousPhaseMasses]
+    hco3_co3_oh_alkalinity: ReadOnly[Alkalinity]
+    extended_alkalinity: ReadOnly[Alkalinity]
+    input_alkalinity: ReadOnly[Alkalinity]
 
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
@@ -1628,6 +1646,10 @@ class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     phcl: float | None = None
     oxygen_fugacity: OxygenFugacity | None = None
     aqueous_properties: AqueousProperties | None = None
+    more_precise_aqueous_phase_masses: MorePreciseAqueousPhaseMasses | None = None
+    hco3_co3_oh_alkalinity: Alkalinity | None = None
+    extended_alkalinity: Alkalinity | None = None
+    input_alkalinity: Alkalinity | None = None
 
 
 CONDITION_PROPS = [
@@ -1744,6 +1766,30 @@ def read_eq6_ph(section: Section[S]) -> Eq6RedoxData:
     }
 
 
+MORE_PRECISE_MASSES_PROPS = [
+    Property("solvent_mass", "Solvent mass", units=["g"]),
+    Property("solute_mass", "Solutes (TDS) mass", units=["g"]),
+    Property("solution_mass", "Aqueous solution mass", units=["g"]),
+]
+
+
+def read_more_precise_masses(section: Section[S]) -> MorePreciseAqueousPhaseMassesData:
+    """Read more precise aqueous phase masses."""
+    _, props = read_properties_block(section, 1, MORE_PRECISE_MASSES_PROPS)
+    missing_props = sorted({prop.key for prop in MORE_PRECISE_MASSES_PROPS} - set(props))
+    if missing_props:
+        msg = f"failed to find more precise aqueous phase masses: {missing_props!r}"
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
+
+    return {
+        "more_precise_aqueous_phase_masses": MorePreciseAqueousPhaseMasses(
+            solvent_mass=props["solvent_mass"],
+            solute_mass=props["solute_mass"],
+            solution_mass=props["solution_mass"],
+        ),
+    }
+
+
 EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(pattern="_problem_statement_", handler=read_eq6_conditions),
     Header(pattern="Reactant Summary", handler=read_reactants),
@@ -1753,7 +1799,11 @@ EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(
         pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"], handler=read_eq6_ph
     ),
-    Header(pattern="More Precise Aqueous Phase Masses", is_container=True),
+    Header(pattern="More Precise Aqueous Phase Masses", handler=read_more_precise_masses),
+    Header(pattern="HCO3-CO3-OH Total Alkalinity", handler=read_hco3_co3_oh_alkalinity),
+    Header(pattern="Extended Total Alkalinity", handler=read_extended_alkalinity),
+    Header(pattern="Input Total Alkalinity", handler=read_input_alkalinity),
+    Header(pattern="Aqueous Solution Charge Balance", is_container=True),
     Header(pattern="Summary of Solid Phases (ES, Instantaneous Basis)", is_container=True),
     Header(pattern="_problem_summary_"),
 ]
