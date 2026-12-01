@@ -1533,16 +1533,101 @@ def parse_eq3(file: str | Path | io.TextIOBase | list[str], *, filename: str | P
     return parse(file, EQ3_HEADERS, Eq3Output, filename=filename)
 
 
+class Timepoint(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """A time point."""
+
+    seconds: float
+    minutes: float
+    hours: float
+    days: float
+    years: float
+
+
+class Eq6Conditions(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """Eq6 conditions."""
+
+    xi: float
+    log_xi: float
+    temperature: float
+    pressure: float
+    time: Timepoint | None = None
+
+
+class Eq6ConditionsData(TypedDict, closed=True, total=True):
+    """Eq6 conditions data."""
+
+    conditions: ReadOnly[Eq6Conditions]
+
+
 class Eq6Data(TypedDict, closed=True, total=False):
     """The raw data read while parsing Eq3 output."""
+
+    conditions: ReadOnly[Eq6Conditions]
 
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
     """The output of Eq3."""
 
+    conditions: Eq6Conditions
+
+
+CONDITION_PROPS = [
+    Property("xi", "Xi"),
+    Property("log_xi", "Log Xi"),
+    Property("temperature", "Temperature", ["c"]),
+    Property("pressure", "Pressure", ["bar", "bars"]),
+]
+
+TIME_PROPS = [
+    Property("seconds", "Time", ["seconds"]),
+    Property("minutes", "", ["minutes"]),
+    Property("hours", "", ["hours"]),
+    Property("days", "", ["days"]),
+    Property("years", "", ["years"]),
+]
+
+
+def read_eq6_conditions(section: Section[S]) -> Eq6ConditionsData:
+    """Read the conditions from the step prefix."""
+    _, props = read_properties_block(section, 0, CONDITION_PROPS + TIME_PROPS)
+
+    missing_props = sorted({prop.key for prop in CONDITION_PROPS} - set(props))
+    if missing_props:
+        msg = f"failed to find system conditions: {missing_props!r}"
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
+
+    missing_time_props = sorted({prop.key for prop in TIME_PROPS} - set(props))
+    if missing_time_props and len(missing_time_props) != len(TIME_PROPS):
+        msg = f"failed to find time point values: {missing_time_props!r}"
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
+
+    time = (
+        Timepoint(
+            seconds=props["seconds"],
+            minutes=props["minutes"],
+            hours=props["hours"],
+            days=props["days"],
+            years=props["years"],
+        )
+        if not missing_time_props
+        else None
+    )
+
+    return {
+        "conditions": Eq6Conditions(
+            xi=props["xi"],
+            log_xi=props["log_xi"],
+            temperature=props["temperature"],
+            pressure=props["pressure"],
+            time=time,
+        ),
+    }
+
 
 EQ6_HEADERS: list[Header[Eq6Data]] = [
-    Header(pattern="_problem_statement_", is_container=True),
+    Header(pattern="_problem_statement_", handler=read_eq6_conditions),
+    Header(pattern="Reactant Summary", is_container=True),
+    Header(pattern="Summary of Solid Phases (ES, Instantaneous Basis)", is_container=True),
     Header(pattern="_problem_summary_"),
 ]
 
