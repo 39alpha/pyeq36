@@ -10,6 +10,7 @@ import pytest
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
+    Eq3Data,
     Header,
     IonExchangerSaturation,
     SaturationState,
@@ -48,7 +49,7 @@ EXCHANGERS = [
 ]
 
 
-def exchangers_section(*lines: str) -> Section:
+def exchangers_section(*lines: str) -> Section[Eq3Data]:
     """
     Build a section of the saturation states of generic ion exchangers, starting at index 100.
 
@@ -96,7 +97,7 @@ def test_read_ion_exchanger_saturations(trailing: list[str]) -> None:
     """
     output = read_ion_exchanger_saturations(exchangers_section(*COLUMN_LINES, *ROW_LINES, *trailing))
     assert list(output) == ["generic_ion_exchanger_saturation_states"]
-    exchangers = cast("list[IonExchangerSaturation]", output.get("generic_ion_exchanger_saturation_states"))
+    exchangers = output.get("generic_ion_exchanger_saturation_states")
     assert_exchangers_match(exchangers, EXCHANGERS)
     assert math.copysign(1.0, exchangers[0].affinity) == -1.0
 
@@ -138,9 +139,7 @@ def test_read_ion_exchanger_saturations_skips_blank_lines_after_column_header(bl
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
     output = read_ion_exchanger_saturations(exchangers_section(*head, *ROW_LINES, *NOTE_LINES))
-    assert_exchangers_match(
-        cast("list[IonExchangerSaturation]", output.get("generic_ion_exchanger_saturation_states")), EXCHANGERS
-    )
+    assert_exchangers_match(output.get("generic_ion_exchanger_saturation_states"), EXCHANGERS)
     assert read_ion_exchanger_saturations(exchangers_section(*head, NONE_LINE, *NOTE_LINES)) == {
         "generic_ion_exchanger_saturation_states": []
     }

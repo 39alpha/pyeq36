@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import re
-from typing import cast
 
 import pytest
 from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import Header, RedoxReaction, Section, read_redox_reactions
+from eq36.parsers.parsers import Eq3Data, Header, RedoxReaction, Section, read_redox_reactions
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, header_text, parse_outputs, problem_lines, read_lines
 
 ## The header of the aqueous redox reactions
@@ -46,7 +45,7 @@ COUPLES = [
 NOTE_LINES = ["\n", "    Couples required to satisfy the default redox constraint are not listed.\n", "\n"]
 
 
-def redox_section(*lines: str) -> Section:
+def redox_section(*lines: str) -> Section[Eq3Data]:
     """
     Build an aqueous redox reactions section, starting at index 100.
 
@@ -95,7 +94,7 @@ def test_read_redox_reactions(lines: list[str], expected: list[RedoxReaction], t
     """
     output = read_redox_reactions(redox_section(*COLUMN_LINES, *lines, *trailing))
     assert list(output) == ["redox_reactions"]
-    assert_reactions_match(cast("list[RedoxReaction]", output.get("redox_reactions")), expected)
+    assert_reactions_match(output.get("redox_reactions"), expected)
 
 
 @pytest.mark.parametrize(
@@ -122,7 +121,7 @@ def test_read_redox_reactions_skips_blank_lines_after_column_header(blanks: int)
     """
     lines = [*COLUMN_LINES[:2], *["\n"] * blanks, DEFAULT_LINE, *COUPLE_LINES, *NOTE_LINES]
     output = read_redox_reactions(redox_section(*lines))
-    assert_reactions_match(cast("list[RedoxReaction]", output.get("redox_reactions")), [DEFAULT, *COUPLES])
+    assert_reactions_match(output.get("redox_reactions"), [DEFAULT, *COUPLES])
 
 
 @pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])

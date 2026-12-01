@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from typing import cast
 
 import pytest
 from msgspec.structs import fields
@@ -11,6 +10,7 @@ from msgspec.structs import fields
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     ElectricalBalanceTotals,
+    Eq3Data,
     Header,
     Section,
     read_electrical_balance_totals,
@@ -53,7 +53,7 @@ TOTALS = ElectricalBalanceTotals(
 )
 
 
-def totals_section(*lines: str) -> Section:
+def totals_section(*lines: str) -> Section[Eq3Data]:
     """
     Build an electrical balance totals section, starting at index 100.
 
@@ -96,7 +96,7 @@ def test_read_electrical_balance_totals(trailing: list[str]) -> None:
     """
     output = read_electrical_balance_totals(totals_section(*TOTALS_UNITS, *TOTALS_LINES, *trailing))
     assert list(output) == ["electrical_balance_totals"]
-    assert_totals_match(cast("ElectricalBalanceTotals", output.get("electrical_balance_totals")), TOTALS)
+    assert_totals_match(output.get("electrical_balance_totals"), TOTALS)
 
 
 @pytest.mark.parametrize(

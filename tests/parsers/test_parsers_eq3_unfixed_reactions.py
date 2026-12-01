@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import math
 import re
-from typing import cast
 
 import pytest
 from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import Header, Section, UnfixedReaction, read_unfixed_reactions
+from eq36.parsers.parsers import Eq3Data, Header, Section, UnfixedReaction, read_unfixed_reactions
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, header_text, parse_outputs, problem_lines, read_lines
 
 ## The header of the saturation states of the aqueous reactions not fixed at equilibrium
@@ -46,7 +45,7 @@ REACTIONS = [
 NONE_LINE = " None\n"
 
 
-def unfixed_section(*lines: str) -> Section:
+def unfixed_section(*lines: str) -> Section[Eq3Data]:
     """
     Build a section of the unfixed reactions, starting at index 100.
 
@@ -94,7 +93,7 @@ def test_read_unfixed_reactions(trailing: list[str]) -> None:
     """
     output = read_unfixed_reactions(unfixed_section(*COLUMN_LINES, *ROW_LINES, *trailing))
     assert list(output) == ["unfixed_reactions"]
-    reactions = cast("list[UnfixedReaction]", output.get("unfixed_reactions"))
+    reactions = output.get("unfixed_reactions")
     assert_reactions_match(reactions, REACTIONS)
     assert math.copysign(1.0, reactions[2].log_qk) == -1.0
 
@@ -135,7 +134,7 @@ def test_read_unfixed_reactions_skips_blank_lines_after_column_header(blanks: in
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
     output = read_unfixed_reactions(unfixed_section(*head, *ROW_LINES, "\n"))
-    assert_reactions_match(cast("list[UnfixedReaction]", output.get("unfixed_reactions")), REACTIONS)
+    assert_reactions_match(output.get("unfixed_reactions"), REACTIONS)
     assert read_unfixed_reactions(unfixed_section(*head, NONE_LINE, "\n")) == {"unfixed_reactions": []}
 
 

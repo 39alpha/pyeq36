@@ -12,6 +12,7 @@ from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     AqueousProperties,
     Element,
+    Eq3Data,
     OxygenFugacity,
     Section,
     VolumetricProperties,
@@ -78,7 +79,7 @@ AQUEOUS = AqueousProperties(
 )
 
 
-def sensible_section(*lines: str) -> Section:
+def sensible_section(*lines: str) -> Section[Eq3Data]:
     """
     Build a sensible composition section, with a table, followed by the given lines.
 

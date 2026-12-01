@@ -11,6 +11,7 @@ import pytest
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     EndMemberSaturation,
+    Eq3Data,
     Header,
     SaturationState,
     Section,
@@ -219,7 +220,7 @@ def warning_lines(name: str) -> list[str]:
     ]
 
 
-def solid_solutions_section(*lines: str) -> Section:
+def solid_solutions_section(*lines: str) -> Section[Eq3Data]:
     """
     Build a section of the saturation states of hypothetical solid solutions, starting at index 100.
 
@@ -285,7 +286,7 @@ def test_read_solid_solution_saturations(trailing: int) -> None:
     output = read_solid_solution_saturations(solid_solutions_section(*lines))
     assert list(output) == ["hypothetical_solid_solution_saturation_states"]
     assert_solid_solutions_match(
-        cast("list[SolidSolutionSaturation]", output.get("hypothetical_solid_solution_saturation_states")),
+        output.get("hypothetical_solid_solution_saturation_states"),
         SOLID_SOLUTIONS,
     )
 
@@ -299,12 +300,7 @@ def test_read_solid_solution_saturations_keeps_whole_model(model: str) -> None:
     """
     lines = [subheader("biotite-ss"), "\n", f"   {model}\n", *BIOTITE_LINES[3:]]
     output = read_solid_solution_saturations(solid_solutions_section(*LEADING_LINES, *lines))
-    assert [
-        solution.model
-        for solution in cast(
-            "list[SolidSolutionSaturation]", output.get("hypothetical_solid_solution_saturation_states")
-        )
-    ] == [model]
+    assert [solution.model for solution in output.get("hypothetical_solid_solution_saturation_states")] == [model]
 
 
 @pytest.mark.parametrize("trailing", [["\n"], []], ids=["with-trailing-lines", "at-section-end"])
@@ -360,7 +356,7 @@ def test_read_solid_solution_saturations_skips_warnings() -> None:
     ]
     output = read_solid_solution_saturations(solid_solutions_section(*lines))
     assert_solid_solutions_match(
-        cast("list[SolidSolutionSaturation]", output.get("hypothetical_solid_solution_saturation_states")),
+        output.get("hypothetical_solid_solution_saturation_states"),
         SOLID_SOLUTIONS,
     )
 

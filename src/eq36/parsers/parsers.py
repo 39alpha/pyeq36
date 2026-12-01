@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import io
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
-from typing import TYPE_CHECKING, TypeAlias
+from typing import TYPE_CHECKING, Generic, TypeAlias
 
 import msgspec
-from typing_extensions import TypedDict
+from typing_extensions import ReadOnly, TypedDict, TypeVar
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.utils import FORTRAN_FLOAT_RE, NUMERIC_FALLBACK_RE
@@ -55,13 +56,17 @@ class FileChunk:
     filename: str | Path | None
 
 
+S = TypeVar("S", bound=Mapping[str, object])
+T = TypeVar("T", bound=msgspec.Struct)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
-class Header:
+class Header(Generic[S]):
     """A known header."""
 
     pattern: str | re.Pattern[str] | list[str] | list[re.Pattern[str]]
     is_container: bool = False
-    handler: Callable[[Section], Eq3Data] | None = None
+    handler: Callable[[Section[S]], S] | None = None
 
     @property
     def key(self) -> str:
@@ -81,11 +86,11 @@ class Header:
 
 
 @dataclass(frozen=True, slots=True)
-class Section:
+class Section(Generic[S]):
     """A raw section from the file."""
 
     ## The section header
-    header: Header
+    header: Header[S]
     ## The line number of the file at which the section starts, i.e. the line number of the section header
     start: int
     ## The newline terminated lines of the section
@@ -95,7 +100,7 @@ class Section:
     ## The filename of the file from which the section was read
     filename: str | Path | None
 
-    def parse(self) -> Eq3Data | None:
+    def parse(self) -> S | None:
         """Parse the section with the header's handler if one exists."""
         if self.header.handler is not None:
             return self.header.handler(self)
@@ -120,26 +125,6 @@ class Value:
     unit: str | None
 
 
-class Element(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """An element."""
-
-    name: str
-    mass_fraction: float
-    molality: float
-    concentration: float | None = None
-    molarity: float | None = None
-
-
-class RedoxProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """A set of redox properties on a given pH scale."""
-
-    scale: str
-    ph: float
-    Eh: float | None = None
-    pe: float | None = None
-    Ah: float | None = None
-
-
 class ReferenceCurve(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """Reference curve pressure."""
 
@@ -153,6 +138,16 @@ class Conditions(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     temperature: float
     pressure: float
     reference_curve: ReferenceCurve | None = None
+
+
+class Element(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """An element."""
+
+    name: str
+    mass_fraction: float
+    molality: float
+    concentration: float | None = None
+    molarity: float | None = None
 
 
 class OxygenFugacity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
@@ -198,6 +193,16 @@ class AqueousProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults
     solute_fraction: float
     tds_mg_kg: float
     volumetric_properties: VolumetricProperties | None = None
+
+
+class RedoxProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """A set of redox properties on a given pH scale."""
+
+    scale: str
+    ph: float
+    Eh: float | None = None
+    pe: float | None = None
+    Ah: float | None = None
 
 
 class Alkalinity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
@@ -334,32 +339,150 @@ class ReportedError(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
     linenum: int
 
 
+class ConditionsData(TypedDict, closed=True, total=True):
+    """Conditions data."""
+
+    conditions: ReadOnly[Conditions]
+
+
+class ElementalCompositionData(TypedDict, closed=True, total=True):
+    """Elemental data."""
+
+    elemental_composition: ReadOnly[list[Element]]
+
+
+class NumericalCompositionData(TypedDict, closed=True, total=True):
+    """Elemental data."""
+
+    numerical_composition: ReadOnly[list[Element]]
+
+
+class SensibleCompositionData(TypedDict, closed=True, total=True):
+    """Sensible composition data."""
+
+    sensible_composition: ReadOnly[list[Element]]
+    oxygen_fugacity: ReadOnly[OxygenFugacity | None]
+    aqueous_properties: ReadOnly[AqueousProperties]
+
+
+class RedoxData(TypedDict, closed=True, total=True):
+    """Redox data."""
+
+    redox_properties: ReadOnly[list[RedoxProperties]]
+    pch: ReadOnly[float | None]
+    phcl: ReadOnly[float | None]
+
+
+class HCO3CO3OHAlkalinityData(TypedDict, closed=True, total=False):
+    """HCO3-CO3-OH Alkalinity data."""
+
+    hco3_co3_oh_alkalinity: ReadOnly[Alkalinity]
+
+
+class ExtendedAlkalinityData(TypedDict, closed=True, total=False):
+    """Alkalinity data."""
+
+    extended_alkalinity: ReadOnly[Alkalinity]
+
+
+class InputAlkalinityData(TypedDict, closed=True, total=False):
+    """Alkalinity data."""
+
+    input_alkalinity: ReadOnly[Alkalinity]
+
+
+class ElectricalBalanceData(TypedDict, closed=True, total=True):
+    """Electrical balance data."""
+
+    electrical_balance_totals: ReadOnly[ElectricalBalanceTotals]
+
+
+class AqueousSpeciesData(TypedDict, closed=True, total=True):
+    """Aqueous species data."""
+
+    aqueous_species: ReadOnly[list[AqueousSpecies]]
+
+
+class StoichiometricIonicPropertiesData(TypedDict, closed=True, total=True):
+    """Stoichiometric ionic properties data."""
+
+    stoichiometric_mean_ionic_props: ReadOnly[list[IonicProperty]]
+
+
+class MeanIonicPropertiesData(TypedDict, closed=True, total=True):
+    """Mean ionic properties data."""
+
+    mean_ionic_props: ReadOnly[list[IonicProperty]]
+
+
+class RedoxReactionsData(TypedDict, closed=True, total=True):
+    """Redox reaction data."""
+
+    redox_reactions: ReadOnly[list[RedoxReaction]]
+
+
+class UnfixedReactionsData(TypedDict, closed=True, total=True):
+    """Redox reaction data."""
+
+    unfixed_reactions: ReadOnly[list[UnfixedReaction]]
+
+
+class PureSolidSaturationStatesData(TypedDict, closed=True, total=True):
+    """Pure solid saturation data."""
+
+    pure_solids_saturation_states: ReadOnly[list[PureSolidSaturation]]
+
+
+class PureLiquidSaturationStatesData(TypedDict, closed=True, total=True):
+    """Pure liquid saturation data."""
+
+    pure_liquids_saturation_states: ReadOnly[list[PureLiquidSaturation]]
+
+
+class GenericIonExchangerSaturationStatesData(TypedDict, closed=True, total=True):
+    """Generic ion exchanger saturation data."""
+
+    generic_ion_exchanger_saturation_states: ReadOnly[list[IonExchangerSaturation]]
+
+
+class SolidSolutionSaturationStatesData(TypedDict, closed=True, total=True):
+    """Solid solution saturation data."""
+
+    hypothetical_solid_solution_saturation_states: ReadOnly[list[SolidSolutionSaturation]]
+
+
+class FugacityData(TypedDict, closed=True, total=True):
+    """Fugacity data."""
+
+    fugacities: ReadOnly[list[Fugacity]]
+
+
 class Eq3Data(TypedDict, closed=True, total=False):
     """The raw data read while parsing Eq3 output."""
 
-    conditions: Conditions
-    elemental_composition: list[Element]
-    numerical_composition: list[Element]
-    sensible_composition: list[Element]
-    oxygen_fugacity: OxygenFugacity | None
-    aqueous_properties: AqueousProperties
-    redox_properties: list[RedoxProperties]
-    pch: float | None
-    phcl: float | None
-    hco3_co3_oh_alkalinity: Alkalinity
-    extended_alkalinity: Alkalinity
-    input_alkalinity: Alkalinity
-    electrical_balance_totals: ElectricalBalanceTotals
-    aqueous_species: list[AqueousSpecies]
-    stoichiometric_mean_ionic_props: list[IonicProperty]
-    mean_ionic_props: list[IonicProperty]
-    redox_reactions: list[RedoxReaction]
-    unfixed_reactions: list[UnfixedReaction]
-    pure_solids_saturation_states: list[PureSolidSaturation]
-    pure_liquids_saturation_states: list[PureLiquidSaturation]
-    generic_ion_exchanger_saturation_states: list[IonExchangerSaturation]
-    hypothetical_solid_solution_saturation_states: list[SolidSolutionSaturation]
-    fugacities: list[Fugacity]
+    conditions: ReadOnly[Conditions]
+    elemental_composition: ReadOnly[list[Element]]
+    numerical_composition: ReadOnly[list[Element]]
+    sensible_composition: ReadOnly[list[Element]]
+    oxygen_fugacity: ReadOnly[OxygenFugacity | None]
+    aqueous_properties: ReadOnly[AqueousProperties]
+    redox_properties: ReadOnly[list[RedoxProperties]]
+    pch: ReadOnly[float | None]
+    phcl: ReadOnly[float | None]
+    hco3_co3_oh_alkalinity: ReadOnly[Alkalinity]
+    extended_alkalinity: ReadOnly[Alkalinity]
+    input_alkalinity: ReadOnly[Alkalinity]
+    electrical_balance_totals: ReadOnly[ElectricalBalanceTotals]
+    aqueous_species: ReadOnly[list[AqueousSpecies]]
+    stoichiometric_mean_ionic_props: ReadOnly[list[IonicProperty]]
+    mean_ionic_props: ReadOnly[list[IonicProperty]]
+    redox_reactions: ReadOnly[list[RedoxReaction]]
+    unfixed_reactions: ReadOnly[list[UnfixedReaction]]
+    pure_solids_saturation_states: ReadOnly[list[PureSolidSaturation]]
+    pure_liquids_saturation_states: ReadOnly[list[PureLiquidSaturation]]
+    generic_ion_exchanger_saturation_states: ReadOnly[list[IonExchangerSaturation]]
+    hypothetical_solid_solution_saturation_states: ReadOnly[list[SolidSolutionSaturation]]
+    fugacities: ReadOnly[list[Fugacity]]
 
 
 class Eq3Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
@@ -421,7 +544,7 @@ def property_block_end(lines: list[str], start: int, *, stop: int | None = None,
 
 
 def read_properties_block(
-    section: Section,
+    section: Section[S],
     start: int,
     props: list[Property],
     *,
@@ -466,7 +589,7 @@ Table: TypeAlias = list[tuple[str, dict[str, float]]]
 
 
 def read_table_block(
-    section: Section,
+    section: Section[S],
     start: int,
     column_names: list[str],
     *,
@@ -503,7 +626,7 @@ def read_table_block(
 
 
 def read_basic_table(
-    section: Section,
+    section: Section[S],
     *,
     header_suffix: str,
     columns: list[str],
@@ -524,7 +647,7 @@ SaturationTable: TypeAlias = list[tuple[str, dict[str, float], SaturationState]]
 
 
 def read_saturation_table_block(
-    section: Section,
+    section: Section[S],
     start: int,
     column_names: list[str],
     *,
@@ -567,7 +690,7 @@ def read_saturation_table_block(
     return table
 
 
-def read_saturation_table(section: Section) -> SaturationTable:
+def read_saturation_table(section: Section[S]) -> SaturationTable:
     """Read a saturation table."""
     for i, line in enumerate(section.lines):
         if line.strip().endswith("Affinity, kcal"):
@@ -578,7 +701,7 @@ def read_saturation_table(section: Section) -> SaturationTable:
     raise ParserError(msg, section.filename, linenum=section.start + 1)
 
 
-def read_problem_statement(section: Section) -> Eq3Data:
+def read_problem_statement(section: Section[S]) -> ConditionsData:
     """Read the prolog."""
     props: dict[str, float] = {}
     start = 0
@@ -625,7 +748,7 @@ def read_problem_statement(section: Section) -> Eq3Data:
 
 
 def read_elements_table(
-    section: Section, *, start: int | None = None, stop: int | None = None
+    section: Section[S], *, start: int | None = None, stop: int | None = None
 ) -> tuple[int, list[Element]]:
     """
     Read an elemental composition table.
@@ -668,13 +791,13 @@ def read_elements_table(
     ]
 
 
-def read_elemental_composition(section: Section) -> Eq3Data:
+def read_elemental_composition(section: Section[S]) -> ElementalCompositionData:
     """Read elemental compositions."""
     _, elements = read_elements_table(section)
     return {"elemental_composition": elements}
 
 
-def read_numerical_composition(section: Section) -> Eq3Data:
+def read_numerical_composition(section: Section[S]) -> NumericalCompositionData:
     """Read numerical compositions."""
     _, elements = read_elements_table(section)
     return {"numerical_composition": elements}
@@ -719,7 +842,7 @@ VOLUMETRIC_PROPS: list[Property] = [
 ]
 
 
-def read_sensible_composition(section: Section) -> Eq3Data:
+def read_sensible_composition(section: Section[S]) -> SensibleCompositionData:
     """Read sensible composition."""
     end_elements, elements = read_elements_table(section)
 
@@ -780,7 +903,7 @@ OPTIONAL_REDOX_PROPS = [
 ]
 
 
-def read_ph(section: Section) -> Eq3Data:
+def read_ph(section: Section[S]) -> RedoxData:
     """Read the pH and other redox properties on various scales."""
     table: Table = []
     props: dict[str, float] = {}
@@ -815,7 +938,7 @@ def read_ph(section: Section) -> Eq3Data:
 
 
 def read_value_list(
-    section: Section,
+    section: Section[S],
     start: int,
     rows: list[Value],
     stop: int | None = None,
@@ -857,7 +980,7 @@ ALKALINITY_VALUES_WITH_DENSITY = [
 ]
 
 
-def read_alkalinity(section: Section) -> Alkalinity | None:
+def read_alkalinity(section: Section[S]) -> Alkalinity | None:
     """Read an alkalinity block."""
     start = block_begin(section.lines, 1)
     stop = block_end(section.lines, start)
@@ -882,19 +1005,19 @@ def read_alkalinity(section: Section) -> Alkalinity | None:
     return Alkalinity(**output)
 
 
-def read_hco3_co3_oh_alkalinity(section: Section) -> Eq3Data:
+def read_hco3_co3_oh_alkalinity(section: Section[S]) -> HCO3CO3OHAlkalinityData:
     """Read HCO3-CO3-OH total alkalinity."""
     alkalinity = read_alkalinity(section)
     return {"hco3_co3_oh_alkalinity": alkalinity} if alkalinity is not None else {}
 
 
-def read_extended_alkalinity(section: Section) -> Eq3Data:
+def read_extended_alkalinity(section: Section[S]) -> ExtendedAlkalinityData:
     """Read extended total alkalinity."""
     alkalinity = read_alkalinity(section)
     return {"extended_alkalinity": alkalinity} if alkalinity is not None else {}
 
 
-def read_input_alkalinity(section: Section) -> Eq3Data:
+def read_input_alkalinity(section: Section[S]) -> InputAlkalinityData:
     """Read input total alkalinity."""
     alkalinity = read_alkalinity(section)
     return {"input_alkalinity": alkalinity} if alkalinity is not None else {}
@@ -909,7 +1032,7 @@ ELECTRICAL_BALANCE_PROPS = [
 ]
 
 
-def read_electrical_balance_totals(section: Section) -> Eq3Data:
+def read_electrical_balance_totals(section: Section[S]) -> ElectricalBalanceData:
     """Read electrical balance totals."""
     props: dict[str, float] = {}
 
@@ -926,7 +1049,7 @@ def read_electrical_balance_totals(section: Section) -> Eq3Data:
     return {"electrical_balance_totals": ElectricalBalanceTotals(**props)}
 
 
-def read_aqueous_species(section: Section) -> Eq3Data:
+def read_aqueous_species(section: Section[S]) -> AqueousSpeciesData:
     """Read aqueous species."""
     _, table = read_basic_table(
         section,
@@ -949,7 +1072,7 @@ def read_aqueous_species(section: Section) -> Eq3Data:
     }
 
 
-def read_mean_ionic_props_table(section: Section) -> list[IonicProperty]:
+def read_mean_ionic_props_table(section: Section[S]) -> list[IonicProperty]:
     """Read mean ionic properties species."""
     table_start, table = read_basic_table(
         section,
@@ -968,17 +1091,17 @@ def read_mean_ionic_props_table(section: Section) -> list[IonicProperty]:
     return ionic_properties
 
 
-def read_stoichiometric_ionic_props(section: Section) -> Eq3Data:
+def read_stoichiometric_ionic_props(section: Section[S]) -> StoichiometricIonicPropertiesData:
     """Read stoichiometric mean ionic properties."""
     return {"stoichiometric_mean_ionic_props": read_mean_ionic_props_table(section)}
 
 
-def read_mean_ionic_properties(section: Section) -> Eq3Data:
+def read_mean_ionic_properties(section: Section[S]) -> MeanIonicPropertiesData:
     """Read mean ionic properties."""
     return {"mean_ionic_props": read_mean_ionic_props_table(section)}
 
 
-def read_redox_reactions(section: Section) -> Eq3Data:
+def read_redox_reactions(section: Section[S]) -> RedoxReactionsData:
     """Read readox reactions."""
     table_start, table = read_basic_table(
         section,
@@ -997,7 +1120,7 @@ def read_redox_reactions(section: Section) -> Eq3Data:
     return {"redox_reactions": redox_reactions}
 
 
-def read_unfixed_reactions(section: Section) -> Eq3Data:
+def read_unfixed_reactions(section: Section[S]) -> UnfixedReactionsData:
     """Read reactions that are not fixed at equilibrium.."""
     table_start, table = read_basic_table(
         section,
@@ -1016,7 +1139,7 @@ def read_unfixed_reactions(section: Section) -> Eq3Data:
     return {"unfixed_reactions": reactions}
 
 
-def read_pure_solids_saturations(section: Section) -> Eq3Data:
+def read_pure_solids_saturations(section: Section[S]) -> PureSolidSaturationStatesData:
     """Read the saturation states of pure solids."""
     table = read_saturation_table(section)
 
@@ -1026,7 +1149,7 @@ def read_pure_solids_saturations(section: Section) -> Eq3Data:
     return {"pure_solids_saturation_states": solids}
 
 
-def read_pure_liquids(section: Section) -> Eq3Data:
+def read_pure_liquids(section: Section[S]) -> PureLiquidSaturationStatesData:
     """Read the saturation states of pure liquids."""
     table = read_saturation_table(section)
 
@@ -1036,7 +1159,7 @@ def read_pure_liquids(section: Section) -> Eq3Data:
     return {"pure_liquids_saturation_states": liquids}
 
 
-def read_ion_exchanger_saturations(section: Section) -> Eq3Data:
+def read_ion_exchanger_saturations(section: Section[S]) -> GenericIonExchangerSaturationStatesData:
     """Read the saturation states of generic ion exchangers."""
     table = read_saturation_table(section)
 
@@ -1046,7 +1169,7 @@ def read_ion_exchanger_saturations(section: Section) -> Eq3Data:
     return {"generic_ion_exchanger_saturation_states": ion_exchangers}
 
 
-def read_solid_solution(section: Section) -> SolidSolutionSaturation:
+def read_solid_solution(section: Section[S]) -> SolidSolutionSaturation:
     """Read a solid solution."""
     start = block_begin(section.lines, 1)
     stop = block_end(section.lines, start)
@@ -1105,7 +1228,7 @@ def read_solid_solution(section: Section) -> SolidSolutionSaturation:
     )
 
 
-def read_solid_solution_saturations(section: Section) -> Eq3Data:
+def read_solid_solution_saturations(section: Section[S]) -> SolidSolutionSaturationStatesData:
     """Read saturation states of solid solutions."""
     start = block_begin(section.lines, 1)
     if start >= len(section.lines):
@@ -1140,7 +1263,7 @@ def read_solid_solution_saturations(section: Section) -> Eq3Data:
     return {"hypothetical_solid_solution_saturation_states": [read_solid_solution(s) for s in subsections]}
 
 
-def read_fugacities(section: Section) -> Eq3Data:
+def read_fugacities(section: Section[S]) -> FugacityData:
     """Read the fugacities of gases."""
     _, table = read_basic_table(
         section,
@@ -1163,11 +1286,11 @@ def read_fugacities(section: Section) -> Eq3Data:
 
 def split_sections(  # noqa: C901
     lines: list[str],
-    headers: list[Header],
+    headers: list[Header[S]],
     *,
     start: int = 0,
     filename: str | Path | None = None,
-) -> list[Section] | ReportedError:
+) -> list[Section[S]] | ReportedError:
     """Split the sections."""
     if not headers:
         msg = "headers must have _problem_statement_ and _problem_summary_ headers at least"
@@ -1179,7 +1302,7 @@ def split_sections(  # noqa: C901
         msg = 'the last header of the headers list must be a "_problem_summary_"'
         raise ParserError(msg, filename)
 
-    sections: list[Section] = []
+    sections: list[Section[S]] = []
 
     prolog_header = headers[0]
     epilog_header = headers[-1]
@@ -1231,7 +1354,7 @@ def split_sections(  # noqa: C901
     return sections
 
 
-HEADERS = [
+HEADERS: list[Header[Eq3Data]] = [
     Header(pattern="_problem_statement_", is_container=True, handler=read_problem_statement),
     Header(pattern="Elemental Composition of the Aqueous Solution", handler=read_elemental_composition),
     Header(pattern="Numerical Composition of the Aqueous Solution", handler=read_numerical_composition),
@@ -1273,82 +1396,138 @@ HEADERS = [
 ]
 
 
-OutputType: TypeAlias = Eq3Data
+class Problem(msgspec.Struct, Generic[T], frozen=True, kw_only=True, omit_defaults=True):
+    """A single problem in an EQ3/6 output file."""
+
+    steps: list[T | ReportedError]
 
 
-def parse_problem(
-    problem: FileChunk,
-    headers: list[Header],
-    output_type: type[OutputType],
-) -> OutputType | ReportedError:
-    """Parse a single problem."""
-    sections = split_sections(problem.lines, headers, start=problem.start, filename=problem.filename)
+class Output(msgspec.Struct, Generic[T], frozen=True, kw_only=True, omit_defaults=True):
+    """A fully parsed EQ3/6 output."""
+
+    problems: list[Problem[T]]
+
+
+def _location(problem_num: int | None, step_num: int | None) -> str:
+    """Format a location string from the problem number and step number."""
+    if step_num is not None and problem_num is not None:
+        return f" problem {problem_num}, step {step_num}"
+
+    if step_num is not None:
+        return f" step {step_num}"
+
+    if problem_num is not None:
+        return f" problem {problem_num}"
+
+    return ""
+
+
+def parse_step(
+    step: FileChunk,
+    headers: list[Header[S]],
+    step_type: type[T],
+    *,
+    problem_num: int | None = None,
+    step_num: int | None = None,
+) -> T | ReportedError:
+    """Parse a single step."""
+    sections = split_sections(step.lines, headers, start=step.start, filename=step.filename)
     if isinstance(sections, ReportedError):
         return sections
 
-    output: output_type = {}
+    output: dict[str, object] = {}
     for section in sections:
         try:
             parsed_section = section.parse()
         except ParserError:
             raise
         except (IndexError, ValueError) as err:
-            msg = f"failed to parse section {section.header.key!s}"
-            raise ParserError(msg, problem.filename, linenum=section.start + 1) from err
+            location = _location(problem_num, step_num)
+            if location != "":
+                location += ","
+            msg = f"failed to parse{location} section {section.header.key!r}"
+            raise ParserError(msg, step.filename, linenum=section.start + 1) from err
 
         if parsed_section:
             output.update(parsed_section)
 
-    return output
+    try:
+        return msgspec.convert(output, step_type)
+    except msgspec.ValidationError as err:
+        location = _location(problem_num, step_num)
+        msg = f"parser produced invalid data while parsing{location}"
+        raise ParserError(msg, filename=step.filename, linenum=step.start + 1) from err
+
+
+def parse_problem(
+    problem: FileChunk,
+    headers: list[Header[S]],
+    step_type: type[T],
+    *,
+    problem_num: int | None = None,
+) -> Problem[T]:
+    """Parse a single problem."""
+    matches = [i for i in range(len(problem.lines)) if problem.lines[i].startswith("                    Xi=")]
+    if not matches:
+        return Problem(
+            steps=[
+                parse_step(
+                    FileChunk(problem.start, problem.lines, problem.filename),
+                    headers,
+                    step_type,
+                    problem_num=problem_num,
+                    step_num=1,
+                )
+            ]
+        )
+
+    ends = [*matches[1:], len(problem.lines)]
+
+    steps = [
+        FileChunk(problem.start + i, problem.lines[i:j], problem.filename) for i, j in zip(matches, ends, strict=True)
+    ]
+    return Problem(
+        steps=[
+            parse_step(step, headers, step_type, problem_num=problem_num, step_num=step_num)
+            for step_num, step in enumerate(steps, start=1)
+        ]
+    )
 
 
 def parse(
     file: str | Path | io.TextIOBase | list[str],
-    headers: list[Header],
-    output_type: type[OutputType],
+    headers: list[Header[S]],
+    step_type: type[T],
     *,
     filename: str | Path | None = None,
-) -> list[OutputType | ReportedError]:
-    """Parse an output file based on the headers provided."""
+) -> Output[T]:
+    """Parse an output file."""
     try:
         if isinstance(file, (str, Path)):
             with Path(file).open("r") as handle:
-                return parse(handle, headers, output_type, filename=filename if filename is not None else file)
+                return parse(handle, headers, step_type, filename=filename if filename is not None else file)
         if isinstance(file, io.TextIOBase):
-            return parse(file.readlines(), headers, output_type, filename=filename)
+            return parse(file.readlines(), headers, step_type, filename=filename)
     except FileNotFoundError as e:
         filename = file if isinstance(file, (str, Path)) else filename
-        msg = "failed to open 3o file"
+        msg = "failed to open output file"
         raise ParserError(msg, filename) from e
 
     matches = [i for i in range(len(file)) if file[i].startswith(" Reading problem")]
     if not matches:
-        return [parse_problem(FileChunk(0, file, filename), headers, output_type)]
+        return Output(problems=[parse_problem(FileChunk(0, file, filename), headers, step_type, problem_num=1)])
 
     ends = [*matches[1:], len(file)]
 
     problems = [FileChunk(i, file[i:j], filename) for i, j in zip(matches, ends, strict=True)]
-    return [parse_problem(problem, headers, output_type) for problem in problems]
+    return Output(
+        problems=[
+            parse_problem(problem, headers, step_type, problem_num=problem_num)
+            for problem_num, problem in enumerate(problems, start=1)
+        ]
+    )
 
 
-def parse_eq3(
-    file: str | Path | io.TextIOBase | list[str],
-    *,
-    filename: str | Path | None = None,
-) -> list[Eq3Output | ReportedError]:
+def parse_eq3(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> Output[Eq3Output]:
     """Parse an EQ3 output file."""
-    if filename is None and isinstance(file, (str, Path)):
-        filename = file
-
-    parsed = parse(file, HEADERS, Eq3Data, filename=filename)
-
-    results: list[Eq3Output | ReportedError] = []
-    problem_num = 1
-    try:
-        for problem in parsed:
-            results.append(problem if isinstance(problem, ReportedError) else msgspec.convert(problem, Eq3Output))
-            problem_num += 1
-    except msgspec.ValidationError as err:
-        msg = f"parser produced invalid data while parsing problem {problem_num}"
-        raise ParserError(msg, filename=filename) from err
-    return results
+    return parse(file, HEADERS, Eq3Output, filename=filename)

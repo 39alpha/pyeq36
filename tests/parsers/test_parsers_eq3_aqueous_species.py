@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import re
-from typing import cast
 
 import pytest
 from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import AqueousSpecies, Header, Section, read_aqueous_species
+from eq36.parsers.parsers import AqueousSpecies, Eq3Data, Header, Section, read_aqueous_species
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, header_text, parse_outputs, problem_lines, read_lines
 
 ## The header of the distribution of aqueous species
@@ -49,7 +48,7 @@ SPECIES = [
 CUT_OFF_LINES = ["\n", "    Species with molalities less than  1.000-100 are not listed.\n", "\n"]
 
 
-def species_section(*lines: str) -> Section:
+def species_section(*lines: str) -> Section[Eq3Data]:
     """
     Build a distribution of aqueous species section, starting at index 100.
 
@@ -97,13 +96,13 @@ def test_read_aqueous_species(trailing: list[str]) -> None:
     """
     output = read_aqueous_species(species_section(*COLUMN_LINES, *ROW_LINES, *trailing))
     assert list(output) == ["aqueous_species"]
-    assert_species_match(cast("list[AqueousSpecies]", output.get("aqueous_species")), SPECIES)
+    assert_species_match(output.get("aqueous_species"), SPECIES)
 
 
 def test_read_aqueous_species_keeps_repeated_names() -> None:
     """Ensure that `read_aqueous_species` keeps every row, in order, even if a species is listed twice."""
     output = read_aqueous_species(species_section(*COLUMN_LINES, ROW_LINES[0], ROW_LINES[1], ROW_LINES[0], "\n"))
-    species = cast("list[AqueousSpecies]", output.get("aqueous_species"))
+    species = output.get("aqueous_species")
     assert_species_match(species, [SPECIES[0], SPECIES[1], SPECIES[0]])
 
 
@@ -131,7 +130,7 @@ def test_read_aqueous_species_skips_blank_lines_after_column_header(blanks: int)
     """
     lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *ROW_LINES, *CUT_OFF_LINES]
     output = read_aqueous_species(species_section(*lines))
-    assert_species_match(cast("list[AqueousSpecies]", output.get("aqueous_species")), SPECIES)
+    assert_species_match(output.get("aqueous_species"), SPECIES)
 
 
 @pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])

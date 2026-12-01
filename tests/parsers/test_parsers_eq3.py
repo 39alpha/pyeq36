@@ -16,8 +16,11 @@ from eq36.parsers.parsers import (
     HEADERS,
     Conditions,
     Element,
+    Eq3Data,
     Eq3Output,
     Header,
+    Output,
+    Problem,
     RedoxProperties,
     ReferenceCurve,
     ReportedError,
@@ -35,7 +38,6 @@ from tests.parsers.test_parsers import ERROR_LINES, ERROR_MESSAGE, split
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from eq36.parsers.parsers import Eq3Data
 
 DATA_DIR = Path(__file__).parent.parent / "data" / "parsers"
 
@@ -162,55 +164,58 @@ def parse_outputs(output: str) -> list[Eq3Output]:
     @return The output of each problem, in order
     """
     parsed = parse_eq3(DATA_DIR / output)
-    outputs = [problem for problem in parsed if isinstance(problem, Eq3Output)]
-    assert len(outputs) == len(parsed)
+    assert all(len(problem.steps) == 1 for problem in parsed.problems)
+    outputs = [step for problem in parsed.problems for step in problem.steps if isinstance(step, Eq3Output)]
+    assert len(outputs) == len(parsed.problems)
     return outputs
 
 
 @pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3(output: str) -> None:
     """
-    Ensure that `parse_eq3` parses each problem of an EQ3 output, running the handler of each section.
+    Ensure that `parse_eq3` parses each problem of an EQ3 output into a single step, running each section's handler.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
     parsed = parse_eq3(DATA_DIR / output)
-    assert len(parsed) == len(problem_lines(read_lines(output)))
-    assert all(isinstance(problem, Eq3Output) for problem in parsed)
+    assert len(parsed.problems) == len(problem_lines(read_lines(output)))
+    assert all(len(problem.steps) == 1 and isinstance(problem.steps[0], Eq3Output) for problem in parsed.problems)
 
 
 @pytest.mark.parametrize(
-    ("file", "filename", "expected"),
+    ("kind", "filename", "expected"),
     [
-        ([], None, None),
-        ([], "given.3o", "given.3o"),
-        (Path("problem.3o"), None, "problem.3o"),
-        (Path("problem.3o"), "given.3o", "given.3o"),
+        ("lines", None, None),
+        ("lines", "given.3o", "given.3o"),
+        ("path", None, "PATH"),
+        ("path", "given.3o", "given.3o"),
     ],
     ids=["no-filename", "filename", "from-path", "explicit-over-path"],
 )
 def test_parse_eq3_locates_invalid_data(
-    monkeypatch: pytest.MonkeyPatch, file: Path | list[str], filename: str | None, expected: str | None
+    monkeypatch: pytest.MonkeyPatch, kind: str, filename: str | None, expected: str | None
 ) -> None:
     """
-    Ensure that `parse_eq3` raises a `ParserError` with the file name if the parsed data are not a valid `Eq3Output`.
+    Ensure that `parse_eq3` raises a `ParserError` at the start of the problem if its data are not a valid `Eq3Output`.
 
-    The file name defaults to the path of the file. The parser is replaced by one that returns a single problem with no
-    data, which lacks the required fields.
+    The file name defaults to the path of the file. The handler of the problem statement is removed, so that the data
+    lack the required conditions.
 
     @param monkeypatch The pytest monkeypatch fixture
-    @param file        The file passed to `parse_eq3`
+    @param kind        The kind of source passed to `parse_eq3`, its lines or its path
     @param filename    The file name passed to `parse_eq3`
-    @param expected    The expected file name of the error
+    @param expected    The expected file name of the error, with `"PATH"` standing for the path of the file
     """
-
-    def parse_nothing(*_: object, **__: object) -> list[Eq3Data]:
-        return [{}]
-
-    monkeypatch.setattr("eq36.parsers.parsers.parse", parse_nothing)
-    with pytest.raises(ParserError, match="parser produced invalid data while parsing problem 1") as info:
-        _ = parse_eq3(file, filename=filename)
-    assert info.value.filename == expected
+    output = "eq36/eq3nr/ymp/swtst.3o"
+    path = DATA_DIR / output
+    lines = read_lines(output)
+    start = next(i for i, line in enumerate(lines) if line.startswith(" Reading problem"))
+    monkeypatch.setattr("eq36.parsers.parsers.HEADERS", [replace(HEADERS[0], handler=None), *HEADERS[1:]])
+    with pytest.raises(ParserError, match="parser produced invalid data while parsing problem 1, step 1") as info:
+        _ = parse_eq3(lines if kind == "lines" else path, filename=filename)
+    assert isinstance(info.value.__cause__, msgspec.ValidationError)
+    assert info.value.filename == (str(path) if expected == "PATH" else expected)
+    assert info.value.linenum == start + 1
 
 
 @pytest.mark.parametrize("output", OUTPUTS)
@@ -221,7 +226,7 @@ def test_parse_eq3_round_trips_msgpack(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     encoded = msgspec.msgpack.encode(parse_eq3(DATA_DIR / output))
-    decoded = msgspec.msgpack.decode(encoded, type=list[Eq3Output | ReportedError])
+    decoded = msgspec.msgpack.decode(encoded, type=Output[Eq3Output])
     assert msgspec.msgpack.encode(decoded) == encoded
 
 
@@ -239,10 +244,9 @@ def test_parse_eq3_reports_errors(filename: Path | None) -> None:
     index = next(i for i, line in enumerate(lines) if "Elemental Composition of the Aqueous Solution" in line)
     lines[index:index] = ["\n", *ERROR_LINES, "\n"]
     parsed = parse_eq3(lines, filename=filename)
-    assert parsed == [
-        ReportedError(msg=ERROR_MESSAGE, filename=None if filename is None else str(filename), linenum=index + 2)
-    ]
-    assert msgspec.msgpack.decode(msgspec.msgpack.encode(parsed), type=list[Eq3Output | ReportedError]) == parsed
+    error = ReportedError(msg=ERROR_MESSAGE, filename=None if filename is None else str(filename), linenum=index + 2)
+    assert parsed == Output(problems=[Problem(steps=[error])])
+    assert msgspec.msgpack.decode(msgspec.msgpack.encode(parsed), type=Output[Eq3Output]) == parsed
 
 
 @pytest.mark.parametrize("output", sorted(REPORTED_ERRORS))
@@ -255,14 +259,20 @@ def test_parse_eq3_reads_reported_errors(output: str) -> None:
     path = DATA_DIR / output
     parsed = parse_eq3(path)
     lines = read_lines(output)
-    assert len(parsed) == len(REPORTED_ERRORS[output])
-    for problem, expected in zip(parsed, REPORTED_ERRORS[output], strict=True):
+    assert len(parsed.problems) == len(REPORTED_ERRORS[output])
+    for problem, expected in zip(parsed.problems, REPORTED_ERRORS[output], strict=True):
+        [step] = problem.steps
         if expected is None:
-            assert isinstance(problem, Eq3Output)
+            assert isinstance(step, Eq3Output)
         else:
             msg, linenum = expected
             assert lines[linenum - 1].startswith(" * Error - ")
-            assert problem == ReportedError(msg=msg, filename=str(path), linenum=linenum)
+            assert step == ReportedError(msg=msg, filename=str(path), linenum=linenum)
+
+
+def test_eq3_data_matches_eq3_output() -> None:
+    """Ensure that the keys of `Eq3Data`, which the handlers return, are the fields of `Eq3Output`."""
+    assert set(Eq3Data.__annotations__) == set(Eq3Output.__struct_fields__)
 
 
 ## The line of an EQ3 output giving the temperature, in C
@@ -380,7 +390,7 @@ def test_read_problem_statement(lines: list[str], expected: Conditions) -> None:
     )
     output = read_problem_statement(section)
     assert list(output) == ["conditions"]
-    assert_conditions_match(cast("Conditions", output.get("conditions")), expected)
+    assert_conditions_match(output.get("conditions"), expected)
 
 
 def assert_conditions_match(conditions: Conditions, expected: Conditions) -> None:
@@ -445,7 +455,7 @@ def test_read_problem_statement_after_subsections() -> None:
     section = Section(Header(pattern="_problem_statement_"), 0, lines, header_text="_problem_statement_", filename=None)
     output = read_problem_statement(section)
     assert_conditions_match(
-        cast("Conditions", output.get("conditions")),
+        output.get("conditions"),
         Conditions(temperature=25.5, pressure=1.0132, reference_curve=None),
     )
 
@@ -535,7 +545,7 @@ class Composition:
     ## The label of the first column of the table
     label: str
     ## The handler of the section
-    handler: Callable[[Section], Eq3Data]
+    handler: Callable[[Section[Eq3Data]], Eq3Data]
     ## The names of the rows in the example tables
     names: tuple[str, str, str]
 
@@ -641,7 +651,7 @@ def expected_elements(composition: Composition, layout: str) -> list[Element]:
     ]
 
 
-def composition_section(composition: Composition, *lines: str) -> Section:
+def composition_section(composition: Composition, *lines: str) -> Section[Eq3Data]:
     """
     Build a composition section, starting at index 100, from the lines after its header.
 
@@ -979,7 +989,7 @@ def ph_section(
     pch: float | None = 8.1238,
     phcl: float | None = 8.6615,
     rows: bool = True,
-) -> Section:
+) -> Section[Eq3Data]:
     """
     Build a pH section, starting at index 100, as `prpheh` writes it.
 

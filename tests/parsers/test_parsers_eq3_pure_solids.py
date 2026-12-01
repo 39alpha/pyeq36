@@ -9,6 +9,7 @@ import pytest
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
+    Eq3Data,
     Header,
     PureSolidSaturation,
     SaturationState,
@@ -56,7 +57,7 @@ NONE_LINE = "     None\n"
 NOTE_LINES = ["\n", "        Phases with affinities less than -10 kcal are not listed.\n", "\n"]
 
 
-def solids_section(*lines: str) -> Section:
+def solids_section(*lines: str) -> Section[Eq3Data]:
     """
     Build a section of the saturation states of pure solids, starting at index 100.
 
@@ -101,7 +102,7 @@ def test_read_pure_solids_saturations(trailing: list[str]) -> None:
     """
     output = read_pure_solids_saturations(solids_section(*COLUMN_LINES, *ROW_LINES, *trailing))
     assert list(output) == ["pure_solids_saturation_states"]
-    assert_solids_match(cast("list[PureSolidSaturation]", output.get("pure_solids_saturation_states")), SOLIDS)
+    assert_solids_match(output.get("pure_solids_saturation_states"), SOLIDS)
 
 
 @pytest.mark.parametrize("trailing", [NOTE_LINES, ["\n"], []], ids=["with-note", "all-listed", "at-section-end"])
@@ -141,7 +142,7 @@ def test_read_pure_solids_saturations_skips_blank_lines_after_column_header(blan
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
     output = read_pure_solids_saturations(solids_section(*head, *ROW_LINES, *NOTE_LINES))
-    assert_solids_match(cast("list[PureSolidSaturation]", output.get("pure_solids_saturation_states")), SOLIDS)
+    assert_solids_match(output.get("pure_solids_saturation_states"), SOLIDS)
     assert read_pure_solids_saturations(solids_section(*head, NONE_LINE, *NOTE_LINES)) == {
         "pure_solids_saturation_states": []
     }

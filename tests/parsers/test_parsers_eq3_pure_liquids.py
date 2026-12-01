@@ -10,6 +10,7 @@ import pytest
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
+    Eq3Data,
     Header,
     PureLiquidSaturation,
     SaturationState,
@@ -46,7 +47,7 @@ LIQUIDS = [
 ]
 
 
-def liquids_section(*lines: str) -> Section:
+def liquids_section(*lines: str) -> Section[Eq3Data]:
     """
     Build a section of the saturation states of pure liquids, starting at index 100.
 
@@ -93,7 +94,7 @@ def test_read_pure_liquids(trailing: list[str]) -> None:
     """
     output = read_pure_liquids(liquids_section(*COLUMN_LINES, *ROW_LINES, *trailing))
     assert list(output) == ["pure_liquids_saturation_states"]
-    liquids = cast("list[PureLiquidSaturation]", output.get("pure_liquids_saturation_states"))
+    liquids = output.get("pure_liquids_saturation_states")
     assert_liquids_match(liquids, LIQUIDS)
     assert math.copysign(1.0, liquids[0].affinity) == -1.0
 
@@ -136,7 +137,7 @@ def test_read_pure_liquids_skips_blank_lines_after_column_header(blanks: int) ->
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
     output = read_pure_liquids(liquids_section(*head, *ROW_LINES, *NOTE_LINES))
-    assert_liquids_match(cast("list[PureLiquidSaturation]", output.get("pure_liquids_saturation_states")), LIQUIDS)
+    assert_liquids_match(output.get("pure_liquids_saturation_states"), LIQUIDS)
     assert read_pure_liquids(liquids_section(*head, NONE_LINE, *NOTE_LINES)) == {"pure_liquids_saturation_states": []}
 
 

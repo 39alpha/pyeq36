@@ -8,6 +8,7 @@ import string
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+import msgspec
 import numpy as np
 import pytest
 from hypothesis import given
@@ -17,11 +18,14 @@ from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     Eq3Data,
     Header,
+    Output,
+    Problem,
     Property,
     ReportedError,
     SaturationState,
     Section,
     Value,
+    _location,
     block_begin,
     block_end,
     parse,
@@ -40,8 +44,15 @@ if TYPE_CHECKING:
 
 SEPARATOR = " - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\n"
 
-## Lines that are neither headers nor separators.
-FILLER = st.text(alphabet=string.ascii_letters + string.digits + " .=()", max_size=40).map(lambda s: s + "\n")
+## The prefix of the line that starts a step of a problem
+XI_PREFIX = " " * 20 + "Xi="
+
+## Lines that are neither headers, separators, nor the lines that start a problem or a step.
+FILLER = (
+    st.text(alphabet=string.ascii_letters + string.digits + " .=()", max_size=40)
+    .filter(lambda s: not s.startswith((" Reading problem", XI_PREFIX)))
+    .map(lambda s: s + "\n")
+)
 
 ## Fortran-style formats in which EQ3/6 writes floating-point values.
 FLOAT_FORMATS = ["{:.5E}", "{:.6g}", "{:.4f}"]
@@ -58,7 +69,7 @@ def header_line(text: str) -> str:
     return f"           --- {text} ---\n"
 
 
-def headers(*names: str, containers: tuple[str, ...] = ()) -> list[Header]:
+def headers(*names: str, containers: tuple[str, ...] = ()) -> list[Header[Eq3Data]]:
     """
     Build a header list, with the `_problem_statement_` and `_problem_summary_` headers, for the given section names.
 
@@ -91,7 +102,7 @@ def document(*sections: tuple[str | None, list[str]], summary: tuple[str, ...] =
     return [*lines, SEPARATOR, *summary]
 
 
-def section_of(lines: list[str], start: int = 100) -> Section:
+def section_of(lines: list[str], start: int = 100) -> Section[Eq3Data]:
     """
     Build a section of the given lines.
 
@@ -1074,9 +1085,9 @@ def test_section_parse_without_handler() -> None:
 
 def test_section_parse_calls_handler() -> None:
     """Ensure that `Section.parse` returns the result of calling the header's handler on the section."""
-    seen: list[Section] = []
+    seen: list[Section[Eq3Data]] = []
 
-    def handler(section: Section) -> Eq3Data:
+    def handler(section: Section[Eq3Data]) -> Eq3Data:
         seen.append(section)
         return {"pch": 25.0}
 
@@ -1085,7 +1096,7 @@ def test_section_parse_calls_handler() -> None:
     assert seen == [section]
 
 
-def section_summary(sections: list[Section]) -> list[tuple[str, int, int]]:
+def section_summary(sections: list[Section[Eq3Data]]) -> list[tuple[str, int, int]]:
     """
     Summarize sections by their key, start and number of lines.
 
@@ -1096,7 +1107,9 @@ def section_summary(sections: list[Section]) -> list[tuple[str, int, int]]:
     return [(s.header.key, s.start, len(s.lines)) for s in sections]
 
 
-def split(lines: list[str], header_list: list[Header], *, filename: str | Path | None = None) -> list[Section]:
+def split(
+    lines: list[str], header_list: list[Header[Eq3Data]], *, filename: str | Path | None = None
+) -> list[Section[Eq3Data]]:
     """
     Split the lines of a file with `split_sections`, asserting that no error is reported.
 
@@ -1257,7 +1270,7 @@ def test_split_sections_records_filename(filename: str | Path | None) -> None:
     ],
     ids=["unexpected-header", "no-problem-summary", "no-problem-statement-header"],
 )
-def test_split_sections_locates_errors_in_file(lines: list[str], header_list: list[Header]) -> None:
+def test_split_sections_locates_errors_in_file(lines: list[str], header_list: list[Header[Eq3Data]]) -> None:
     """
     Ensure that the `ParserError`s raised by `split_sections` carry the file name.
 
@@ -1279,7 +1292,7 @@ def test_split_sections_locates_errors_in_file(lines: list[str], header_list: li
     ids=["empty", "no-problem-statement", "no-problem-summary"],
 )
 def test_split_sections_requires_problem_statement_and_problem_summary_headers(
-    header_list: list[Header], message: str
+    header_list: list[Header[Eq3Data]], message: str
 ) -> None:
     """
     Ensure that `split_sections` raises a `ParserError` unless the headers run from statement to summary.
@@ -1338,7 +1351,7 @@ def test_split_sections_partitions_file(case: tuple[list[str], list[str], list[i
         assert section.lines[0] == header_line(section.header.key)
 
 
-def handler_returning(output: Eq3Data) -> Callable[[Section], Eq3Data]:
+def handler_returning(output: Eq3Data) -> Callable[[Section[Eq3Data]], Eq3Data]:
     """
     Build a handler that returns a fixed output.
 
@@ -1349,7 +1362,7 @@ def handler_returning(output: Eq3Data) -> Callable[[Section], Eq3Data]:
     return lambda _: output
 
 
-def handler_raising(error: Exception) -> Callable[[Section], Eq3Data]:
+def handler_raising(error: Exception) -> Callable[[Section[Eq3Data]], Eq3Data]:
     """
     Build a handler that raises an error.
 
@@ -1358,13 +1371,13 @@ def handler_raising(error: Exception) -> Callable[[Section], Eq3Data]:
     @return The handler
     """
 
-    def handler(_: Section) -> Eq3Data:
+    def handler(_: Section[Eq3Data]) -> Eq3Data:
         raise error
 
     return handler
 
 
-def parse_headers(a: Callable[[Section], Eq3Data] | None = None) -> list[Header]:
+def parse_headers(a: Callable[[Section[Eq3Data]], Eq3Data] | None = None) -> list[Header[Eq3Data]]:
     """
     Build headers for the file `LINES`, with handlers for the problem statement and `B`, and optionally for `A`.
 
@@ -1382,6 +1395,27 @@ def parse_headers(a: Callable[[Section], Eq3Data] | None = None) -> list[Header]
 
 
 LINES = document((None, ["title\n"]), ("A", ["a\n"]), ("B", ["b\n"]), ("C", ["c\n"]))
+
+
+class StepOutput(msgspec.Struct, frozen=True, kw_only=True, tag=True):
+    """The output of a step of the files in these tests, built from the outputs of the handlers of `parse_headers`."""
+
+    ## The pcH
+    pch: float | None = None
+    ## The pHCl
+    phcl: float | None = None
+
+
+def single_step(*steps: StepOutput | ReportedError) -> Output[StepOutput]:
+    """
+    Build the output of a file whose problems each have a single step.
+
+    @param steps The step of each problem, in order
+
+    @return The output
+    """
+    return Output(problems=[Problem(steps=[step]) for step in steps])
+
 
 SourceKind = Literal["lines", "stream", "str", "path"]
 
@@ -1413,8 +1447,8 @@ def test_parse_merges_handler_outputs(tmp_path: Path, kind: SourceKind) -> None:
     @param tmp_path The pytest temporary directory
     @param kind     The kind of source
     """
-    output = parse(source(kind, tmp_path / "problem.3o"), parse_headers(), Eq3Data)
-    assert output == [{"pch": 25.0, "phcl": 1.0}]
+    output = parse(source(kind, tmp_path / "problem.3o"), parse_headers(), StepOutput)
+    assert output == single_step(StepOutput(pch=25.0, phcl=1.0))
 
 
 @pytest.mark.parametrize("filename", [None, "given.3o"], ids=["no-filename", "explicit-filename"])
@@ -1429,7 +1463,7 @@ def test_parse_rejects_missing_file(tmp_path: Path, filename: str | None) -> Non
     """
     path = tmp_path / "missing.3o"
     with pytest.raises(ParserError, match="failed to open") as info:
-        _ = parse(path, parse_headers(), Eq3Data, filename=filename)
+        _ = parse(path, parse_headers(), StepOutput, filename=filename)
     assert isinstance(info.value.__cause__, FileNotFoundError)
     assert info.value.filename == str(path)
 
@@ -1468,8 +1502,8 @@ def test_parse_locates_handler_errors(
     @param expected The expected file name of the error, with `"PATH"` standing for the path of the file
     """
     path = tmp_path / "problem.3o"
-    with pytest.raises(ParserError, match="failed to parse section A") as info:
-        _ = parse(source(kind, path), parse_headers(a=handler_raising(error)), Eq3Data, filename=filename)
+    with pytest.raises(ParserError, match=re.escape("failed to parse problem 1, step 1, section 'A'")) as info:
+        _ = parse(source(kind, path), parse_headers(a=handler_raising(error)), StepOutput, filename=filename)
     assert info.value.linenum == LINES.index(header_line("A")) + 1
     assert info.value.filename == (str(path) if expected == "PATH" else expected)
     assert info.value.__cause__ is error
@@ -1500,11 +1534,11 @@ def test_parse_passes_filename_to_sections(
     path = tmp_path / "problem.3o"
     seen: list[str | Path | None] = []
 
-    def handler(section: Section) -> Eq3Data:
+    def handler(section: Section[Eq3Data]) -> Eq3Data:
         seen.append(section.filename)
         return {}
 
-    _ = parse(source(kind, path), parse_headers(a=handler), Eq3Data, filename=filename)
+    _ = parse(source(kind, path), parse_headers(a=handler), StepOutput, filename=filename)
     assert seen == [path if expected == "PATH" else expected]
 
 
@@ -1512,7 +1546,7 @@ def test_parse_propagates_parser_errors() -> None:
     """Ensure that `parse` lets a `ParserError` from a handler propagate unchanged."""
     error = ParserError("expected Temperature entry")
     with pytest.raises(ParserError) as info:
-        _ = parse(LINES, parse_headers(a=handler_raising(error)), Eq3Data, filename="given.3o")
+        _ = parse(LINES, parse_headers(a=handler_raising(error)), StepOutput, filename="given.3o")
     assert info.value is error
 
 
@@ -1551,12 +1585,14 @@ def test_parse_splits_problems() -> None:
     """
     seen: list[tuple[str, int, int]] = []
 
-    def record(section: Section) -> Eq3Data:
+    def record(section: Section[Eq3Data]) -> Eq3Data:
         seen.append((section.header_text, section.start, len(section.lines)))
         return {"pch": float(section.start)} if section.header_text == "_problem_statement_" else {}
 
     header_list = [Header(pattern=h.pattern, handler=record) for h in headers("A", "B", "C")]
-    assert parse(MULTIPLE_LINES, header_list, Eq3Data) == [{"pch": 2.0}, {"pch": 10.0}, {"pch": 16.0}]
+    assert parse(MULTIPLE_LINES, header_list, StepOutput) == single_step(
+        StepOutput(pch=2.0), StepOutput(pch=10.0), StepOutput(pch=16.0)
+    )
     assert seen == [
         ("_problem_statement_", 2, 2),
         ("A", 4, 2),
@@ -1573,25 +1609,29 @@ def test_parse_splits_problems() -> None:
 
 
 @pytest.mark.parametrize(
-    ("name", "start"), [("A", 4), ("B", 12), ("C", 20)], ids=["problem-1", "problem-2", "problem-3"]
+    ("problem", "name", "start"), [(1, "A", 4), (2, "B", 12), (3, "C", 20)], ids=["problem-1", "problem-2", "problem-3"]
 )
-def test_parse_locates_handler_errors_in_problems(name: str, start: int) -> None:
+def test_parse_locates_handler_errors_in_problems(problem: int, name: str, start: int) -> None:
     """
     Ensure that `parse` locates an error from a handler in any problem at the line of its section's header in the file.
 
-    @param name  The name of the section whose handler raises
-    @param start The line of the section's header in `MULTIPLE_LINES`, numbered from 0
+    The message names the problem and its only step.
+
+    @param problem The number of the problem, counted from 1
+    @param name    The name of the section whose handler raises
+    @param start   The line of the section's header in `MULTIPLE_LINES`, numbered from 0
     """
     error = ValueError("bad value")
 
-    def handler(section: Section) -> Eq3Data:
+    def handler(section: Section[Eq3Data]) -> Eq3Data:
         if section.start == start:
             raise error
         return {}
 
     header_list = [Header(pattern=h.pattern, handler=handler) for h in headers("A", "B", "C")]
-    with pytest.raises(ParserError, match=re.escape(f"failed to parse section {name} at given.3o:{start + 1}")):
-        _ = parse(MULTIPLE_LINES, header_list, Eq3Data, filename="given.3o")
+    message = f"failed to parse problem {problem}, step 1, section {name!r} at given.3o:{start + 1}"
+    with pytest.raises(ParserError, match=re.escape(message)):
+        _ = parse(MULTIPLE_LINES, header_list, StepOutput, filename="given.3o")
 
 
 @pytest.mark.parametrize("position", [3, 11, 17], ids=["problem-1", "problem-2", "problem-3"])
@@ -1605,7 +1645,7 @@ def test_parse_locates_unexpected_headers_in_problems(position: int) -> None:
     lines = list(MULTIPLE_LINES)
     lines.insert(position, header_line("X"))
     with pytest.raises(ParserError, match=re.escape(f"unexpected header 'X' at given.3o:{position + 1}")):
-        _ = parse(lines, headers("A", "B", "C"), Eq3Data, filename="given.3o")
+        _ = parse(lines, headers("A", "B", "C"), StepOutput, filename="given.3o")
 
 
 ## An error that EQ3NR reports over several lines, followed by a blank line and a second error
@@ -1660,8 +1700,171 @@ def test_parse_reports_errors_of_problems() -> None:
     start = lines.index(reading_problem(2))
     stop = lines.index(reading_problem(3))
     lines[start + 1 : stop] = ["title 2\n", "\n", *ERROR_LINES, "\n"]
-    assert parse(lines, headers("A", "B", "C"), Eq3Data, filename="given.3o") == [
-        {},
+    assert parse(lines, headers("A", "B", "C"), StepOutput, filename="given.3o") == single_step(
+        StepOutput(),
         ReportedError(msg=ERROR_MESSAGE, filename="given.3o", linenum=start + 4),
-        {},
+        StepOutput(),
+    )
+
+
+def xi_line(xi: float) -> str:
+    """
+    Format the line with which EQ6 starts a step of a problem.
+
+    @param xi The reaction progress of the step
+
+    @return The line
+    """
+    return f"{XI_PREFIX}{xi:12.5E}\n"
+
+
+## A file of two problems, the first with a single step and the second with three, after some lines of input that
+## precede the first step
+MULTIPLE_STEP_LINES = [
+    reading_problem(1),
+    *document((None, ["title 1\n"]), ("A", ["a1\n"])),
+    reading_problem(2),
+    " input\n",
+    xi_line(0.0),
+    *document((None, ["step 1\n"]), ("A", ["a1\n"])),
+    xi_line(0.5),
+    *document((None, ["step 2\n"]), ("B", ["b2\n"])),
+    xi_line(1.0),
+    *document((None, ["step 3\n"]), ("A", ["a3\n"]), ("C", ["c3\n"])),
+]
+
+## The lines in `MULTIPLE_STEP_LINES` at which the steps of its second problem start, numbered from 0
+XI_STARTS = [i for i, line in enumerate(MULTIPLE_STEP_LINES) if line.startswith(XI_PREFIX)]
+
+
+def test_parse_reports_errors_of_steps() -> None:
+    """Ensure that `parse` returns the error reported by a step in its place, and parses the other steps."""
+    lines = list(MULTIPLE_STEP_LINES)
+    start, stop = XI_STARTS[1], XI_STARTS[2]
+    lines[start + 1 : stop] = ["step 2\n", "\n", *ERROR_LINES, "\n"]
+    assert parse(lines, headers("A", "B", "C"), StepOutput, filename="given.3o") == Output(
+        problems=[
+            Problem(steps=[StepOutput()]),
+            Problem(
+                steps=[
+                    StepOutput(),
+                    ReportedError(msg=ERROR_MESSAGE, filename="given.3o", linenum=start + 4),
+                    StepOutput(),
+                ]
+            ),
+        ]
+    )
+
+
+class RequiredOutput(msgspec.Struct, frozen=True, kw_only=True, tag=True):
+    """The output of a step that requires the pcH that the handler of the problem statement provides."""
+
+    ## The pcH
+    pch: float
+
+
+@pytest.mark.parametrize("step", [1, 2, 3])
+def test_parse_locates_invalid_data_in_steps(step: int) -> None:
+    """
+    Ensure that `parse` raises a `ParserError` at the start of a step with invalid data, naming its problem and step.
+
+    The handler of the problem statement provides the required pcH for every step but one.
+
+    @param step The number of the step of the second problem with invalid data, counted from 1
+    """
+    start = XI_STARTS[step - 1]
+
+    def handler(section: Section[Eq3Data]) -> Eq3Data:
+        return {} if section.start == start else {"pch": 1.0}
+
+    header_list = [
+        Header(pattern="_problem_statement_", handler=handler),
+        *headers("A", "B", "C")[1:],
     ]
+    message = f"parser produced invalid data while parsing problem 2, step {step} at given.3o:{start + 1}"
+    with pytest.raises(ParserError, match=re.escape(message)) as info:
+        _ = parse(MULTIPLE_STEP_LINES, header_list, RequiredOutput, filename="given.3o")
+    assert isinstance(info.value.__cause__, msgspec.ValidationError)
+
+
+@pytest.mark.parametrize(
+    ("problem_num", "step_num", "expected"),
+    [(1, 2, " problem 1, step 2"), (None, 2, " step 2"), (1, None, " problem 1"), (None, None, "")],
+    ids=["problem-and-step", "step", "problem", "neither"],
+)
+def test_location(problem_num: int | None, step_num: int | None, expected: str) -> None:
+    """
+    Ensure that `_location` names whichever of the problem and step it is given, with a leading space.
+
+    @param problem_num The number of the problem, if any
+    @param step_num    The number of the step, if any
+    @param expected    The expected location
+    """
+    assert _location(problem_num, step_num) == expected
+
+
+## The sections that `parse` should find in a step: their header text, first line in the file and number of lines
+StepSections = list[tuple[str, int, int]]
+
+
+@st.composite
+def multiple_step_files(draw: st.DrawFn) -> tuple[list[str], list[list[StepSections]]]:
+    """
+    Generate an output file of problems with any number of steps, each step a file from `documents`.
+
+    A problem without steps is a single step that starts at its `Reading problem` line. A problem with steps drops the
+    lines between its `Reading problem` line and its first step, as do the lines before the first problem.
+
+    @param draw The Hypothesis draw function
+
+    @return The lines of the file, and the sections of each step of each problem
+    """
+    lines = draw(st.lists(FILLER, max_size=3))
+    problems: list[list[StepSections]] = []
+    for problem_num in range(1, draw(st.integers(min_value=1, max_value=3)) + 1):
+        lines.append(reading_problem(problem_num))
+        num_steps = draw(st.integers(min_value=0, max_value=3))
+        if num_steps == 0:
+            leads = [lines.pop()]
+        else:
+            lines.extend(draw(st.lists(FILLER, max_size=3)))
+            leads = [xi_line(i / num_steps) for i in range(num_steps)]
+        steps: list[StepSections] = []
+        for lead in leads:
+            doc, names, starts = draw(documents())
+            step_start = len(lines)
+            lines.extend([lead, *doc])
+            offsets = [0, *(start + 1 for start in starts[1:])]
+            ends = [*offsets[1:], len(doc) + 1]
+            steps.append([(name, step_start + i, j - i) for name, i, j in zip(names, offsets, ends, strict=True)])
+        problems.append(steps)
+    return lines, problems
+
+
+@given(multiple_step_files())
+def test_parse_partitions_problems_and_steps(case: tuple[list[str], list[list[StepSections]]]) -> None:
+    """
+    Ensure that `parse` splits a file into its problems and their steps, and each step into its sections.
+
+    Each section starts at its line in the file, and the sections of each step cover its lines.
+
+    @param case The lines of the file, and the sections of each step of each problem
+    """
+    lines, problems = case
+    seen: StepSections = []
+    contents: list[str] = []
+
+    def record(section: Section[Eq3Data]) -> Eq3Data:
+        seen.append((section.header_text, section.start, len(section.lines)))
+        contents.extend(section.lines)
+        return {}
+
+    header_list = [
+        Header(pattern=h.pattern, is_container=h.is_container, handler=record)
+        for h in headers(*NAMES, containers=("B", "D"))
+    ]
+    output = parse(lines, header_list, StepOutput)
+    assert [len(problem.steps) for problem in output.problems] == [len(steps) for steps in problems]
+    expected = [section for steps in problems for sections in steps for section in sections]
+    assert seen == expected
+    assert contents == [line for _, start, length in expected for line in lines[start : start + length]]

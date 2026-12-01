@@ -35,7 +35,7 @@ class AlkalinitySection:
     ## The text of the section's header
     header: str
     ## The handler of the section
-    handler: Callable[[Section], Eq3Data]
+    handler: Callable[[Section[Eq3Data]], Eq3Data]
 
 
 SECTIONS = {
@@ -105,7 +105,7 @@ NEGATIVE_ALKALINITY = Alkalinity(
 UNAVAILABLE = "      Coefficients to compute this alkalinity are not available.\n"
 
 
-def alkalinity_section(section: AlkalinitySection, *lines: str) -> Section:
+def alkalinity_section(section: AlkalinitySection, *lines: str) -> Section[Eq3Data]:
     """
     Build an alkalinity section, starting at index 100, as `prtalk` writes it.
 

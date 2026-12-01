@@ -34,7 +34,7 @@ class MeanIonicSection:
     ## The text of the section's header
     header: str
     ## The handler of the section
-    handler: Callable[[Section], Eq3Data]
+    handler: Callable[[Section[Eq3Data]], Eq3Data]
     ## The note that follows the table, as `prtmip` writes it (format 1030 or 1110)
     note: list[str]
 
@@ -98,7 +98,7 @@ PROPERTIES = [
 ]
 
 
-def mean_ionic_section(section: MeanIonicSection, *lines: str) -> Section:
+def mean_ionic_section(section: MeanIonicSection, *lines: str) -> Section[Eq3Data]:
     """
     Build a mean ionic properties section, starting at index 100.
 

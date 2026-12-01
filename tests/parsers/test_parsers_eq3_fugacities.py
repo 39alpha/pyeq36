@@ -8,7 +8,7 @@ from typing import cast
 import pytest
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import Fugacity, Header, Section, read_fugacities
+from eq36.parsers.parsers import Eq3Data, Fugacity, Header, Section, read_fugacities
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, header_text, parse_outputs, problem_lines, read_lines
 
 ## The header of the fugacities
@@ -50,7 +50,7 @@ NONE_LINE = "   None\n"
 TRAILING_LINES = ["\n", "\n"]
 
 
-def fugacities_section(*lines: str) -> Section:
+def fugacities_section(*lines: str) -> Section[Eq3Data]:
     """
     Build a fugacities section, starting at index 100.
 
@@ -95,7 +95,7 @@ def test_read_fugacities(trailing: list[str]) -> None:
     """
     output = read_fugacities(fugacities_section(*COLUMN_LINES, *ROW_LINES, *trailing))
     assert list(output) == ["fugacities"]
-    assert_gases_match(cast("list[Fugacity]", output.get("fugacities")), GASES)
+    assert_gases_match(output.get("fugacities"), GASES)
 
 
 @pytest.mark.parametrize("trailing", [TRAILING_LINES, []], ids=["with-trailing-lines", "at-section-end"])
@@ -113,7 +113,7 @@ def test_read_fugacities_keeps_names_with_spaces() -> None:
     line = f"   {'Gas with spaces(g)':<24}   {-3.44761:10.5f}    3.56770E-04\n"
     output = read_fugacities(fugacities_section(*COLUMN_LINES, line, *TRAILING_LINES))
     expected = Fugacity(name="Gas with spaces(g)", fugacity=3.56770e-04, log_fugacity=(-3.44761))
-    assert_gases_match(cast("list[Fugacity]", output.get("fugacities")), [expected])
+    assert_gases_match(output.get("fugacities"), [expected])
 
 
 @pytest.mark.parametrize(
@@ -142,7 +142,7 @@ def test_read_fugacities_skips_blank_lines_after_column_header(blanks: int) -> N
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
     output = read_fugacities(fugacities_section(*head, *ROW_LINES, *TRAILING_LINES))
-    assert_gases_match(cast("list[Fugacity]", output.get("fugacities")), GASES)
+    assert_gases_match(output.get("fugacities"), GASES)
     assert read_fugacities(fugacities_section(*head, NONE_LINE, *TRAILING_LINES)) == {"fugacities": []}
 
 
