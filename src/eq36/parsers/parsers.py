@@ -1588,6 +1588,22 @@ class AqueousSolutionChargeBalance(msgspec.Struct, frozen=True, kw_only=True, om
     relative_charge_discrepancy: float
 
 
+class SimpleSolidPhase(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """A simple solid phase, e.g. an end member or pure solid."""
+
+    name: str
+    log_moles: float
+    moles: float
+    mass: float
+    volume: float
+
+
+class SolidPhase(SimpleSolidPhase, frozen=True, kw_only=True, omit_defaults=True):
+    """A solid phase."""
+
+    end_members: list[SimpleSolidPhase] | None = None
+
+
 class Eq6ConditionsData(TypedDict, closed=True, total=True):
     """Eq6 conditions data."""
 
@@ -1630,6 +1646,12 @@ class AqueousSolutionChargeBalanceData(TypedDict, closed=True, total=True):
     aqueous_solution_charge_balance: ReadOnly[AqueousSolutionChargeBalance]
 
 
+class SummaryOfSolidPhasesESData(TypedDict, closed=True, total=True):
+    """Summary of solid phases (ES)."""
+
+    summary_of_solid_phases_es: ReadOnly[list[SolidPhase]]
+
+
 class Eq6Data(TypedDict, closed=True, total=False):
     """The raw data read while parsing Eq3 output."""
 
@@ -1654,6 +1676,7 @@ class Eq6Data(TypedDict, closed=True, total=False):
     stoichiometric_mean_ionic_props: ReadOnly[list[IonicProperty]]
     mean_ionic_props: ReadOnly[list[IonicProperty]]
     redox_reactions: ReadOnly[list[RedoxReaction]]
+    summary_of_solid_phases_es: ReadOnly[list[SolidPhase]]
 
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
@@ -1680,6 +1703,7 @@ class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     stoichiometric_mean_ionic_props: list[IonicProperty] | None = None
     mean_ionic_props: list[IonicProperty] | None = None
     redox_reactions: list[RedoxReaction] | None = None
+    summary_of_solid_phases_es: list[SolidPhase] | None = None
 
 
 CONDITION_PROPS = [
@@ -1856,6 +1880,114 @@ def read_charge_balance(section: Section[S]) -> AqueousSolutionChargeBalanceData
     }
 
 
+def _indent_size(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def indented_block_begin(lines: list[str], start: int, *, stop: int | None = None) -> tuple[int, int]:
+    """Find the start of block of non-empty lines."""
+    stop = min(stop, len(lines)) if stop is not None else len(lines)
+
+    begin = start
+    while begin < stop and not lines[begin].strip():
+        begin += 1
+
+    return begin, _indent_size(lines[begin]) if begin < stop else 0
+
+
+def indented_block_end(lines: list[str], start: int, indent: int, *, stop: int | None = None) -> int:
+    """Find the end of block of non-empty lines."""
+    stop = min(stop, len(lines)) if stop is not None else len(lines)
+
+    end = start
+    while end < stop and lines[end].strip() and _indent_size(lines[end]) == indent:
+        end += 1
+    return end
+
+
+def read_indented_table_block(
+    section: Section[S],
+    start: int,
+    indent: int,
+    column_names: list[str],
+    *,
+    stop: int | None = None,
+) -> tuple[int, int, Table]:
+    """Read a table of values."""
+    stop = indented_block_end(section.lines, start, indent, stop=stop)
+    if start >= stop:
+        msg = "no table entries found"
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
+
+    table: Table = []
+    if section.lines[start].strip().startswith("None"):
+        return start, start + 1, table
+
+    for i in range(start, stop):
+        line = section.lines[i].strip()
+        name, *columns = line.rsplit(maxsplit=len(column_names))
+        if len(column_names) != len(columns):
+            msg = f"expected {len(column_names)} columns, got {len(columns)}"
+            raise ParserError(msg, section.filename, linenum=section.start + i + 1)
+
+        try:
+            props = dict(zip(column_names, map(float, columns)))  # noqa: B905
+        except ValueError:
+            linenum = section.start + i + 1
+            props = dict(zip(column_names, [field_as_float(c, section.filename, linenum) for c in columns]))  # noqa: B905
+
+        table.append((name, props))
+    return start, stop, table
+
+
+PHASE_INDENT = 1
+END_MEMBER_INDENT = 3
+
+
+def read_solid_phases(section: Section[S]) -> list[SolidPhase]:
+    """Read solid phases."""
+    for start, line in enumerate(section.lines):
+        if line.strip().endswith("Volume, cm3"):
+            block_start, indent = indented_block_begin(section.lines, start + 1)
+            break
+    else:
+        msg = "no solid phase data found"
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
+
+    groups: list[tuple[str, dict[str, float], list[SimpleSolidPhase] | None]] = []
+    while block_start < len(section.lines) and not section.lines[block_start].strip().startswith("Mass, grams"):
+        _, block_stop, phase_data = read_indented_table_block(
+            section,
+            block_start,
+            indent,
+            ["log_moles", "moles", "mass", "volume"],
+        )
+        if not phase_data:
+            break
+
+        if indent == PHASE_INDENT:
+            groups.extend((name, props, None) for name, props in phase_data)
+        elif indent == END_MEMBER_INDENT and groups:
+            name, props, end_members = groups[-1]
+            end_members = [*(end_members or []), *(SimpleSolidPhase(name=name, **props) for name, props in phase_data)]
+            groups[-1] = (name, props, end_members)
+        elif indent == END_MEMBER_INDENT:
+            msg = f"end_member {phase_data[0][0]!r} does not follow a solid phase"
+            raise ParserError(msg, section.filename, linenum=section.start + block_start + 1)
+        else:
+            msg = f"expected a solid phase or end_member, got {section.lines[block_start].strip()!r}"
+            raise ParserError(msg, section.filename, linenum=section.start + block_start + 1)
+
+        block_start, indent = indented_block_begin(section.lines, block_stop)
+
+    return [SolidPhase(name=name, **props, end_members=end_members) for name, props, end_members in groups]
+
+
+def read_solid_phases_es(section: Section[S]) -> SummaryOfSolidPhasesESData:
+    """Read summary of solid phases (ES)."""
+    return {"summary_of_solid_phases_es": read_solid_phases(section)}
+
+
 EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(pattern="_problem_statement_", handler=read_eq6_conditions),
     Header(pattern="Reactant Summary", handler=read_reactants),
@@ -1882,8 +2014,19 @@ EQ6_HEADERS: list[Header[Eq6Data]] = [
         ],
     ),
     Header(pattern="Aqueous Redox Reactions", handler=read_redox_reactions),
-    Header(pattern="Summary of Solid Phases (ES)", is_container=True),
+    Header(pattern="Summary of Solid Phases (ES)", handler=read_solid_phases_es),
     Header(pattern="Summary of Solid Phases (ES, Instantaneous Basis)", is_container=True),
+    Header(pattern="Summary of Solid Phases (ES + PRS)", is_container=True),
+    Header(pattern="Grand Summary of Solid Phases (ES + PRS + Reactants)", is_container=True),
+    Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium", is_container=True),
+    Header(pattern="Saturation States of Pure Solids", is_container=True),
+    Header(pattern="Saturation States of Pure Liquids", is_container=True),
+    Header(pattern="Saturation States of Solid Solutions", is_container=True),
+    Header(pattern="Saturation States of Generic Ion Exchangers", is_container=True),
+    Header(pattern="Summary of Saturated and Supersaturated Phases", is_container=True),
+    Header(pattern="Solid Solution Product Phases", is_container=True),
+    Header(pattern="Generic Ion Exchange Phases", is_container=True),
+    Header(pattern="Fugacities", is_container=True),
     Header(pattern="_problem_summary_"),
 ]
 

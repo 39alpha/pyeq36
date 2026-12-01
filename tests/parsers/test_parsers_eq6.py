@@ -21,6 +21,8 @@ from eq36.parsers.parsers import (
     Reactant,
     ReportedError,
     Section,
+    SimpleSolidPhase,
+    SolidPhase,
     Timepoint,
     parse_eq6,
     read_charge_balance,
@@ -28,6 +30,8 @@ from eq36.parsers.parsers import (
     read_eq6_ph,
     read_more_precise_masses,
     read_reactants,
+    read_solid_phases,
+    read_solid_phases_es,
 )
 from tests.parsers.common import (
     ALKALINITY_HEADERS,
@@ -1034,3 +1038,225 @@ def test_parse_eq6_reads_redox_reactions(output: str) -> None:
             assert_redox_reactions_match(step.redox_reactions, read_redox_table(lines))
         else:
             assert step.redox_reactions is None
+
+
+## The header of the summary of solid phases in the equilibrium system
+SOLID_PHASES_HEADER = "Summary of Solid Phases (ES)"
+
+## The column header of a summary of solid phases, as `scripz` writes it (format 1610)
+SOLID_PHASE_COLUMNS = "   Phase/End-member            Log moles     Moles        Grams     Volume, cm3\n"
+
+## The rows of the pure phases, as `scripz` writes them (format 1620), including a three-digit exponent
+PURE_PHASE_LINES = [
+    " Diaspore                        -7.2397   5.7587E-08   3.4545E-06   0.0000E+00\n",
+    " Dolomite-ord                    -3.6217   2.3897E-04   4.4067E-02   1.2345-100\n",
+]
+
+## A solid solution and its end members, as `scripz` writes them (formats 1630, 1620 and 1640)
+SOLID_SOLUTION_LINES = [
+    "\n",
+    " Smectite-di                     -7.6564   2.2062E-08   9.1363E-06   0.0000E+00\n",
+    "   Beidellite-Ca                -10.0139   9.6848E-11   3.5501E-08   0.0000E+00\n",
+    "   Montmor-K                     -9.1320   7.3790E-10   2.7474E-07   0.0000E+00\n",
+]
+
+## A generic ion exchanger with two sites, which `scripz` separates by a blank line (formats 1630, 1620, 1640 and 1642)
+EXCHANGER_LINES = [
+    "\n",
+    " Exchanger 1                     -1.0000   1.0000E-01   1.0000E+00   0.0000E+00\n",
+    "   Na-site1                      -2.0000   1.0000E-02   1.0000E-01   0.0000E+00\n",
+    "\n",
+    "   K-site2                       -3.0000   1.0000E-03   1.0000E-02   0.0000E+00\n",
+]
+
+## The table of masses created and destroyed, which `scripz` writes after the last summary (format 1820)
+MASS_TABLE_LINES = [
+    "\n",
+    "\n",
+    "                          Mass, grams       Volume, cm3\n",
+    "\n",
+    "           Created         4.41867E-02       0.00000E+00\n",
+    "           Destroyed       0.00000E+00       0.00000E+00\n",
+    "           Net             4.41867E-02       0.00000E+00\n",
+]
+
+
+def phase(name: str, values: tuple[float, float, float, float]) -> SimpleSolidPhase:
+    """
+    Build a simple solid phase.
+
+    @param name   The name of the phase
+    @param values The log moles, moles, mass and volume
+
+    @return The phase
+    """
+    log_moles, moles, mass, volume = values
+    return SimpleSolidPhase(name=name, log_moles=log_moles, moles=moles, mass=mass, volume=volume)
+
+
+def solid_phase(
+    name: str, values: tuple[float, float, float, float], end_members: list[SimpleSolidPhase] | None = None
+) -> SolidPhase:
+    """
+    Build a solid phase.
+
+    @param name        The name of the phase
+    @param values      The log moles, moles, mass and volume
+    @param end_members The end members, or `None` for a pure phase
+
+    @return The phase
+    """
+    return SolidPhase(**msgspec.structs.asdict(phase(name, values)), end_members=end_members)
+
+
+## The solid phases in `PURE_PHASE_LINES`, `SOLID_SOLUTION_LINES` and `EXCHANGER_LINES`
+SOLID_PHASES = [
+    solid_phase("Diaspore", (-7.2397, 5.7587e-08, 3.4545e-06, 0.0)),
+    solid_phase("Dolomite-ord", (-3.6217, 2.3897e-04, 4.4067e-02, 1.2345e-100)),
+    solid_phase(
+        "Smectite-di",
+        (-7.6564, 2.2062e-08, 9.1363e-06, 0.0),
+        [
+            phase("Beidellite-Ca", (-10.0139, 9.6848e-11, 3.5501e-08, 0.0)),
+            phase("Montmor-K", (-9.1320, 7.3790e-10, 2.7474e-07, 0.0)),
+        ],
+    ),
+    solid_phase(
+        "Exchanger 1",
+        (-1.0, 0.1, 1.0, 0.0),
+        [phase("Na-site1", (-2.0, 0.01, 0.1, 0.0)), phase("K-site2", (-3.0, 0.001, 0.01, 0.0))],
+    ),
+]
+
+
+def solid_phases_section(*lines: str) -> Section[Eq6Data]:
+    """
+    Build a summary of solid phases, starting at index 100, from the lines after its header.
+
+    @param lines The lines of the section after its header
+
+    @return The section
+    """
+    header = Header[Eq6Data](pattern=SOLID_PHASES_HEADER)
+    section_lines = [header_text(SOLID_PHASES_HEADER), *lines]
+    return Section(header, 100, section_lines, header_text=SOLID_PHASES_HEADER, filename=None)
+
+
+## The lines of a summary of solid phases with every kind of phase, after its header
+SOLID_PHASE_TABLE = ["\n", SOLID_PHASE_COLUMNS, "\n", *PURE_PHASE_LINES, *SOLID_SOLUTION_LINES, *EXCHANGER_LINES]
+
+
+@pytest.mark.parametrize("trailing", [MASS_TABLE_LINES, ["\n", "\n"], []], ids=["mass-table", "blank", "section-end"])
+def test_read_solid_phases(trailing: list[str]) -> None:
+    """
+    Ensure that `read_solid_phases` reads pure phases, and solid solutions and exchangers with their end members.
+
+    The end members of an exchanger continue after the blank line between its sites. The table ends at the masses
+    created and destroyed, if they follow it, or at the end of the section.
+
+    @param trailing The lines after the table
+    """
+    assert read_solid_phases(solid_phases_section(*SOLID_PHASE_TABLE, *trailing)) == SOLID_PHASES
+
+
+def test_read_solid_phases_of_none_table() -> None:
+    """Ensure that `read_solid_phases` returns no phases if the table is `None` (format 1650)."""
+    section = solid_phases_section("\n", SOLID_PHASE_COLUMNS, "\n", " None\n", *MASS_TABLE_LINES)
+    assert read_solid_phases(section) == []
+
+
+def test_read_solid_phases_es() -> None:
+    """Ensure that `read_solid_phases_es` returns the phases of the summary of solid phases (ES)."""
+    output = read_solid_phases_es(solid_phases_section(*SOLID_PHASE_TABLE))
+    assert output == {"summary_of_solid_phases_es": SOLID_PHASES}
+
+
+def test_read_solid_phases_rejects_missing_column_header() -> None:
+    """Ensure that `read_solid_phases` raises a `ParserError`, located at the section's header, without a table."""
+    with pytest.raises(ParserError, match=re.escape("no solid phase data found at line 101")):
+        _ = read_solid_phases(solid_phases_section("\n", *PURE_PHASE_LINES))
+
+
+def test_read_solid_phases_rejects_end_member_without_phase() -> None:
+    """Ensure that `read_solid_phases` raises a `ParserError`, at its line, for an end member before any phase."""
+    lines = ["\n", SOLID_PHASE_COLUMNS, "\n", *SOLID_SOLUTION_LINES[2:]]
+    message = "end_member 'Beidellite-Ca' does not follow a solid phase at line 105"
+    with pytest.raises(ParserError, match=re.escape(message)):
+        _ = read_solid_phases(solid_phases_section(*lines))
+
+
+def test_read_solid_phases_rejects_unexpected_indentation() -> None:
+    """Ensure that `read_solid_phases` raises a `ParserError`, at its line, for a row indented as neither."""
+    lines = [*SOLID_PHASE_TABLE[:3], "  Diaspore   -7.2397   5.7587E-08   3.4545E-06   0.0000E+00\n"]
+    message = "expected a solid phase or end_member, got 'Diaspore   -7.2397   5.7587E-08   3.4545E-06   0.0000E+00'"
+    with pytest.raises(ParserError, match=re.escape(f"{message} at line 105")):
+        _ = read_solid_phases(solid_phases_section(*lines))
+
+
+@pytest.mark.parametrize("line", [0, 1], ids=["first", "second"])
+def test_read_solid_phases_rejects_short_rows(line: int) -> None:
+    """
+    Ensure that `read_solid_phases` raises a `ParserError`, at its line, for a row with too few values.
+
+    @param line The index of the row in `PURE_PHASE_LINES` that is short
+    """
+    rows = list(PURE_PHASE_LINES)
+    rows[line] = rows[line].rsplit(maxsplit=1)[0] + "\n"
+    with pytest.raises(ParserError, match=re.escape(f"expected 4 columns, got 3 at line {105 + line}")):
+        _ = read_solid_phases(solid_phases_section("\n", SOLID_PHASE_COLUMNS, "\n", *rows))
+
+
+def read_step_solid_phases(lines: list[str], header: str) -> list[SolidPhase] | None:
+    """
+    Read a summary of solid phases of a step of an EQ6 output independently of the parser.
+
+    Rows indented by one space are phases, and rows indented by three spaces are end members of the last phase.
+
+    @param lines  The lines of the step
+    @param header The text of the header of the summary
+
+    @return The phases, or `None` if the step does not print the summary
+    """
+    start = next((i for i, line in enumerate(lines) if line.strip() == header_text(header).strip()), None)
+    if start is None:
+        return None
+    groups: list[tuple[SimpleSolidPhase, list[SimpleSolidPhase]]] = []
+    for line in lines[start + 1 :]:
+        if "---" in line or line.strip().startswith("Mass, grams"):
+            break
+        if not line.strip() or line.strip() == "None" or line.strip().endswith("Volume, cm3"):
+            continue
+        name, *values = line.rsplit(maxsplit=4)
+        log_moles, moles, mass, volume = (float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values)
+        row = phase(name.strip(), (log_moles, moles, mass, volume))
+        if len(line) - len(line.lstrip()) == 1:
+            groups.append((row, []))
+        else:
+            groups[-1][1].append(row)
+    return [SolidPhase(**msgspec.structs.asdict(row), end_members=members or None) for row, members in groups]
+
+
+@pytest.mark.parametrize("output", OUTPUTS)
+def test_parse_eq6_reads_summary_of_solid_phases_es(output: str) -> None:
+    """
+    Ensure that `parse_eq6` reads the summary of solid phases (ES) of each step, and none for a step without it.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    for step, lines in step_lines(output):
+        expected = read_step_solid_phases(lines, SOLID_PHASES_HEADER)
+        phases = step.summary_of_solid_phases_es
+        if expected is None:
+            assert phases is None
+            continue
+        assert phases is not None
+        assert [(p.name, [m.name for m in p.end_members or []]) for p in phases] == [
+            (p.name, [m.name for m in p.end_members or []]) for p in expected
+        ]
+        for got, want in zip(phases, expected, strict=True):
+            for got_row, want_row in zip(
+                [got, *(got.end_members or [])], [want, *(want.end_members or [])], strict=True
+            ):
+                assert msgspec.structs.astuple(got_row)[1:5] == pytest.approx(
+                    msgspec.structs.astuple(want_row)[1:5], rel=1e-12
+                )
