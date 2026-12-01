@@ -1574,6 +1574,20 @@ class MorePreciseAqueousPhaseMasses(msgspec.Struct, frozen=True, kw_only=True, o
     solution_mass: float
 
 
+class AqueousSolutionChargeBalance(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """Aqueous solution charge balance."""
+
+    actual_charge_imbalance_eq: float
+    expected_charge_imbalance_eq: float
+    charge_discrepancy_eq: float
+    sigma_equivalents_eq: float
+    actual_charge_imbalance_eq_per_kg_sol: float
+    expected_charge_imbalance_eq_per_kg_sol: float
+    charge_discrepancy_eq_per_kg_sol: float
+    sigma_equivalents_eq_per_kg_sol: float
+    relative_charge_discrepancy: float
+
+
 class Eq6ConditionsData(TypedDict, closed=True, total=True):
     """Eq6 conditions data."""
 
@@ -1605,9 +1619,15 @@ class Eq6RedoxData(TypedDict, closed=True, total=True):
 
 
 class MorePreciseAqueousPhaseMassesData(TypedDict, closed=True, total=True):
-    """More precise aqueous phase masses."""
+    """More precise aqueous phase mass data."""
 
     more_precise_aqueous_phase_masses: ReadOnly[MorePreciseAqueousPhaseMasses]
+
+
+class AqueousSolutionChargeBalanceData(TypedDict, closed=True, total=True):
+    """Aqueous solution charge balance data."""
+
+    aqueous_solution_charge_balance: ReadOnly[AqueousSolutionChargeBalance]
 
 
 class Eq6Data(TypedDict, closed=True, total=False):
@@ -1629,6 +1649,7 @@ class Eq6Data(TypedDict, closed=True, total=False):
     hco3_co3_oh_alkalinity: ReadOnly[Alkalinity]
     extended_alkalinity: ReadOnly[Alkalinity]
     input_alkalinity: ReadOnly[Alkalinity]
+    aqueous_solution_charge_balance: ReadOnly[AqueousSolutionChargeBalance]
 
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
@@ -1650,6 +1671,7 @@ class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     hco3_co3_oh_alkalinity: Alkalinity | None = None
     extended_alkalinity: Alkalinity | None = None
     input_alkalinity: Alkalinity | None = None
+    aqueous_solution_charge_balance: AqueousSolutionChargeBalance | None = None
 
 
 CONDITION_PROPS = [
@@ -1790,6 +1812,42 @@ def read_more_precise_masses(section: Section[S]) -> MorePreciseAqueousPhaseMass
     }
 
 
+AQUEOUS_SOLUTION_CHARGE_BALANCE_PROPS = [
+    Property("actual_charge_imbalance_eq", "Actual Charge imbalance", units=["eq"]),
+    Property("expected_charge_imbalance_eq", "Expected Charge imbalance", units=["eq"]),
+    Property("charge_discrepancy_eq", "Charge discrepancy", units=["eq"]),
+    Property("sigma_equivalents_eq", "Sigma |equivalents|", units=["eq"]),
+    Property("actual_charge_imbalance_eq_per_kg_sol", "Actual Charge imbalance", units=["eq/kg.solu"]),
+    Property("expected_charge_imbalance_eq_per_kg_sol", "Expected Charge imbalance", units=["eq/kg.solu"]),
+    Property("charge_discrepancy_eq_per_kg_sol", "Charge discrepancy", units=["eq/kg.solu"]),
+    Property("sigma_equivalents_eq_per_kg_sol", "Sigma |equivalents|", units=["eq/kg.solu"]),
+    Property("relative_charge_discrepancy", "Relative charge discrepancy"),
+]
+
+
+def read_charge_balance(section: Section[S]) -> AqueousSolutionChargeBalanceData:
+    """Read aqueous solution charge balance."""
+    _, props = read_properties_block(section, 1, AQUEOUS_SOLUTION_CHARGE_BALANCE_PROPS)
+    missing_props = sorted({prop.key for prop in AQUEOUS_SOLUTION_CHARGE_BALANCE_PROPS} - set(props))
+    if missing_props:
+        msg = f"failed to find aqueous charge balance properties: {missing_props!r}"
+        raise ParserError(msg, section.filename, linenum=section.start + 1)
+
+    return {
+        "aqueous_solution_charge_balance": AqueousSolutionChargeBalance(
+            actual_charge_imbalance_eq=props["actual_charge_imbalance_eq"],
+            expected_charge_imbalance_eq=props["expected_charge_imbalance_eq"],
+            charge_discrepancy_eq=props["charge_discrepancy_eq"],
+            sigma_equivalents_eq=props["sigma_equivalents_eq"],
+            actual_charge_imbalance_eq_per_kg_sol=props["actual_charge_imbalance_eq_per_kg_sol"],
+            expected_charge_imbalance_eq_per_kg_sol=props["expected_charge_imbalance_eq_per_kg_sol"],
+            charge_discrepancy_eq_per_kg_sol=props["charge_discrepancy_eq_per_kg_sol"],
+            sigma_equivalents_eq_per_kg_sol=props["sigma_equivalents_eq_per_kg_sol"],
+            relative_charge_discrepancy=props["relative_charge_discrepancy"],
+        ),
+    }
+
+
 EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(pattern="_problem_statement_", handler=read_eq6_conditions),
     Header(pattern="Reactant Summary", handler=read_reactants),
@@ -1803,7 +1861,8 @@ EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(pattern="HCO3-CO3-OH Total Alkalinity", handler=read_hco3_co3_oh_alkalinity),
     Header(pattern="Extended Total Alkalinity", handler=read_extended_alkalinity),
     Header(pattern="Input Total Alkalinity", handler=read_input_alkalinity),
-    Header(pattern="Aqueous Solution Charge Balance", is_container=True),
+    Header(pattern="Aqueous Solution Charge Balance", handler=read_charge_balance),
+    Header(pattern="Distribution of Aqueous Solute Species", is_container=True),
     Header(pattern="Summary of Solid Phases (ES, Instantaneous Basis)", is_container=True),
     Header(pattern="_problem_summary_"),
 ]
