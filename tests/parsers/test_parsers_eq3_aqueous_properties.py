@@ -16,7 +16,7 @@ from eq36.parsers.parsers import (
     OxygenFugacity,
     Section,
     VolumetricProperties,
-    read_sensible_composition,
+    read_eq3_sensible_composition,
 )
 from tests.parsers.test_parsers_eq3 import (
     COMPOSITIONS,
@@ -112,15 +112,17 @@ def assert_values_match(value: object, expected: object) -> None:
 
 
 @pytest.mark.parametrize("density", [True, False], ids=["with-density", "without-density"])
-def test_read_sensible_composition_reads_aqueous_properties(density: bool) -> None:
+def test_read_eq3_sensible_composition_reads_aqueous_properties(density: bool) -> None:
     """
-    Ensure that `read_sensible_composition` reads the composition, the oxygen fugacity and the aqueous properties.
+    Ensure that `read_eq3_sensible_composition` reads the composition, the oxygen fugacity and the aqueous properties.
 
     The volumetric properties are read if the density is known, and are `None` otherwise.
 
     @param density Whether the density is known
     """
-    output = cast("dict[str, object]", read_sensible_composition(sensible_section(*properties_lines(density=density))))
+    output = cast(
+        "dict[str, object]", read_eq3_sensible_composition(sensible_section(*properties_lines(density=density)))
+    )
     assert set(output) == {"sensible_composition", "oxygen_fugacity", "aqueous_properties"}
     assert_elements_match(cast("list[Element]", output["sensible_composition"]), expected_elements(SENSIBLE, "density"))
     assert_values_match(output["oxygen_fugacity"], OXYGEN)
@@ -128,23 +130,23 @@ def test_read_sensible_composition_reads_aqueous_properties(density: bool) -> No
     assert_values_match(output["aqueous_properties"], expected)
 
 
-def test_read_sensible_composition_without_oxygen_fugacity() -> None:
-    """Ensure that `read_sensible_composition` reads the aqueous properties if the oxygen fugacity is not defined."""
+def test_read_eq3_sensible_composition_without_oxygen_fugacity() -> None:
+    """Ensure that `read_eq3_sensible_composition` reads the aqueous properties if oxygen fugacity is not defined."""
     lines = properties_lines(oxygen=UNDEFINED_OXYGEN_LINES)
-    output = cast("dict[str, object]", read_sensible_composition(sensible_section(*lines)))
+    output = cast("dict[str, object]", read_eq3_sensible_composition(sensible_section(*lines)))
     assert output["oxygen_fugacity"] is None
     aqueous = cast("AqueousProperties", output["aqueous_properties"])
     assert aqueous.activity_water == pytest.approx(0.98698)
     assert aqueous.volumetric_properties is not None
 
 
-def test_read_sensible_composition_ignores_abar() -> None:
-    """Ensure that `read_sensible_composition` skips the `Abar` and `A3bar` that `prtvpa` writes for the B-dot model."""
+def test_read_eq3_sensible_composition_ignores_abar() -> None:
+    """Ensure that `read_eq3_sensible_composition` skips the `Abar` and `A3bar` that `prtvpa` writes for B-dot."""
     abar = ["\n", "                               Abar = 4.1234\n", "                              A3bar = 70.123\n"]
     lines = properties_lines()
     index = lines.index("                       Solvent mass= 1000.0 g\n") - 1
     lines[index:index] = abar
-    output = cast("dict[str, object]", read_sensible_composition(sensible_section(*lines)))
+    output = cast("dict[str, object]", read_eq3_sensible_composition(sensible_section(*lines)))
     assert cast("AqueousProperties", output["aqueous_properties"]).solvent_mass == pytest.approx(1000.0)
 
 
@@ -153,15 +155,15 @@ def test_read_sensible_composition_ignores_abar() -> None:
     ["Activity of water", "Ionic strength (I)", "Total dissolved solutes (TDS)"],
     ids=["first", "middle", "last"],
 )
-def test_read_sensible_composition_rejects_missing_aqueous_property(name: str) -> None:
+def test_read_eq3_sensible_composition_rejects_missing_aqueous_property(name: str) -> None:
     """
-    Ensure that `read_sensible_composition` raises a `ParserError` if a property that is always written is missing.
+    Ensure that `read_eq3_sensible_composition` raises a `ParserError` if a property that is always written is missing.
 
     @param name The name of the missing property
     """
     lines = [line for line in properties_lines() if line.strip().partition("=")[0] != name]
     with pytest.raises(ParserError, match=r"failed to find aqueous properties: \['\w+'\] at line \d+"):
-        _ = read_sensible_composition(sensible_section(*lines))
+        _ = read_eq3_sensible_composition(sensible_section(*lines))
 
 
 @pytest.mark.parametrize(
@@ -169,9 +171,9 @@ def test_read_sensible_composition_rejects_missing_aqueous_property(name: str) -
     [VOLUME_LINES[1], DENSITY_LINES[0], DENSITY_LINES[4], DENSITY_LINES[7]],
     ids=["volume", "tds-mg-l", "density-g-l", "molality-over-molarity"],
 )
-def test_read_sensible_composition_rejects_partial_volumetric_properties(line: str) -> None:
+def test_read_eq3_sensible_composition_rejects_partial_volumetric_properties(line: str) -> None:
     """
-    Ensure that `read_sensible_composition` raises a `ParserError` if only some volumetric properties are written.
+    Ensure that `read_eq3_sensible_composition` raises a `ParserError` if only some volumetric properties are written.
 
     `prtvpa` writes them together, if the density is known, or not at all.
 
@@ -179,14 +181,14 @@ def test_read_sensible_composition_rejects_partial_volumetric_properties(line: s
     """
     lines = [entry for entry in properties_lines() if entry != line]
     with pytest.raises(ParserError, match=r"failed to find aqueous volumetric properties: \['\w+'\] at line \d+"):
-        _ = read_sensible_composition(sensible_section(*lines))
+        _ = read_eq3_sensible_composition(sensible_section(*lines))
 
 
-def test_read_sensible_composition_rejects_wrong_unit() -> None:
-    """Ensure that `read_sensible_composition` raises a `ParserError` at the line of a property in the wrong unit."""
+def test_read_eq3_sensible_composition_rejects_wrong_unit() -> None:
+    """Ensure `read_eq3_sensible_composition` raises a `ParserError` at the line of a property in the wrong unit."""
     lines = [line.replace("1000.0 g", "1000.0 kg") for line in properties_lines()]
     with pytest.raises(ParserError, match=re.escape("expected Solvent mass in ['g']")):
-        _ = read_sensible_composition(sensible_section(*lines))
+        _ = read_eq3_sensible_composition(sensible_section(*lines))
 
 
 ## The fields of `OxygenFugacity`, `AqueousProperties` and `VolumetricProperties` by the name and unit printed
@@ -274,16 +276,16 @@ def test_parse_eq3_reads_aqueous_properties(output: str) -> None:
     ],
     ids=["no-log", "misnamed-log"],
 )
-def test_read_sensible_composition_rejects_incomplete_oxygen_fugacity(oxygen: list[str]) -> None:
+def test_read_eq3_sensible_composition_rejects_incomplete_oxygen_fugacity(oxygen: list[str]) -> None:
     """
-    Ensure that `read_sensible_composition` raises a located `ParserError` if the oxygen fugacity lacks its logarithm.
+    Ensure `read_eq3_sensible_composition` raises a located `ParserError` if the oxygen fugacity lacks its logarithm.
 
     `prtvpa` writes the oxygen fugacity and its logarithm together.
 
     @param oxygen The lines of the oxygen fugacity
     """
     with pytest.raises(ParserError) as info:
-        _ = read_sensible_composition(sensible_section(*properties_lines(oxygen=oxygen)))
+        _ = read_eq3_sensible_composition(sensible_section(*properties_lines(oxygen=oxygen)))
     assert info.value.linenum is not None
 
 
@@ -292,9 +294,9 @@ def test_read_sensible_composition_rejects_incomplete_oxygen_fugacity(oxygen: li
     [[], OXYGEN_LINES[:2], [*OXYGEN_LINES[:2], OXYGEN_LINES[3]]],
     ids=["no-lines", "blank-lines-only", "log-only"],
 )
-def test_read_sensible_composition_rejects_missing_oxygen_fugacity(oxygen: list[str]) -> None:
+def test_read_eq3_sensible_composition_rejects_missing_oxygen_fugacity(oxygen: list[str]) -> None:
     """
-    Ensure that `read_sensible_composition` raises a located `ParserError` without a line for the oxygen fugacity.
+    Ensure that `read_eq3_sensible_composition` raises a located `ParserError` without a line for the oxygen fugacity.
 
     `prtvpa` always writes either the oxygen fugacity or that it is not defined, so the aqueous properties must not be
     silently dropped.
@@ -302,5 +304,5 @@ def test_read_sensible_composition_rejects_missing_oxygen_fugacity(oxygen: list[
     @param oxygen The lines in place of the oxygen fugacity
     """
     with pytest.raises(ParserError) as info:
-        _ = read_sensible_composition(sensible_section(*properties_lines(oxygen=oxygen)))
+        _ = read_eq3_sensible_composition(sensible_section(*properties_lines(oxygen=oxygen)))
     assert info.value.linenum is not None

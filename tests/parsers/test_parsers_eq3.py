@@ -28,10 +28,10 @@ from eq36.parsers.parsers import (
     parse_eq3,
     read_elemental_composition,
     read_elements_table,
+    read_eq3_sensible_composition,
     read_numerical_composition,
     read_ph,
     read_problem_statement,
-    read_sensible_composition,
 )
 from tests.parsers.test_parsers import ERROR_LINES, ERROR_MESSAGE, split
 
@@ -571,7 +571,7 @@ COMPOSITIONS = {
             "sensible_composition",
             "Sensible Composition of the Aqueous Solution",
             "Species",
-            read_sensible_composition,
+            read_eq3_sensible_composition,
             ("Al+++", "Cl-", "O2(aq)"),
         ),
     ]
@@ -914,7 +914,7 @@ def test_read_elements_table_rejects_header_past_stop() -> None:
 
 def read_composition_table(lines: list[str], composition: Composition) -> list[Element]:
     """
-    Read a composition table of an EQ3 output independently of the parser.
+    Read a composition table of an EQ3 or EQ6 output independently of the parser.
 
     @param lines       The lines of the output
     @param composition The composition

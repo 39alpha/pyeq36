@@ -23,7 +23,14 @@ from eq36.parsers.parsers import (
     read_reactants,
 )
 from tests.parsers.test_parsers import XI_PREFIX
-from tests.parsers.test_parsers_eq3 import DATA_DIR, problem_lines, read_lines
+from tests.parsers.test_parsers_eq3 import (
+    COMPOSITIONS,
+    DATA_DIR,
+    assert_elements_match,
+    problem_lines,
+    read_composition_table,
+    read_lines,
+)
 
 ## The EQ6 output files, relative to `DATA_DIR`
 OUTPUTS = sorted(path.relative_to(DATA_DIR).as_posix() for path in DATA_DIR.rglob("*.6o"))
@@ -445,3 +452,29 @@ def test_parse_eq6_reads_reactants(output: str) -> None:
             got_masses = {"reactant_mass_remaining": step.reactant_mass_remaining}
             got_masses["reactant_mass_destroyed"] = step.reactant_mass_destroyed
             assert got_masses == pytest.approx(masses, rel=1e-12)
+
+
+@pytest.mark.parametrize("key", list(COMPOSITIONS))
+@pytest.mark.parametrize("output", OUTPUTS)
+def test_parse_eq6_reads_compositions(output: str, key: str) -> None:
+    """
+    Ensure that `parse_eq6` reads the elemental, numerical and sensible compositions of each step.
+
+    A step that does not print a composition, e.g. a flow-through print after a discontinuity, has none.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    @param key    The key of the composition
+    """
+    composition = COMPOSITIONS[key]
+    lines = read_lines(output)
+    for problem, chunk in zip(parse_eq6(DATA_DIR / output).problems, problem_lines(lines), strict=True):
+        starts = step_starts(chunk)
+        for step, start, end in zip(problem.steps, starts, [*starts[1:], len(chunk)], strict=True):
+            if isinstance(step, ReportedError):
+                continue
+            step_lines = chunk[start:end]
+            elements = getattr(step, key)
+            if not any(f"--- {composition.header} ---" in line for line in step_lines):
+                assert elements is None
+                continue
+            assert_elements_match(elements, read_composition_table(step_lines, composition))

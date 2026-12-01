@@ -357,7 +357,7 @@ class NumericalCompositionData(TypedDict, closed=True, total=True):
     numerical_composition: ReadOnly[list[Element]]
 
 
-class SensibleCompositionData(TypedDict, closed=True, total=True):
+class Eq3SensibleCompositionData(TypedDict, closed=True, total=True):
     """Sensible composition data."""
 
     sensible_composition: ReadOnly[list[Element]]
@@ -842,7 +842,7 @@ VOLUMETRIC_PROPS: list[Property] = [
 ]
 
 
-def read_sensible_composition(section: Section[S]) -> SensibleCompositionData:
+def read_eq3_sensible_composition(section: Section[S]) -> Eq3SensibleCompositionData:
     """Read sensible composition."""
     end_elements, elements = read_elements_table(section)
 
@@ -1490,7 +1490,7 @@ EQ3_HEADERS: list[Header[Eq3Data]] = [
     Header(pattern="_problem_statement_", is_container=True, handler=read_problem_statement),
     Header(pattern="Elemental Composition of the Aqueous Solution", handler=read_elemental_composition),
     Header(pattern="Numerical Composition of the Aqueous Solution", handler=read_numerical_composition),
-    Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_sensible_composition),
+    Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_eq3_sensible_composition),
     Header(pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"], handler=read_ph),
     Header(pattern="HCO3-CO3-OH Total Alkalinity", handler=read_hco3_co3_oh_alkalinity),
     Header(pattern="Extended Total Alkalinity", handler=read_extended_alkalinity),
@@ -1577,6 +1577,12 @@ class ReactantData(TypedDict, closed=True, total=True):
     reactant_mass_destroyed: ReadOnly[float]
 
 
+class Eq6SensibleCompositionData(TypedDict, closed=True, total=True):
+    """Sensible composition data."""
+
+    sensible_composition: ReadOnly[list[Element]]
+
+
 class Eq6Data(TypedDict, closed=True, total=False):
     """The raw data read while parsing Eq3 output."""
 
@@ -1584,6 +1590,9 @@ class Eq6Data(TypedDict, closed=True, total=False):
     reactants: ReadOnly[list[Reactant]]
     reactant_mass_remaining: ReadOnly[float]
     reactant_mass_destroyed: ReadOnly[float]
+    elemental_composition: ReadOnly[list[Element]]
+    numerical_composition: ReadOnly[list[Element]]
+    sensible_composition: ReadOnly[list[Element]]
 
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
@@ -1593,6 +1602,9 @@ class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     reactants: list[Reactant] | None = None
     reactant_mass_remaining: float | None = None
     reactant_mass_destroyed: float | None = None
+    elemental_composition: list[Element] | None = None
+    numerical_composition: list[Element] | None = None
+    sensible_composition: list[Element] | None = None
 
 
 CONDITION_PROPS = [
@@ -1689,10 +1701,19 @@ def read_reactants(section: Section[S]) -> ReactantData:
     }
 
 
+def read_eq6_sensible_composition(section: Section[S]) -> Eq6SensibleCompositionData:
+    """Read sensible compositions."""
+    _, elements = read_elements_table(section)
+    return {"sensible_composition": elements}
+
+
 EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(pattern="_problem_statement_", handler=read_eq6_conditions),
     Header(pattern="Reactant Summary", handler=read_reactants),
-    Header(pattern="Elemental Composition of the Aqueous Solution", is_container=True),
+    Header(pattern="Elemental Composition of the Aqueous Solution", handler=read_elemental_composition),
+    Header(pattern="Numerical Composition of the Aqueous Solution", handler=read_numerical_composition),
+    Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_eq6_sensible_composition),
+    Header(pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"], is_container=True),
     Header(pattern="Summary of Solid Phases (ES, Instantaneous Basis)", is_container=True),
     Header(pattern="_problem_summary_"),
 ]
