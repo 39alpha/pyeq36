@@ -605,7 +605,7 @@ def read_table_block(
         raise ParserError(msg, section.filename, linenum=section.start + 1)
 
     if section.lines[start].strip().startswith(empty_sentinels):
-        return start, table
+        return start + 1, table
 
     for i in range(start, stop):
         line = section.lines[i].strip()
@@ -631,13 +631,13 @@ def read_basic_table(
     header_suffix: str,
     columns: list[str],
     empty_sentinels: tuple[str, ...] = (),
-) -> tuple[int, Table]:
+) -> tuple[int, int, Table]:
     """Read a basic table."""
     for i, line in enumerate(section.lines):
         if line.strip().endswith(header_suffix):
             table_start = block_begin(section.lines, i + 1)
-            _, table = read_table_block(section, table_start, columns, empty_sentinels=empty_sentinels)
-            return table_start, table
+            table_stop, table = read_table_block(section, table_start, columns, empty_sentinels=empty_sentinels)
+            return table_start, table_stop, table
 
     msg = "no table entries found"
     raise ParserError(msg, section.filename, linenum=section.start + 1)
@@ -1051,7 +1051,7 @@ def read_electrical_balance_totals(section: Section[S]) -> ElectricalBalanceData
 
 def read_aqueous_species(section: Section[S]) -> AqueousSpeciesData:
     """Read aqueous species."""
-    _, table = read_basic_table(
+    _, _, table = read_basic_table(
         section,
         header_suffix="Log Activity",
         columns=["molality", "log_molality", "log_gamma", "log_activity"],
@@ -1074,7 +1074,7 @@ def read_aqueous_species(section: Section[S]) -> AqueousSpeciesData:
 
 def read_mean_ionic_props_table(section: Section[S]) -> list[IonicProperty]:
     """Read mean ionic properties species."""
-    table_start, table = read_basic_table(
+    table_start, _, table = read_basic_table(
         section,
         header_suffix="gamma(+/-)",
         columns=["log_activity", "log_molality", "log_gamma", "gamma"],
@@ -1103,7 +1103,7 @@ def read_mean_ionic_properties(section: Section[S]) -> MeanIonicPropertiesData:
 
 def read_redox_reactions(section: Section[S]) -> RedoxReactionsData:
     """Read readox reactions."""
-    table_start, table = read_basic_table(
+    table_start, _, table = read_basic_table(
         section,
         header_suffix="Ah, kcal",
         columns=["Eh", "pe", "log_fo2", "Ah"],
@@ -1122,7 +1122,7 @@ def read_redox_reactions(section: Section[S]) -> RedoxReactionsData:
 
 def read_unfixed_reactions(section: Section[S]) -> UnfixedReactionsData:
     """Read reactions that are not fixed at equilibrium.."""
-    table_start, table = read_basic_table(
+    table_start, _, table = read_basic_table(
         section,
         header_suffix="Affinity, kcal",
         columns=["log_qk", "affinity"],
@@ -1265,7 +1265,7 @@ def read_solid_solution_saturations(section: Section[S]) -> SolidSolutionSaturat
 
 def read_fugacities(section: Section[S]) -> FugacityData:
     """Read the fugacities of gases."""
-    _, table = read_basic_table(
+    _, _, table = read_basic_table(
         section,
         header_suffix="Fugacity",
         columns=["log_fugacity", "fugacity"],
@@ -1553,22 +1553,46 @@ class Eq6Conditions(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
     time: Timepoint | None = None
 
 
+class Reactant(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """A reactant."""
+
+    name: str
+    moles: float
+    delta_moles: float
+    mass: float
+    delta_mass: float
+
+
 class Eq6ConditionsData(TypedDict, closed=True, total=True):
     """Eq6 conditions data."""
 
     conditions: ReadOnly[Eq6Conditions]
 
 
+class ReactantData(TypedDict, closed=True, total=True):
+    """Reactant data."""
+
+    reactants: ReadOnly[list[Reactant]]
+    reactant_mass_remaining: ReadOnly[float]
+    reactant_mass_destroyed: ReadOnly[float]
+
+
 class Eq6Data(TypedDict, closed=True, total=False):
     """The raw data read while parsing Eq3 output."""
 
     conditions: ReadOnly[Eq6Conditions]
+    reactants: ReadOnly[list[Reactant]]
+    reactant_mass_remaining: ReadOnly[float]
+    reactant_mass_destroyed: ReadOnly[float]
 
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
     """The output of Eq3."""
 
     conditions: Eq6Conditions
+    reactants: list[Reactant] | None = None
+    reactant_mass_remaining: float | None = None
+    reactant_mass_destroyed: float | None = None
 
 
 CONDITION_PROPS = [
@@ -1624,9 +1648,51 @@ def read_eq6_conditions(section: Section[S]) -> Eq6ConditionsData:
     }
 
 
+REACTANT_MASS_CHANGE_PROPS = [
+    Property("reactant_mass_remaining", "Mass remaining", ["g", "grams"]),
+    Property("reactant_mass_destroyed", "Mass destroyed", ["g", "grams"]),
+]
+
+
+def read_reactants(section: Section[S]) -> ReactantData:
+    """Read reactants data."""
+    _, table_stop, table = read_basic_table(
+        section,
+        header_suffix="Delta mass, g",
+        columns=["moles", "delta_moles", "mass", "delta_mass"],
+        empty_sentinels=("None",),
+    )
+
+    if not table:
+        return {"reactants": [], "reactant_mass_remaining": 0.0, "reactant_mass_destroyed": 0.0}
+
+    _, mass_change_props = read_properties_block(section, table_stop + 1, REACTANT_MASS_CHANGE_PROPS)
+
+    missing_props = sorted({prop.key for prop in REACTANT_MASS_CHANGE_PROPS} - set(mass_change_props))
+    if missing_props:
+        msg = f"failed to find mass change properties: {missing_props!r}"
+        raise ParserError(msg, section.filename, linenum=section.start + table_stop + 1)
+
+    return {
+        "reactants": [
+            Reactant(
+                name=name,
+                moles=props["moles"],
+                delta_moles=props["delta_moles"],
+                mass=props["mass"],
+                delta_mass=props["delta_mass"],
+            )
+            for name, props in table
+        ],
+        "reactant_mass_remaining": mass_change_props["reactant_mass_remaining"],
+        "reactant_mass_destroyed": mass_change_props["reactant_mass_destroyed"],
+    }
+
+
 EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(pattern="_problem_statement_", handler=read_eq6_conditions),
-    Header(pattern="Reactant Summary", is_container=True),
+    Header(pattern="Reactant Summary", handler=read_reactants),
+    Header(pattern="Elemental Composition of the Aqueous Solution", is_container=True),
     Header(pattern="Summary of Solid Phases (ES, Instantaneous Basis)", is_container=True),
     Header(pattern="_problem_summary_"),
 ]

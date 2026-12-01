@@ -196,13 +196,13 @@ def test_read_table_block_rejects_no_rows(start: int, stop: int | None) -> None:
 )
 def test_read_table_block_of_empty_sentinel(line: str) -> None:
     """
-    Ensure that `read_table_block` returns an empty table, ending where it starts, if the first line is a sentinel.
+    Ensure that `read_table_block` returns an empty table, ending after the sentinel, if the first line is a sentinel.
 
     @param line The first line of the table
     """
     lines = [*TABLE[:2], line, "\n"]
     sentinels = ("None", "Species with molalities")
-    assert read_table_block(section_of(lines), 2, ["a", "b"], empty_sentinels=sentinels) == (2, [])
+    assert read_table_block(section_of(lines), 2, ["a", "b"], empty_sentinels=sentinels) == (3, [])
 
 
 def test_read_table_block_reads_sentinel_after_first_row() -> None:
@@ -280,25 +280,28 @@ def test_read_basic_table() -> None:
     """
     Ensure that `read_basic_table` reads the table after the first line ending in `header_suffix`.
 
-    The blank lines after the column header are skipped, and it returns the index of the first row with the table.
+    The blank lines after the column header are skipped, and it returns the index of the first row and the index one
+    past the last row with the table.
     """
-    start, table = read_basic_table(section_of(HEADED_TABLE), header_suffix="b", columns=["a", "b"])
+    start, stop, table = read_basic_table(section_of(HEADED_TABLE), header_suffix="b", columns=["a", "b"])
     assert start == 3
+    assert stop == 6
     assert [name for name, _ in table] == ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]
 
 
 def test_read_basic_table_reads_first_table() -> None:
     """Ensure that `read_basic_table` reads only the table after the first matching column header."""
     lines = [*HEADED_TABLE[:6], "\n", HEADED_TABLE[1], "\n", " Na+                       5.0  6.0\n", "\n"]
-    _, table = read_basic_table(section_of(lines), header_suffix="b", columns=["a", "b"])
+    _, _, table = read_basic_table(section_of(lines), header_suffix="b", columns=["a", "b"])
     assert [name for name, _ in table] == ["H+", "Fe+++", "Aqueous H2SO4, 0.1 N"]
 
 
 def test_read_basic_table_of_empty_sentinel() -> None:
-    """Ensure that `read_basic_table` passes `empty_sentinels` on, returning an empty table at the first row's index."""
+    """Ensure that `read_basic_table` passes `empty_sentinels` on, returning an empty table ending past the sentinel."""
     lines = [*HEADED_TABLE[:3], " None\n", "\n"]
     assert read_basic_table(section_of(lines), header_suffix="b", columns=["a", "b"], empty_sentinels=("None",)) == (
         3,
+        4,
         [],
     )
 
