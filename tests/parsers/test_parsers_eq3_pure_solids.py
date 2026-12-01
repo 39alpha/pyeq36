@@ -14,9 +14,15 @@ from eq36.parsers.parsers import (
     PhaseSaturation,
     SaturationState,
     Section,
-    read_pure_solids_saturations,
+    read_pure_solid_saturations,
 )
-from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.common import (
+    assert_saturation_states_match,
+    header_text,
+    problem_lines,
+    read_lines,
+    read_saturation_states_table,
+)
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 ## The header of the saturation states of pure solids
@@ -71,46 +77,27 @@ def solids_section(*lines: str) -> Section[Eq3Data]:
     )
 
 
-def assert_solids_match(solids: list[PhaseSaturation], expected: list[PhaseSaturation]) -> None:
-    """
-    Assert that saturation states match the expected states, in order, to a relative tolerance of `1e-12`.
-
-    NaN matches NaN.
-
-    @param solids   The saturation states
-    @param expected The expected saturation states
-    """
-    assert [(solid.name, solid.saturation_state) for solid in solids] == [
-        (solid.name, solid.saturation_state) for solid in expected
-    ]
-    for solid, expected_solid in zip(solids, expected, strict=True):
-        for field in ("log_qk", "affinity"):
-            value = getattr(solid, field)
-            assert type(value) is float, (solid.name, field)
-            assert value == pytest.approx(getattr(expected_solid, field), rel=1e-12, nan_ok=True), (solid.name, field)
-
-
 @pytest.mark.parametrize("trailing", [NOTE_LINES, ["\n"], []], ids=["with-note", "all-listed", "at-section-end"])
 def test_read_pure_solids_saturations(trailing: list[str]) -> None:
     """
-    Ensure that `read_pure_solids_saturations` reads each phase, in the order printed, with its saturation state.
+    Ensure that `read_pure_solid_saturations` reads each phase, in the order printed, with its saturation state.
 
     @param trailing The lines that follow the table
     """
-    output = read_pure_solids_saturations(solids_section(*COLUMN_LINES, *ROW_LINES, *trailing))
-    assert list(output) == ["pure_solids_saturation_states"]
-    assert_solids_match(output.get("pure_solids_saturation_states"), SOLIDS)
+    output = read_pure_solid_saturations(solids_section(*COLUMN_LINES, *ROW_LINES, *trailing))
+    assert list(output) == ["pure_solid_saturation_states"]
+    assert_saturation_states_match(output.get("pure_solid_saturation_states"), SOLIDS)
 
 
 @pytest.mark.parametrize("trailing", [NOTE_LINES, ["\n"], []], ids=["with-note", "all-listed", "at-section-end"])
 def test_read_pure_solids_saturations_of_none(trailing: list[str]) -> None:
     """
-    Ensure that `read_pure_solids_saturations` reads no phases, under its own key, if the table is `None`.
+    Ensure that `read_pure_solid_saturations` reads no phases, under its own key, if the table is `None`.
 
     @param trailing The lines that follow the table
     """
     section = solids_section(*COLUMN_LINES, NONE_LINE, *trailing)
-    assert read_pure_solids_saturations(section) == {"pure_solids_saturation_states": []}
+    assert read_pure_solid_saturations(section) == {"pure_solid_saturation_states": []}
 
 
 @pytest.mark.parametrize(
@@ -120,46 +107,46 @@ def test_read_pure_solids_saturations_of_none(trailing: list[str]) -> None:
 )
 def test_read_pure_solids_saturations_without_table(lines: list[str]) -> None:
     """
-    Ensure that `read_pure_solids_saturations` raises a `ParserError` at the header if there are no rows.
+    Ensure that `read_pure_solid_saturations` raises a `ParserError` at the header if there are no rows.
 
     This includes a section that ends at, or in blank lines after, the column header.
 
     @param lines The lines of the section after its header
     """
     with pytest.raises(ParserError, match=re.escape("no saturation states found at line 101")):
-        _ = read_pure_solids_saturations(solids_section(*lines))
+        _ = read_pure_solid_saturations(solids_section(*lines))
 
 
 @pytest.mark.parametrize("blanks", [0, 1, 3], ids=["no-blank-line", "one-blank-line", "three-blank-lines"])
 def test_read_pure_solids_saturations_skips_blank_lines_after_column_header(blanks: int) -> None:
     """
-    Ensure that `read_pure_solids_saturations` reads every row, or `None`, whatever the blank lines after the header.
+    Ensure that `read_pure_solid_saturations` reads every row, or `None`, whatever the blank lines after the header.
 
     @param blanks The number of blank lines between the column header and the first row
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
-    output = read_pure_solids_saturations(solids_section(*head, *ROW_LINES, *NOTE_LINES))
-    assert_solids_match(output.get("pure_solids_saturation_states"), SOLIDS)
-    assert read_pure_solids_saturations(solids_section(*head, NONE_LINE, *NOTE_LINES)) == {
-        "pure_solids_saturation_states": []
+    output = read_pure_solid_saturations(solids_section(*head, *ROW_LINES, *NOTE_LINES))
+    assert_saturation_states_match(output.get("pure_solid_saturation_states"), SOLIDS)
+    assert read_pure_solid_saturations(solids_section(*head, NONE_LINE, *NOTE_LINES)) == {
+        "pure_solid_saturation_states": []
     }
 
 
 @pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])
 def test_read_pure_solids_saturations_of_cut_off_note(blanks: int) -> None:
     """
-    Ensure that `read_pure_solids_saturations` reads no phases, as for `None`, if the cut-off note follows the header.
+    Ensure that `read_pure_solid_saturations` reads no phases, as for `None`, if the cut-off note follows the header.
 
     @param blanks The number of blank lines between the column header and the note
     """
     lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *NOTE_LINES[1:]]
-    assert read_pure_solids_saturations(solids_section(*lines)) == {"pure_solids_saturation_states": []}
+    assert read_pure_solid_saturations(solids_section(*lines)) == {"pure_solid_saturation_states": []}
 
 
 @pytest.mark.parametrize("row", range(len(ROW_LINES)))
 def test_read_pure_solids_saturations_rejects_short_row(row: int) -> None:
     """
-    Ensure that `read_pure_solids_saturations` raises a `ParserError` at the line of a row with too few values.
+    Ensure that `read_pure_solid_saturations` raises a `ParserError` at the line of a row with too few values.
 
     The status of a row, if any, is not counted as a column.
 
@@ -172,39 +159,7 @@ def test_read_pure_solids_saturations_rejects_short_row(row: int) -> None:
     else:
         lines[row] = lines[row].rsplit(maxsplit=1)[0] + "\n"
     with pytest.raises(ParserError, match=re.escape(f"expected 2 columns, got 1 at line {105 + row}")):
-        _ = read_pure_solids_saturations(solids_section(*COLUMN_LINES, *lines, *NOTE_LINES))
-
-
-## The saturation state of each status printed after a row
-STATUSES = {"SATD": SaturationState.SATURATED, "SSATD": SaturationState.SUPERSATURATED}
-
-
-def read_solids_table(lines: list[str]) -> list[PhaseSaturation] | None:
-    """
-    Read the saturation states of pure solids of an EQ3 output independently of the parser.
-
-    An overflowed value is read as NaN.
-
-    @param lines The lines of the output
-
-    @return The saturation states, in the order printed, or `None` if the section is absent
-    """
-    header = header_text(SOLIDS_HEADER).strip()
-    start = next((i for i, line in enumerate(lines) if line.strip() == header), None)
-    if start is None:
-        return None
-    solids: list[PhaseSaturation] = []
-    for line in lines[start + 4 :]:
-        if not line.strip() or line.strip() == "None":
-            break
-        tokens = line.split()
-        state = STATUSES.get(tokens[-1], SaturationState.UNDERSATURATED)
-        if tokens[-1] in STATUSES:
-            tokens = tokens[:-1]
-        name, log_qk, affinity = tokens
-        qk, affinity_value = (float("nan") if "*" in value else float(value) for value in (log_qk, affinity))
-        solids.append(PhaseSaturation(name=name, log_qk=qk, affinity=affinity_value, saturation_state=state))
-    return solids
+        _ = read_pure_solid_saturations(solids_section(*COLUMN_LINES, *lines, *NOTE_LINES))
 
 
 @pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
@@ -215,8 +170,8 @@ def test_parse_eq3_reads_pure_solids(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
-        expected = read_solids_table(lines)
+        expected = read_saturation_states_table(lines, SOLIDS_HEADER)
         if expected is None:
-            assert parsed.pure_solids_saturation_states is None
+            assert parsed.pure_solid_saturation_states is None
         else:
-            assert_solids_match(cast("list[PhaseSaturation]", parsed.pure_solids_saturation_states), expected)
+            assert_saturation_states_match(cast("list[PhaseSaturation]", parsed.pure_solid_saturation_states), expected)

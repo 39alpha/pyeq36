@@ -404,13 +404,13 @@ class UnfixedReactionsData(TypedDict, closed=True, total=True):
 class PureSolidSaturationStatesData(TypedDict, closed=True, total=True):
     """Pure solid saturation data."""
 
-    pure_solids_saturation_states: ReadOnly[list[PhaseSaturation]]
+    pure_solid_saturation_states: ReadOnly[list[PhaseSaturation]]
 
 
 class PureLiquidSaturationStatesData(TypedDict, closed=True, total=True):
     """Pure liquid saturation data."""
 
-    pure_liquids_saturation_states: ReadOnly[list[PhaseSaturation]]
+    pure_liquid_saturation_states: ReadOnly[list[PhaseSaturation]]
 
 
 class GenericIonExchangerSaturationStatesData(TypedDict, closed=True, total=True):
@@ -452,8 +452,8 @@ class Eq3Data(TypedDict, closed=True, total=False):
     mean_ionic_props: ReadOnly[list[IonicProperty]]
     redox_reactions: ReadOnly[list[RedoxReaction]]
     unfixed_reactions: ReadOnly[list[UnfixedReaction]]
-    pure_solids_saturation_states: ReadOnly[list[PhaseSaturation]]
-    pure_liquids_saturation_states: ReadOnly[list[PhaseSaturation]]
+    pure_solid_saturation_states: ReadOnly[list[PhaseSaturation]]
+    pure_liquid_saturation_states: ReadOnly[list[PhaseSaturation]]
     generic_ion_exchanger_saturation_states: ReadOnly[list[PhaseSaturation]]
     hypothetical_solid_solution_saturation_states: ReadOnly[list[SolidSolutionSaturation]]
     fugacities: ReadOnly[list[Fugacity]]
@@ -480,8 +480,8 @@ class Eq3Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     input_alkalinity: Alkalinity | None = None
     stoichiometric_mean_ionic_props: list[IonicProperty] | None = None
     mean_ionic_props: list[IonicProperty] | None = None
-    pure_solids_saturation_states: list[PhaseSaturation] | None = None
-    pure_liquids_saturation_states: list[PhaseSaturation] | None = None
+    pure_solid_saturation_states: list[PhaseSaturation] | None = None
+    pure_liquid_saturation_states: list[PhaseSaturation] | None = None
     generic_ion_exchanger_saturation_states: list[PhaseSaturation] | None = None
     hypothetical_solid_solution_saturation_states: list[SolidSolutionSaturation] | None = None
     fugacities: list[Fugacity] | None = None
@@ -1118,14 +1118,14 @@ def read_unfixed_reactions(section: Section[S]) -> UnfixedReactionsData:
     return {"unfixed_reactions": reactions}
 
 
-def read_pure_solids_saturations(section: Section[S]) -> PureSolidSaturationStatesData:
+def read_pure_solid_saturations(section: Section[S]) -> PureSolidSaturationStatesData:
     """Read the saturation states of pure solids."""
-    return {"pure_solids_saturation_states": read_saturation_table(section)}
+    return {"pure_solid_saturation_states": read_saturation_table(section)}
 
 
-def read_pure_liquids(section: Section[S]) -> PureLiquidSaturationStatesData:
+def read_pure_liquid_saturations(section: Section[S]) -> PureLiquidSaturationStatesData:
     """Read the saturation states of pure liquids."""
-    return {"pure_liquids_saturation_states": read_saturation_table(section)}
+    return {"pure_liquid_saturation_states": read_saturation_table(section)}
 
 
 def read_ion_exchanger_saturations(section: Section[S]) -> GenericIonExchangerSaturationStatesData:
@@ -1476,8 +1476,8 @@ EQ3_HEADERS: list[Header[Eq3Data]] = [
     Header(pattern=re.compile(r"(Major )?Species by Contribution to Aqueous Mass Balances")),
     Header(pattern="Aqueous Redox Reactions", handler=read_redox_reactions),
     Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium", handler=read_unfixed_reactions),
-    Header(pattern="Saturation States of Pure Solids", handler=read_pure_solids_saturations),
-    Header(pattern="Saturation States of Pure Liquids", handler=read_pure_liquids),
+    Header(pattern="Saturation States of Pure Solids", handler=read_pure_solid_saturations),
+    Header(pattern="Saturation States of Pure Liquids", handler=read_pure_liquid_saturations),
     Header(pattern="Saturation States of Solid Solutions"),
     Header(pattern="Saturation States of Generic Ion Exchangers", handler=read_ion_exchanger_saturations),
     Header(pattern="Summary of Saturated and Supersaturated Phases"),
@@ -1622,7 +1622,7 @@ class SummaryOfSolidPhasesESPRSData(TypedDict, closed=True, total=True):
 
 
 class GrandSummaryOfSolidPhasesData(TypedDict, closed=True, total=True):
-    """Grand sumary of solid phases."""
+    """Grand summary of solid phases."""
 
     grand_summary_of_solid_phases: ReadOnly[list[SolidPhase]]
 
@@ -1654,6 +1654,10 @@ class Eq6Data(TypedDict, closed=True, total=False):
     summary_of_solid_phases_es: ReadOnly[list[SolidPhase]]
     summary_of_solid_phases_es_prs: ReadOnly[list[SolidPhase]]
     grand_summary_of_solid_phases: ReadOnly[list[SolidPhase]]
+    unfixed_reactions: ReadOnly[list[UnfixedReaction]]
+    pure_solid_saturation_states: ReadOnly[list[PhaseSaturation]]
+    pure_liquid_saturation_states: ReadOnly[list[PhaseSaturation]]
+    generic_ion_exchanger_saturation_states: ReadOnly[list[PhaseSaturation]]
 
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
@@ -1683,6 +1687,10 @@ class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     summary_of_solid_phases_es: list[SolidPhase] | None = None
     summary_of_solid_phases_es_prs: list[SolidPhase] | None = None
     grand_summary_of_solid_phases: list[SolidPhase] | None = None
+    unfixed_reactions: list[UnfixedReaction] | None = None
+    pure_solid_saturation_states: list[PhaseSaturation] | None = None
+    pure_liquid_saturation_states: list[PhaseSaturation] | None = None
+    generic_ion_exchanger_saturation_states: list[PhaseSaturation] | None = None
 
 
 CONDITION_PROPS = [
@@ -2009,11 +2017,19 @@ EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(
         pattern="Grand Summary of Solid Phases (ES + PRS + Reactants)", handler=read_grand_summary, is_container=True
     ),
-    Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium", is_container=True),
-    Header(pattern="Saturation States of Pure Solids", is_container=True),
-    Header(pattern="Saturation States of Pure Liquids", is_container=True),
+    Header(
+        pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium",
+        handler=read_unfixed_reactions,
+        is_container=True,
+    ),
+    Header(pattern="Saturation States of Pure Solids", handler=read_pure_solid_saturations, is_container=True),
+    Header(pattern="Saturation States of Pure Liquids", handler=read_pure_liquid_saturations, is_container=True),
     Header(pattern="Saturation States of Solid Solutions", is_container=True),
-    Header(pattern="Saturation States of Generic Ion Exchangers", is_container=True),
+    Header(
+        pattern="Saturation States of Generic Ion Exchangers",
+        handler=read_ion_exchanger_saturations,
+        is_container=True,
+    ),
     Header(pattern="Summary of Saturated and Supersaturated Phases", is_container=True),
     Header(pattern="Solid Solution Product Phases", is_container=True),
     Header(pattern="Generic Ion Exchange Phases", is_container=True),

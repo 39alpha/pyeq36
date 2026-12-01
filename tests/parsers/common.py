@@ -17,9 +17,12 @@ from eq36.parsers.parsers import (
     Header,
     IonicProperty,
     OxygenFugacity,
+    PhaseSaturation,
     RedoxProperties,
     RedoxReaction,
+    SaturationState,
     Section,
+    UnfixedReaction,
     VolumetricProperties,
     split_sections,
 )
@@ -716,3 +719,111 @@ def read_redox_table(lines: list[str]) -> list[RedoxReaction]:
         eh, pe, log_fo2, ah = (float(value) for value in values)
         reactions.append(RedoxReaction(couple=couple, Eh=eh, pe=pe, log_fo2=log_fo2, Ah=ah))
     return reactions
+
+
+## The saturation states other than undersaturated, by the status that marks them
+STATUSES = {"SATD": SaturationState.SATURATED, "SSATD": SaturationState.SUPERSATURATED}
+
+## The headers of the tables of saturation states, by the key of the table in the output
+SATURATION_HEADERS = {
+    "pure_solid_saturation_states": "Saturation States of Pure Solids",
+    "pure_liquid_saturation_states": "Saturation States of Pure Liquids",
+    "generic_ion_exchanger_saturation_states": "Saturation States of Generic Ion Exchangers",
+}
+
+
+def read_saturation_states_table(lines: list[str], header: str) -> list[PhaseSaturation] | None:
+    """
+    Read a table of saturation states of an EQ3 or EQ6 output independently of the parser.
+
+    Names may contain spaces, and an overflowed value is read as NaN. The table ends at a blank line, `None` or the note
+    that phases with low affinities are not listed.
+
+    @param lines  The lines of the output
+    @param header The text of the header of the table
+
+    @return The saturation states, in the order printed, or `None` if the section is absent
+    """
+    text = header_text(header).strip()
+    start = next((i for i, line in enumerate(lines) if line.strip() == text), None)
+    if start is None:
+        return None
+    states: list[PhaseSaturation] = []
+    for line in lines[start + 4 :]:
+        if not line.strip() or line.strip() == "None" or line.strip().startswith("Phases with affinities"):
+            break
+        tokens = line.split()
+        state = STATUSES.get(tokens[-1], SaturationState.UNDERSATURATED)
+        if tokens[-1] in STATUSES:
+            tokens = tokens[:-1]
+        *name, log_qk, affinity = tokens
+        qk, affinity_value = (float("nan") if "*" in value else float(value) for value in (log_qk, affinity))
+        states.append(PhaseSaturation(name=" ".join(name), log_qk=qk, affinity=affinity_value, saturation_state=state))
+    return states
+
+
+def assert_saturation_states_match(states: list[PhaseSaturation], expected: list[PhaseSaturation]) -> None:
+    """
+    Assert that saturation states match the expected states, in order, to a relative tolerance of `1e-12`.
+
+    NaN matches NaN.
+
+    @param states   The saturation states
+    @param expected The expected saturation states
+    """
+    assert [(state.name, state.saturation_state) for state in states] == [
+        (state.name, state.saturation_state) for state in expected
+    ]
+    for state, expected_state in zip(states, expected, strict=True):
+        for field in ("log_qk", "affinity"):
+            value = getattr(state, field)
+            assert type(value) is float, (state.name, field)
+            assert value == pytest.approx(getattr(expected_state, field), rel=1e-12, nan_ok=True), (state.name, field)
+
+
+## The header of the saturation states of the aqueous reactions not fixed at equilibrium
+UNFIXED_HEADER = "Saturation States of Aqueous Reactions Not Fixed at Equilibrium"
+
+
+def read_unfixed_table(lines: list[str]) -> list[UnfixedReaction] | None:
+    """
+    Read the saturation states of the aqueous reactions not fixed at equilibrium independently of the parser.
+
+    A value that is not available is read as NaN.
+
+    @param lines The lines of the output
+
+    @return The unfixed reactions, in the order printed, or `None` if the section is absent
+    """
+    start = next((i for i, line in enumerate(lines) if line.strip() == header_text(UNFIXED_HEADER).strip()), None)
+    if start is None:
+        return None
+    reactions: list[UnfixedReaction] = []
+    for line in lines[start + 4 :]:
+        if not line.strip() or line.strip() == "None":
+            break
+        name, log_qk, affinity = line.split()
+        first, second = name.split("/")
+        qk, affinity_value = (float("nan") if value == "N/A" else float(value) for value in (log_qk, affinity))
+        reactions.append(UnfixedReaction(species=(first, second), log_qk=qk, affinity=affinity_value))
+    return reactions
+
+
+def assert_unfixed_reactions_match(reactions: list[UnfixedReaction], expected: list[UnfixedReaction]) -> None:
+    """
+    Assert that unfixed reactions match the expected reactions, in order, to a relative tolerance of `1e-12`.
+
+    NaN matches NaN.
+
+    @param reactions The unfixed reactions
+    @param expected  The expected unfixed reactions
+    """
+    assert [reaction.species for reaction in reactions] == [reaction.species for reaction in expected]
+    for reaction, expected_reaction in zip(reactions, expected, strict=True):
+        for field in fields(UnfixedReaction)[1:]:
+            value = getattr(reaction, field.name)
+            assert type(value) is float, (reaction.species, field.name)
+            assert value == pytest.approx(getattr(expected_reaction, field.name), rel=1e-12, nan_ok=True), (
+                reaction.species,
+                field.name,
+            )

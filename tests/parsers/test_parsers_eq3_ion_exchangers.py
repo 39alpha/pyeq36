@@ -17,9 +17,15 @@ from eq36.parsers.parsers import (
     Section,
     read_ion_exchanger_saturations,
 )
-from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.common import (
+    assert_saturation_states_match,
+    header_text,
+    problem_lines,
+    read_lines,
+    read_saturation_states_table,
+)
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
-from tests.parsers.test_parsers_eq3_pure_solids import COLUMN_LINES, NONE_LINE, NOTE_LINES, STATUSES
+from tests.parsers.test_parsers_eq3_pure_solids import COLUMN_LINES, NONE_LINE, NOTE_LINES
 
 ## The header of the saturation states of generic ion exchangers
 EXCHANGERS_HEADER = "Saturation States of Generic Ion Exchangers"
@@ -67,26 +73,6 @@ def exchangers_section(*lines: str) -> Section[Eq3Data]:
     )
 
 
-def assert_exchangers_match(exchangers: list[PhaseSaturation], expected: list[PhaseSaturation]) -> None:
-    """
-    Assert that saturation states match the expected states, in order, to a relative tolerance of `1e-12`.
-
-    NaN matches NaN.
-
-    @param exchangers The saturation states
-    @param expected   The expected saturation states
-    """
-    assert [(exchanger.name, exchanger.saturation_state) for exchanger in exchangers] == [
-        (exchanger.name, exchanger.saturation_state) for exchanger in expected
-    ]
-    for exchanger, expected_exchanger in zip(exchangers, expected, strict=True):
-        for field in ("log_qk", "affinity"):
-            value = getattr(exchanger, field)
-            assert type(value) is float, (exchanger.name, field)
-            expected_value = getattr(expected_exchanger, field)
-            assert value == pytest.approx(expected_value, rel=1e-12, nan_ok=True), (exchanger.name, field)
-
-
 @pytest.mark.parametrize("trailing", [NOTE_LINES, ["\n"], []], ids=["with-note", "all-listed", "at-section-end"])
 def test_read_ion_exchanger_saturations(trailing: list[str]) -> None:
     """
@@ -99,7 +85,7 @@ def test_read_ion_exchanger_saturations(trailing: list[str]) -> None:
     output = read_ion_exchanger_saturations(exchangers_section(*COLUMN_LINES, *ROW_LINES, *trailing))
     assert list(output) == ["generic_ion_exchanger_saturation_states"]
     exchangers = output.get("generic_ion_exchanger_saturation_states")
-    assert_exchangers_match(exchangers, EXCHANGERS)
+    assert_saturation_states_match(exchangers, EXCHANGERS)
     assert math.copysign(1.0, exchangers[0].affinity) == -1.0
 
 
@@ -140,7 +126,7 @@ def test_read_ion_exchanger_saturations_skips_blank_lines_after_column_header(bl
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
     output = read_ion_exchanger_saturations(exchangers_section(*head, *ROW_LINES, *NOTE_LINES))
-    assert_exchangers_match(output.get("generic_ion_exchanger_saturation_states"), EXCHANGERS)
+    assert_saturation_states_match(output.get("generic_ion_exchanger_saturation_states"), EXCHANGERS)
     assert read_ion_exchanger_saturations(exchangers_section(*head, NONE_LINE, *NOTE_LINES)) == {
         "generic_ion_exchanger_saturation_states": []
     }
@@ -157,36 +143,6 @@ def test_read_ion_exchanger_saturations_of_cut_off_note(blanks: int) -> None:
     assert read_ion_exchanger_saturations(exchangers_section(*lines)) == {"generic_ion_exchanger_saturation_states": []}
 
 
-def read_exchangers_table(lines: list[str]) -> list[PhaseSaturation] | None:
-    """
-    Read the saturation states of generic ion exchangers of an EQ3 output independently of the parser.
-
-    Names may contain spaces, and an overflowed value is read as NaN.
-
-    @param lines The lines of the output
-
-    @return The saturation states, in the order printed, or `None` if the section is absent
-    """
-    header = header_text(EXCHANGERS_HEADER).strip()
-    start = next((i for i, line in enumerate(lines) if line.strip() == header), None)
-    if start is None:
-        return None
-    exchangers: list[PhaseSaturation] = []
-    for line in lines[start + 4 :]:
-        if not line.strip() or line.strip() == "None":
-            break
-        tokens = line.split()
-        state = STATUSES.get(tokens[-1], SaturationState.UNDERSATURATED)
-        if tokens[-1] in STATUSES:
-            tokens = tokens[:-1]
-        *name, log_qk, affinity = tokens
-        qk, affinity_value = (float("nan") if "*" in value else float(value) for value in (log_qk, affinity))
-        exchangers.append(
-            PhaseSaturation(name=" ".join(name), log_qk=qk, affinity=affinity_value, saturation_state=state)
-        )
-    return exchangers
-
-
 @pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3_reads_ion_exchanger_saturations(output: str) -> None:
     """
@@ -195,10 +151,10 @@ def test_parse_eq3_reads_ion_exchanger_saturations(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
-        expected = read_exchangers_table(lines)
+        expected = read_saturation_states_table(lines, EXCHANGERS_HEADER)
         if expected is None:
             assert parsed.generic_ion_exchanger_saturation_states is None
         else:
-            assert_exchangers_match(
+            assert_saturation_states_match(
                 cast("list[PhaseSaturation]", parsed.generic_ion_exchanger_saturation_states), expected
             )

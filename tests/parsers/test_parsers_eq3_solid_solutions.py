@@ -18,9 +18,8 @@ from eq36.parsers.parsers import (
     SolidSolutionSaturation,
     read_solid_solution_saturations,
 )
-from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.common import STATUSES, header_text, problem_lines, read_lines
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
-from tests.parsers.test_parsers_eq3_pure_solids import STATUSES
 
 ## The header of the saturation states of hypothetical solid solutions
 SOLID_SOLUTIONS_HEADER = "Saturation States of Hypothetical Solid Solutions"

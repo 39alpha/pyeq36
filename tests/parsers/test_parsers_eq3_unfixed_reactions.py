@@ -6,15 +6,18 @@ import math
 import re
 
 import pytest
-from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import Eq3Data, Header, Section, UnfixedReaction, read_unfixed_reactions
-from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.common import (
+    UNFIXED_HEADER,
+    assert_unfixed_reactions_match,
+    header_text,
+    problem_lines,
+    read_lines,
+    read_unfixed_table,
+)
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
-
-## The header of the saturation states of the aqueous reactions not fixed at equilibrium
-UNFIXED_HEADER = "Saturation States of Aqueous Reactions Not Fixed at Equilibrium"
 
 ## The column header of the unfixed reactions, as `prtsia` writes it (format 1010)
 COLUMN_LINES = [
@@ -63,26 +66,6 @@ def unfixed_section(*lines: str) -> Section[Eq3Data]:
     )
 
 
-def assert_reactions_match(reactions: list[UnfixedReaction], expected: list[UnfixedReaction]) -> None:
-    """
-    Assert that unfixed reactions match the expected reactions, in order, to a relative tolerance of `1e-12`.
-
-    NaN matches NaN.
-
-    @param reactions The unfixed reactions
-    @param expected  The expected unfixed reactions
-    """
-    assert [reaction.species for reaction in reactions] == [reaction.species for reaction in expected]
-    for reaction, expected_reaction in zip(reactions, expected, strict=True):
-        for field in fields(UnfixedReaction)[1:]:
-            value = getattr(reaction, field.name)
-            assert type(value) is float, (reaction.species, field.name)
-            assert value == pytest.approx(getattr(expected_reaction, field.name), rel=1e-12, nan_ok=True), (
-                reaction.species,
-                field.name,
-            )
-
-
 @pytest.mark.parametrize("trailing", [["\n"], []], ids=["followed-by-blank", "at-section-end"])
 def test_read_unfixed_reactions(trailing: list[str]) -> None:
     """
@@ -95,7 +78,7 @@ def test_read_unfixed_reactions(trailing: list[str]) -> None:
     output = read_unfixed_reactions(unfixed_section(*COLUMN_LINES, *ROW_LINES, *trailing))
     assert list(output) == ["unfixed_reactions"]
     reactions = output.get("unfixed_reactions")
-    assert_reactions_match(reactions, REACTIONS)
+    assert_unfixed_reactions_match(reactions, REACTIONS)
     assert math.copysign(1.0, reactions[2].log_qk) == -1.0
 
 
@@ -135,7 +118,7 @@ def test_read_unfixed_reactions_skips_blank_lines_after_column_header(blanks: in
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
     output = read_unfixed_reactions(unfixed_section(*head, *ROW_LINES, "\n"))
-    assert_reactions_match(output.get("unfixed_reactions"), REACTIONS)
+    assert_unfixed_reactions_match(output.get("unfixed_reactions"), REACTIONS)
     assert read_unfixed_reactions(unfixed_section(*head, NONE_LINE, "\n")) == {"unfixed_reactions": []}
 
 
@@ -168,26 +151,6 @@ def test_read_unfixed_reactions_rejects_unpaired_species(row: int, name: str) ->
         _ = read_unfixed_reactions(unfixed_section(*COLUMN_LINES, *lines, "\n"))
 
 
-def read_unfixed_table(lines: list[str]) -> list[UnfixedReaction]:
-    """
-    Read the unfixed reactions of an EQ3 output independently of the parser, reading `N/A` as NaN.
-
-    @param lines The lines of the output
-
-    @return The unfixed reactions, in the order printed
-    """
-    start = next(i for i, line in enumerate(lines) if line.strip() == header_text(UNFIXED_HEADER).strip())
-    reactions: list[UnfixedReaction] = []
-    for line in lines[start + 4 :]:
-        if not line.strip() or line.strip() == "None":
-            break
-        name, log_qk, affinity = line.split()
-        first, second = name.split("/")
-        qk, affinity_value = (float("nan") if value == "N/A" else float(value) for value in (log_qk, affinity))
-        reactions.append(UnfixedReaction(species=(first, second), log_qk=qk, affinity=affinity_value))
-    return reactions
-
-
 @pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3_reads_unfixed_reactions(output: str) -> None:
     """
@@ -197,4 +160,5 @@ def test_parse_eq3_reads_unfixed_reactions(output: str) -> None:
     """
     for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
         expected = read_unfixed_table(lines)
-        assert_reactions_match(parsed.unfixed_reactions, expected)
+        assert expected is not None
+        assert_unfixed_reactions_match(parsed.unfixed_reactions, expected)

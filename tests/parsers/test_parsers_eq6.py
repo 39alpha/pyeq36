@@ -46,6 +46,7 @@ from tests.parsers.common import (
     OXYGEN_LINES,
     PRINTED_FIELDS,
     REDOX_HEADER,
+    SATURATION_HEADERS,
     SPECIES_HEADER,
     TRAILING_LINES,
     UNDEFINED_OXYGEN_LINES,
@@ -58,7 +59,9 @@ from tests.parsers.common import (
     assert_ph_extras_match,
     assert_redox_properties_list_match,
     assert_redox_reactions_match,
+    assert_saturation_states_match,
     assert_species_match,
+    assert_unfixed_reactions_match,
     expected_redox_properties,
     header_text,
     ph_section,
@@ -69,7 +72,9 @@ from tests.parsers.common import (
     read_lines,
     read_ph_table,
     read_redox_table,
+    read_saturation_states_table,
     read_species_table,
+    read_unfixed_table,
 )
 
 ## The EQ6 output files, relative to `DATA_DIR`
@@ -1270,3 +1275,39 @@ def test_parse_eq6_reads_summaries_of_solid_phases(output: str, key: str) -> Non
                 assert msgspec.structs.astuple(got_row)[1:5] == pytest.approx(
                     msgspec.structs.astuple(want_row)[1:5], rel=1e-12
                 )
+
+
+@pytest.mark.parametrize("output", OUTPUTS)
+def test_parse_eq6_reads_unfixed_reactions(output: str) -> None:
+    """
+    Ensure that `parse_eq6` reads the unfixed aqueous reactions of each step, and none for a step without them.
+
+    Names of reactions may contain `---`, e.g. `Citrate---/HCO3-`.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    for step, lines in step_lines(output):
+        expected = read_unfixed_table(lines)
+        if expected is None:
+            assert step.unfixed_reactions is None
+        else:
+            assert step.unfixed_reactions is not None
+            assert_unfixed_reactions_match(step.unfixed_reactions, expected)
+
+
+@pytest.mark.parametrize("key", list(SATURATION_HEADERS))
+@pytest.mark.parametrize("output", OUTPUTS)
+def test_parse_eq6_reads_saturation_states(output: str, key: str) -> None:
+    """
+    Ensure that `parse_eq6` reads each table of saturation states of each step, and none for a table not printed.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    @param key    The key of the table
+    """
+    for step, lines in step_lines(output):
+        expected = read_saturation_states_table(lines, SATURATION_HEADERS[key])
+        states = getattr(step, key)
+        if expected is None:
+            assert states is None
+        else:
+            assert_saturation_states_match(states, expected)
