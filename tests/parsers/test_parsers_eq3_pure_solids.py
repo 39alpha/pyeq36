@@ -11,7 +11,7 @@ from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     Eq3Data,
     Header,
-    PureSolidSaturation,
+    PhaseSaturation,
     SaturationState,
     Section,
     read_pure_solids_saturations,
@@ -39,14 +39,10 @@ ROW_LINES = [
 
 ## The saturation states in `ROW_LINES`
 SOLIDS = [
-    PureSolidSaturation(
-        name="Albite", log_qk=-1.23456, affinity=-1.6842, saturation_state=SaturationState.UNDERSATURATED
-    ),
-    PureSolidSaturation(name="Calcite", log_qk=0.00012, affinity=0.00016, saturation_state=SaturationState.SATURATED),
-    PureSolidSaturation(
-        name="Quartz", log_qk=0.52731, affinity=0.71933, saturation_state=SaturationState.SUPERSATURATED
-    ),
-    PureSolidSaturation(
+    PhaseSaturation(name="Albite", log_qk=-1.23456, affinity=-1.6842, saturation_state=SaturationState.UNDERSATURATED),
+    PhaseSaturation(name="Calcite", log_qk=0.00012, affinity=0.00016, saturation_state=SaturationState.SATURATED),
+    PhaseSaturation(name="Quartz", log_qk=0.52731, affinity=0.71933, saturation_state=SaturationState.SUPERSATURATED),
+    PhaseSaturation(
         name="antigorite", log_qk=-757.80781, affinity=float("nan"), saturation_state=SaturationState.UNDERSATURATED
     ),
 ]
@@ -75,7 +71,7 @@ def solids_section(*lines: str) -> Section[Eq3Data]:
     )
 
 
-def assert_solids_match(solids: list[PureSolidSaturation], expected: list[PureSolidSaturation]) -> None:
+def assert_solids_match(solids: list[PhaseSaturation], expected: list[PhaseSaturation]) -> None:
     """
     Assert that saturation states match the expected states, in order, to a relative tolerance of `1e-12`.
 
@@ -183,7 +179,7 @@ def test_read_pure_solids_saturations_rejects_short_row(row: int) -> None:
 STATUSES = {"SATD": SaturationState.SATURATED, "SSATD": SaturationState.SUPERSATURATED}
 
 
-def read_solids_table(lines: list[str]) -> list[PureSolidSaturation] | None:
+def read_solids_table(lines: list[str]) -> list[PhaseSaturation] | None:
     """
     Read the saturation states of pure solids of an EQ3 output independently of the parser.
 
@@ -197,7 +193,7 @@ def read_solids_table(lines: list[str]) -> list[PureSolidSaturation] | None:
     start = next((i for i, line in enumerate(lines) if line.strip() == header), None)
     if start is None:
         return None
-    solids: list[PureSolidSaturation] = []
+    solids: list[PhaseSaturation] = []
     for line in lines[start + 4 :]:
         if not line.strip() or line.strip() == "None":
             break
@@ -207,7 +203,7 @@ def read_solids_table(lines: list[str]) -> list[PureSolidSaturation] | None:
             tokens = tokens[:-1]
         name, log_qk, affinity = tokens
         qk, affinity_value = (float("nan") if "*" in value else float(value) for value in (log_qk, affinity))
-        solids.append(PureSolidSaturation(name=name, log_qk=qk, affinity=affinity_value, saturation_state=state))
+        solids.append(PhaseSaturation(name=name, log_qk=qk, affinity=affinity_value, saturation_state=state))
     return solids
 
 
@@ -223,4 +219,4 @@ def test_parse_eq3_reads_pure_solids(output: str) -> None:
         if expected is None:
             assert parsed.pure_solids_saturation_states is None
         else:
-            assert_solids_match(cast("list[PureSolidSaturation]", parsed.pure_solids_saturation_states), expected)
+            assert_solids_match(cast("list[PhaseSaturation]", parsed.pure_solids_saturation_states), expected)

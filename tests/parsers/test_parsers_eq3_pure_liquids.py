@@ -12,7 +12,7 @@ from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     Eq3Data,
     Header,
-    PureLiquidSaturation,
+    PhaseSaturation,
     SaturationState,
     Section,
     read_pure_liquids,
@@ -35,14 +35,10 @@ ROW_LINES = [
 
 ## The saturation states in `ROW_LINES`
 LIQUIDS = [
-    PureLiquidSaturation(name="H2O", log_qk=-0.0, affinity=-0.0, saturation_state=SaturationState.SATURATED),
-    PureLiquidSaturation(
-        name="Hg(l)", log_qk=-0.00569, affinity=-0.00778, saturation_state=SaturationState.UNDERSATURATED
-    ),
-    PureLiquidSaturation(
-        name="Br2(l)", log_qk=0.52731, affinity=0.71933, saturation_state=SaturationState.SUPERSATURATED
-    ),
-    PureLiquidSaturation(
+    PhaseSaturation(name="H2O", log_qk=-0.0, affinity=-0.0, saturation_state=SaturationState.SATURATED),
+    PhaseSaturation(name="Hg(l)", log_qk=-0.00569, affinity=-0.00778, saturation_state=SaturationState.UNDERSATURATED),
+    PhaseSaturation(name="Br2(l)", log_qk=0.52731, affinity=0.71933, saturation_state=SaturationState.SUPERSATURATED),
+    PhaseSaturation(
         name="Ga(l)", log_qk=-757.80781, affinity=float("nan"), saturation_state=SaturationState.UNDERSATURATED
     ),
 ]
@@ -65,7 +61,7 @@ def liquids_section(*lines: str) -> Section[Eq3Data]:
     )
 
 
-def assert_liquids_match(liquids: list[PureLiquidSaturation], expected: list[PureLiquidSaturation]) -> None:
+def assert_liquids_match(liquids: list[PhaseSaturation], expected: list[PhaseSaturation]) -> None:
     """
     Assert that saturation states match the expected states, in order, to a relative tolerance of `1e-12`.
 
@@ -172,7 +168,7 @@ def test_read_pure_liquids_rejects_short_row(row: int) -> None:
         _ = read_pure_liquids(liquids_section(*COLUMN_LINES, *lines, *NOTE_LINES))
 
 
-def read_liquids_table(lines: list[str]) -> list[PureLiquidSaturation] | None:
+def read_liquids_table(lines: list[str]) -> list[PhaseSaturation] | None:
     """
     Read the saturation states of pure liquids of an EQ3 output independently of the parser.
 
@@ -186,7 +182,7 @@ def read_liquids_table(lines: list[str]) -> list[PureLiquidSaturation] | None:
     start = next((i for i, line in enumerate(lines) if line.strip() == header), None)
     if start is None:
         return None
-    liquids: list[PureLiquidSaturation] = []
+    liquids: list[PhaseSaturation] = []
     for line in lines[start + 4 :]:
         if not line.strip() or line.strip() == "None":
             break
@@ -196,7 +192,7 @@ def read_liquids_table(lines: list[str]) -> list[PureLiquidSaturation] | None:
             tokens = tokens[:-1]
         name, log_qk, affinity = tokens
         qk, affinity_value = (float("nan") if "*" in value else float(value) for value in (log_qk, affinity))
-        liquids.append(PureLiquidSaturation(name=name, log_qk=qk, affinity=affinity_value, saturation_state=state))
+        liquids.append(PhaseSaturation(name=name, log_qk=qk, affinity=affinity_value, saturation_state=state))
     return liquids
 
 
@@ -212,4 +208,4 @@ def test_parse_eq3_reads_pure_liquids(output: str) -> None:
         if expected is None:
             assert parsed.pure_liquids_saturation_states is None
         else:
-            assert_liquids_match(cast("list[PureLiquidSaturation]", parsed.pure_liquids_saturation_states), expected)
+            assert_liquids_match(cast("list[PhaseSaturation]", parsed.pure_liquids_saturation_states), expected)

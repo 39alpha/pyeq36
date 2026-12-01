@@ -19,6 +19,7 @@ from eq36.parsers.parsers import (
     Eq3Data,
     Header,
     Output,
+    PhaseSaturation,
     Problem,
     Property,
     ReportedError,
@@ -807,18 +808,18 @@ def test_read_saturation_table_block() -> None:
 
     A row without a status is undersaturated, an overflowed value is NaN, and names may contain spaces.
     """
-    table = read_saturation_table_block(section_of(SATURATION_TABLE), 2, ["log_qk", "affinity"])
-    assert [(name, state) for name, _, state in table] == [
+    table = read_saturation_table_block(section_of(SATURATION_TABLE), 2)
+    assert [(entry.name, entry.saturation_state) for entry in table] == [
         ("Albite", SaturationState.UNDERSATURATED),
         ("Calcite", SaturationState.SATURATED),
         ("Quartz", SaturationState.SUPERSATURATED),
         ("antigorite", SaturationState.UNDERSATURATED),
         ("Fe(OH)3 (ppd)", SaturationState.SUPERSATURATED),
     ]
-    assert table[1][1] == {"log_qk": pytest.approx(0.00012), "affinity": pytest.approx(0.00016)}
-    assert table[3][1]["log_qk"] == pytest.approx(-757.80781)
-    assert np.isnan(table[3][1]["affinity"])
-    assert all(type(value) is float for _, row, _ in table for value in row.values())
+    assert (table[1].log_qk, table[1].affinity) == (pytest.approx(0.00012), pytest.approx(0.00016))
+    assert table[3].log_qk == pytest.approx(-757.80781)
+    assert np.isnan(table[3].affinity)
+    assert all(type(value) is float for entry in table for value in (entry.log_qk, entry.affinity))
 
 
 @pytest.mark.parametrize(
@@ -833,7 +834,7 @@ def test_read_saturation_table_block_with_stop(stop: int, count: int) -> None:
     @param stop  The limit on the index one past the last row to read
     @param count The expected number of rows read
     """
-    table = read_saturation_table_block(section_of(SATURATION_TABLE), 2, ["log_qk", "affinity"], stop=stop)
+    table = read_saturation_table_block(section_of(SATURATION_TABLE), 2, stop=stop)
     assert len(table) == count
 
 
@@ -850,7 +851,7 @@ def test_read_saturation_table_block_rejects_empty_block(start: int, stop: int |
     @param stop  The limit on the index one past the last row to read, or `None`
     """
     with pytest.raises(ParserError, match=re.escape("no saturation states found at line 101")):
-        _ = read_saturation_table_block(section_of(SATURATION_TABLE), start, ["log_qk", "affinity"], stop=stop)
+        _ = read_saturation_table_block(section_of(SATURATION_TABLE), start, stop=stop)
 
 
 @pytest.mark.parametrize(
@@ -865,7 +866,7 @@ def test_read_saturation_table_block_of_empty_sentinel(line: str) -> None:
     @param line The first line of the table
     """
     lines = [*SATURATION_TABLE[:2], line, "\n"]
-    assert read_saturation_table_block(section_of(lines), 2, ["log_qk", "affinity"]) == []
+    assert read_saturation_table_block(section_of(lines), 2) == []
 
 
 def test_read_saturation_table_block_with_empty_sentinels() -> None:
@@ -874,12 +875,11 @@ def test_read_saturation_table_block_with_empty_sentinels() -> None:
 
     With other sentinels, `None` is read as a row, and rejected for having no values.
     """
-    columns = ["log_qk", "affinity"]
     lines = [*SATURATION_TABLE[:2], "     Nothing to see\n", "\n"]
-    assert read_saturation_table_block(section_of(lines), 2, columns, empty_sentinels=("Nothing",)) == []
+    assert read_saturation_table_block(section_of(lines), 2, empty_sentinels=("Nothing",)) == []
     lines = [*SATURATION_TABLE[:2], "     None\n", "\n"]
     with pytest.raises(ParserError, match=re.escape("expected 2 columns, got 0 at line 103")):
-        _ = read_saturation_table_block(section_of(lines), 2, columns, empty_sentinels=("Nothing",))
+        _ = read_saturation_table_block(section_of(lines), 2, empty_sentinels=("Nothing",))
 
 
 @pytest.mark.parametrize(
@@ -903,7 +903,7 @@ def test_read_saturation_table_block_rejects_rows(line: str, message: str) -> No
     """
     lines = [*SATURATION_TABLE[:2], line, "\n"]
     with pytest.raises(ParserError, match=re.escape(message)):
-        _ = read_saturation_table_block(section_of(lines), 2, ["log_qk", "affinity"])
+        _ = read_saturation_table_block(section_of(lines), 2)
 
 
 ## `SATURATION_TABLE` after a line that is not part of the table
@@ -913,8 +913,8 @@ HEADED_SATURATION_TABLE = [" Some text.\n", *SATURATION_TABLE]
 def test_read_saturation_table() -> None:
     """Ensure that `read_saturation_table` reads the table of log Q/K and affinity after its `Affinity, kcal` header."""
     table = read_saturation_table(section_of(HEADED_SATURATION_TABLE))
-    assert [name for name, _, _ in table] == ["Albite", "Calcite", "Quartz", "antigorite", "Fe(OH)3 (ppd)"]
-    assert set(table[0][1]) == {"log_qk", "affinity"}
+    assert [entry.name for entry in table] == ["Albite", "Calcite", "Quartz", "antigorite", "Fe(OH)3 (ppd)"]
+    assert all(isinstance(entry, PhaseSaturation) for entry in table)
 
 
 @pytest.mark.parametrize(

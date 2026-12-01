@@ -272,8 +272,8 @@ class SaturationState(str, Enum):
     SUPERSATURATED = "SSATD"
 
 
-class PureSolidSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """A pure solid."""
+class PhaseSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """A phase saturation."""
 
     name: str
     log_qk: float
@@ -281,46 +281,20 @@ class PureSolidSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaul
     saturation_state: SaturationState
 
 
-class PureLiquidSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """A pure liquid."""
-
-    name: str
-    log_qk: float
-    affinity: float
-    saturation_state: SaturationState
-
-
-class IonExchangerSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """A pure liquid."""
-
-    name: str
-    log_qk: float
-    affinity: float
-    saturation_state: SaturationState
-
-
-class EndMemberSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class EndMemberSaturation(PhaseSaturation, frozen=True, kw_only=True, omit_defaults=True):
     """An End Member."""
 
-    name: str
     x: float
     log_x: float
     log_lambda: float
     log_activity: float
-    log_qk: float
-    affinity: float
-    saturation_state: SaturationState
 
 
-class SolidSolutionSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class SolidSolutionSaturation(PhaseSaturation, frozen=True, kw_only=True, omit_defaults=True):
     """A solid solution."""
 
-    name: str
     model: str
-    log_qk: float
-    affinity: float
     end_members: list[EndMemberSaturation]
-    saturation_state: SaturationState
 
 
 class Fugacity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
@@ -430,19 +404,19 @@ class UnfixedReactionsData(TypedDict, closed=True, total=True):
 class PureSolidSaturationStatesData(TypedDict, closed=True, total=True):
     """Pure solid saturation data."""
 
-    pure_solids_saturation_states: ReadOnly[list[PureSolidSaturation]]
+    pure_solids_saturation_states: ReadOnly[list[PhaseSaturation]]
 
 
 class PureLiquidSaturationStatesData(TypedDict, closed=True, total=True):
     """Pure liquid saturation data."""
 
-    pure_liquids_saturation_states: ReadOnly[list[PureLiquidSaturation]]
+    pure_liquids_saturation_states: ReadOnly[list[PhaseSaturation]]
 
 
 class GenericIonExchangerSaturationStatesData(TypedDict, closed=True, total=True):
     """Generic ion exchanger saturation data."""
 
-    generic_ion_exchanger_saturation_states: ReadOnly[list[IonExchangerSaturation]]
+    generic_ion_exchanger_saturation_states: ReadOnly[list[PhaseSaturation]]
 
 
 class SolidSolutionSaturationStatesData(TypedDict, closed=True, total=True):
@@ -478,9 +452,9 @@ class Eq3Data(TypedDict, closed=True, total=False):
     mean_ionic_props: ReadOnly[list[IonicProperty]]
     redox_reactions: ReadOnly[list[RedoxReaction]]
     unfixed_reactions: ReadOnly[list[UnfixedReaction]]
-    pure_solids_saturation_states: ReadOnly[list[PureSolidSaturation]]
-    pure_liquids_saturation_states: ReadOnly[list[PureLiquidSaturation]]
-    generic_ion_exchanger_saturation_states: ReadOnly[list[IonExchangerSaturation]]
+    pure_solids_saturation_states: ReadOnly[list[PhaseSaturation]]
+    pure_liquids_saturation_states: ReadOnly[list[PhaseSaturation]]
+    generic_ion_exchanger_saturation_states: ReadOnly[list[PhaseSaturation]]
     hypothetical_solid_solution_saturation_states: ReadOnly[list[SolidSolutionSaturation]]
     fugacities: ReadOnly[list[Fugacity]]
 
@@ -506,9 +480,9 @@ class Eq3Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     input_alkalinity: Alkalinity | None = None
     stoichiometric_mean_ionic_props: list[IonicProperty] | None = None
     mean_ionic_props: list[IonicProperty] | None = None
-    pure_solids_saturation_states: list[PureSolidSaturation] | None = None
-    pure_liquids_saturation_states: list[PureLiquidSaturation] | None = None
-    generic_ion_exchanger_saturation_states: list[IonExchangerSaturation] | None = None
+    pure_solids_saturation_states: list[PhaseSaturation] | None = None
+    pure_liquids_saturation_states: list[PhaseSaturation] | None = None
+    generic_ion_exchanger_saturation_states: list[PhaseSaturation] | None = None
     hypothetical_solid_solution_saturation_states: list[SolidSolutionSaturation] | None = None
     fugacities: list[Fugacity] | None = None
 
@@ -643,19 +617,18 @@ def read_basic_table(
     raise ParserError(msg, section.filename, linenum=section.start + 1)
 
 
-SaturationTable: TypeAlias = list[tuple[str, dict[str, float], SaturationState]]
+SATURATION_COLUMNS = ["log_qk", "affinity"]
 
 
 def read_saturation_table_block(
     section: Section[S],
     start: int,
-    column_names: list[str],
     *,
     stop: int | None = None,
     empty_sentinels: tuple[str, ...] = ("None", "Phases with affinities"),
-) -> SaturationTable:
+) -> list[PhaseSaturation]:
     """Read a table of values."""
-    table: SaturationTable = []
+    table: list[PhaseSaturation] = []
 
     stop = block_end(section.lines, start, stop=stop)
     if start >= stop:
@@ -674,28 +647,34 @@ def read_saturation_table_block(
         else:
             state = SaturationState.UNDERSATURATED
 
-        name, *columns = line.rsplit(maxsplit=len(column_names))
-        if len(columns) != len(column_names):
-            msg = f"expected {len(column_names)} columns, got {len(columns)}"
+        name, *columns = line.rsplit(maxsplit=len(SATURATION_COLUMNS))
+        if len(columns) != len(SATURATION_COLUMNS):
+            msg = f"expected {len(SATURATION_COLUMNS)} columns, got {len(columns)}"
             raise ParserError(msg, section.filename, linenum=section.start + i + 1)
 
         try:
-            props = dict(zip(column_names, map(float, columns)))  # noqa: B905
+            props = dict(zip(SATURATION_COLUMNS, map(float, columns)))  # noqa: B905
         except ValueError:
             linenum = section.start + i + 1
-            props = dict(zip(column_names, [field_as_float(c, section.filename, linenum) for c in columns]))  # noqa: B905
+            props = dict(
+                zip(
+                    SATURATION_COLUMNS,
+                    [field_as_float(c, section.filename, linenum) for c in columns],
+                    strict=True,
+                )
+            )
 
-        table.append((name, props, state))
+        table.append(PhaseSaturation(name=name, saturation_state=state, **props))
 
     return table
 
 
-def read_saturation_table(section: Section[S]) -> SaturationTable:
+def read_saturation_table(section: Section[S]) -> list[PhaseSaturation]:
     """Read a saturation table."""
     for i, line in enumerate(section.lines):
         if line.strip().endswith("Affinity, kcal"):
             table_start = block_begin(section.lines, i + 1)
-            return read_saturation_table_block(section, table_start, ["log_qk", "affinity"])
+            return read_saturation_table_block(section, table_start)
 
     msg = "no saturation states found"
     raise ParserError(msg, section.filename, linenum=section.start + 1)
@@ -1141,32 +1120,17 @@ def read_unfixed_reactions(section: Section[S]) -> UnfixedReactionsData:
 
 def read_pure_solids_saturations(section: Section[S]) -> PureSolidSaturationStatesData:
     """Read the saturation states of pure solids."""
-    table = read_saturation_table(section)
-
-    solids: list[PureSolidSaturation] = []
-    for name, props, state in table:
-        solids.append(PureSolidSaturation(name=name, saturation_state=state, **props))
-    return {"pure_solids_saturation_states": solids}
+    return {"pure_solids_saturation_states": read_saturation_table(section)}
 
 
 def read_pure_liquids(section: Section[S]) -> PureLiquidSaturationStatesData:
     """Read the saturation states of pure liquids."""
-    table = read_saturation_table(section)
-
-    liquids: list[PureLiquidSaturation] = []
-    for name, props, state in table:
-        liquids.append(PureLiquidSaturation(name=name, saturation_state=state, **props))
-    return {"pure_liquids_saturation_states": liquids}
+    return {"pure_liquids_saturation_states": read_saturation_table(section)}
 
 
 def read_ion_exchanger_saturations(section: Section[S]) -> GenericIonExchangerSaturationStatesData:
     """Read the saturation states of generic ion exchangers."""
-    table = read_saturation_table(section)
-
-    ion_exchangers: list[IonExchangerSaturation] = []
-    for name, props, state in table:
-        ion_exchangers.append(IonExchangerSaturation(name=name, saturation_state=state, **props))
-    return {"generic_ion_exchanger_saturation_states": ion_exchangers}
+    return {"generic_ion_exchanger_saturation_states": read_saturation_table(section)}
 
 
 def read_solid_solution(section: Section[S]) -> SolidSolutionSaturation:
@@ -1193,38 +1157,37 @@ def read_solid_solution(section: Section[S]) -> SolidSolutionSaturation:
         line = section.lines[i].strip()
         if line.endswith("State"):
             table_start = block_begin(section.lines, i + 1)
-            table = read_saturation_table_block(section, table_start, ["log_qk", "affinity"])
+            table = read_saturation_table_block(section, table_start)
             break
     else:
         msg = "no saturation states found"
         raise ParserError(msg, section.filename, linenum=section.start + 1)
 
-    _, sat_props, sat = table[0]
+    phase_sat = table[0]
 
-    end_members = dict(components)
-    for em_name, em_sat_props, _ in table[1:]:
-        end_members.setdefault(em_name, {}).update(em_sat_props)
-    end_member_sat = {name: sat for name, _, sat in table[1:]}
+    end_member_props = dict(components)
+
+    end_members: list[EndMemberSaturation] = [
+        EndMemberSaturation(
+            name=em.name,
+            log_qk=em.log_qk,
+            affinity=em.affinity,
+            saturation_state=em.saturation_state,
+            x=(props := end_member_props[em.name])["x"],
+            log_x=props["log_x"],
+            log_lambda=props["log_lambda"],
+            log_activity=props["log_activity"],
+        )
+        for em in table[1:]
+    ]
 
     return SolidSolutionSaturation(
         name=section.header_text,
         model=model,
-        log_qk=sat_props["log_qk"],
-        affinity=sat_props["affinity"],
-        saturation_state=sat,
-        end_members=[
-            EndMemberSaturation(
-                name=em_name,
-                x=props["x"],
-                log_x=props["log_x"],
-                log_lambda=props["log_lambda"],
-                log_activity=props["log_activity"],
-                log_qk=props["log_qk"],
-                affinity=props["affinity"],
-                saturation_state=end_member_sat[em_name],
-            )
-            for em_name, props in end_members.items()
-        ],
+        log_qk=phase_sat.log_qk,
+        affinity=phase_sat.affinity,
+        saturation_state=phase_sat.saturation_state,
+        end_members=end_members,
     )
 
 

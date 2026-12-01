@@ -12,7 +12,7 @@ from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     Eq3Data,
     Header,
-    IonExchangerSaturation,
+    PhaseSaturation,
     SaturationState,
     Section,
     read_ion_exchanger_saturations,
@@ -36,15 +36,15 @@ ROW_LINES = [
 
 ## The saturation states in `ROW_LINES`
 EXCHANGERS = [
-    IonExchangerSaturation(name="Exchanger 1", log_qk=-0.0, affinity=-0.0, saturation_state=SaturationState.SATURATED),
-    IonExchangerSaturation(name="Exchanger 2", log_qk=0.0, affinity=0.0, saturation_state=SaturationState.SATURATED),
-    IonExchangerSaturation(
+    PhaseSaturation(name="Exchanger 1", log_qk=-0.0, affinity=-0.0, saturation_state=SaturationState.SATURATED),
+    PhaseSaturation(name="Exchanger 2", log_qk=0.0, affinity=0.0, saturation_state=SaturationState.SATURATED),
+    PhaseSaturation(
         name="Exchanger 3", log_qk=-0.00569, affinity=-0.00778, saturation_state=SaturationState.UNDERSATURATED
     ),
-    IonExchangerSaturation(
+    PhaseSaturation(
         name="Exchanger 4", log_qk=0.52731, affinity=0.71933, saturation_state=SaturationState.SUPERSATURATED
     ),
-    IonExchangerSaturation(
+    PhaseSaturation(
         name="Exchanger 5", log_qk=-757.80781, affinity=float("nan"), saturation_state=SaturationState.UNDERSATURATED
     ),
 ]
@@ -67,7 +67,7 @@ def exchangers_section(*lines: str) -> Section[Eq3Data]:
     )
 
 
-def assert_exchangers_match(exchangers: list[IonExchangerSaturation], expected: list[IonExchangerSaturation]) -> None:
+def assert_exchangers_match(exchangers: list[PhaseSaturation], expected: list[PhaseSaturation]) -> None:
     """
     Assert that saturation states match the expected states, in order, to a relative tolerance of `1e-12`.
 
@@ -157,7 +157,7 @@ def test_read_ion_exchanger_saturations_of_cut_off_note(blanks: int) -> None:
     assert read_ion_exchanger_saturations(exchangers_section(*lines)) == {"generic_ion_exchanger_saturation_states": []}
 
 
-def read_exchangers_table(lines: list[str]) -> list[IonExchangerSaturation] | None:
+def read_exchangers_table(lines: list[str]) -> list[PhaseSaturation] | None:
     """
     Read the saturation states of generic ion exchangers of an EQ3 output independently of the parser.
 
@@ -171,7 +171,7 @@ def read_exchangers_table(lines: list[str]) -> list[IonExchangerSaturation] | No
     start = next((i for i, line in enumerate(lines) if line.strip() == header), None)
     if start is None:
         return None
-    exchangers: list[IonExchangerSaturation] = []
+    exchangers: list[PhaseSaturation] = []
     for line in lines[start + 4 :]:
         if not line.strip() or line.strip() == "None":
             break
@@ -182,7 +182,7 @@ def read_exchangers_table(lines: list[str]) -> list[IonExchangerSaturation] | No
         *name, log_qk, affinity = tokens
         qk, affinity_value = (float("nan") if "*" in value else float(value) for value in (log_qk, affinity))
         exchangers.append(
-            IonExchangerSaturation(name=" ".join(name), log_qk=qk, affinity=affinity_value, saturation_state=state)
+            PhaseSaturation(name=" ".join(name), log_qk=qk, affinity=affinity_value, saturation_state=state)
         )
     return exchangers
 
@@ -200,5 +200,5 @@ def test_parse_eq3_reads_ion_exchanger_saturations(output: str) -> None:
             assert parsed.generic_ion_exchanger_saturation_states is None
         else:
             assert_exchangers_match(
-                cast("list[IonExchangerSaturation]", parsed.generic_ion_exchanger_saturation_states), expected
+                cast("list[PhaseSaturation]", parsed.generic_ion_exchanger_saturation_states), expected
             )
