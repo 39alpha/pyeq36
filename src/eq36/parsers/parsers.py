@@ -1652,6 +1652,18 @@ class SummaryOfSolidPhasesESData(TypedDict, closed=True, total=True):
     summary_of_solid_phases_es: ReadOnly[list[SolidPhase]]
 
 
+class SummaryOfSolidPhasesESPRSData(TypedDict, closed=True, total=True):
+    """Summary of solid phases (ES + PRS)."""
+
+    summary_of_solid_phases_es_prs: ReadOnly[list[SolidPhase]]
+
+
+class GrandSummaryOfSolidPhasesData(TypedDict, closed=True, total=True):
+    """Grand sumary of solid phases."""
+
+    grand_summary_of_solid_phases: ReadOnly[list[SolidPhase]]
+
+
 class Eq6Data(TypedDict, closed=True, total=False):
     """The raw data read while parsing Eq3 output."""
 
@@ -1677,6 +1689,8 @@ class Eq6Data(TypedDict, closed=True, total=False):
     mean_ionic_props: ReadOnly[list[IonicProperty]]
     redox_reactions: ReadOnly[list[RedoxReaction]]
     summary_of_solid_phases_es: ReadOnly[list[SolidPhase]]
+    summary_of_solid_phases_es_prs: ReadOnly[list[SolidPhase]]
+    grand_summary_of_solid_phases: ReadOnly[list[SolidPhase]]
 
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
@@ -1704,6 +1718,8 @@ class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     mean_ionic_props: list[IonicProperty] | None = None
     redox_reactions: list[RedoxReaction] | None = None
     summary_of_solid_phases_es: list[SolidPhase] | None = None
+    summary_of_solid_phases_es_prs: list[SolidPhase] | None = None
+    grand_summary_of_solid_phases: list[SolidPhase] | None = None
 
 
 CONDITION_PROPS = [
@@ -1988,6 +2004,16 @@ def read_solid_phases_es(section: Section[S]) -> SummaryOfSolidPhasesESData:
     return {"summary_of_solid_phases_es": read_solid_phases(section)}
 
 
+def read_solid_phases_es_prs(section: Section[S]) -> SummaryOfSolidPhasesESPRSData:
+    """Read summary of solid phases (ES, PRS)."""
+    return {"summary_of_solid_phases_es_prs": read_solid_phases(section)}
+
+
+def read_grand_summary(section: Section[S]) -> GrandSummaryOfSolidPhasesData:
+    """Read grand summary of solid phases (ES + PRS + Reactants)."""
+    return {"grand_summary_of_solid_phases": read_solid_phases(section)}
+
+
 EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(pattern="_problem_statement_", handler=read_eq6_conditions),
     Header(pattern="Reactant Summary", handler=read_reactants),
@@ -2016,8 +2042,10 @@ EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(pattern="Aqueous Redox Reactions", handler=read_redox_reactions),
     Header(pattern="Summary of Solid Phases (ES)", handler=read_solid_phases_es),
     Header(pattern="Summary of Solid Phases (ES, Instantaneous Basis)", is_container=True),
-    Header(pattern="Summary of Solid Phases (ES + PRS)", is_container=True),
-    Header(pattern="Grand Summary of Solid Phases (ES + PRS + Reactants)", is_container=True),
+    Header(pattern="Summary of Solid Phases (ES + PRS)", handler=read_solid_phases_es_prs, is_container=True),
+    Header(
+        pattern="Grand Summary of Solid Phases (ES + PRS + Reactants)", handler=read_grand_summary, is_container=True
+    ),
     Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium", is_container=True),
     Header(pattern="Saturation States of Pure Solids", is_container=True),
     Header(pattern="Saturation States of Pure Liquids", is_container=True),

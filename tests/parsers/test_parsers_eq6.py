@@ -1236,16 +1236,26 @@ def read_step_solid_phases(lines: list[str], header: str) -> list[SolidPhase] | 
     return [SolidPhase(**msgspec.structs.asdict(row), end_members=members or None) for row, members in groups]
 
 
+## The headers of the summaries of solid phases, by the key of the summary in the output
+SOLID_PHASE_SUMMARIES = {
+    "summary_of_solid_phases_es": SOLID_PHASES_HEADER,
+    "summary_of_solid_phases_es_prs": "Summary of Solid Phases (ES + PRS)",
+    "grand_summary_of_solid_phases": "Grand Summary of Solid Phases (ES + PRS + Reactants)",
+}
+
+
+@pytest.mark.parametrize("key", list(SOLID_PHASE_SUMMARIES))
 @pytest.mark.parametrize("output", OUTPUTS)
-def test_parse_eq6_reads_summary_of_solid_phases_es(output: str) -> None:
+def test_parse_eq6_reads_summaries_of_solid_phases(output: str, key: str) -> None:
     """
-    Ensure that `parse_eq6` reads the summary of solid phases (ES) of each step, and none for a step without it.
+    Ensure that `parse_eq6` reads each summary of solid phases of each step, and none for a summary that is not printed.
 
     @param output The path of the output file, relative to `DATA_DIR`
+    @param key    The key of the summary
     """
     for step, lines in step_lines(output):
-        expected = read_step_solid_phases(lines, SOLID_PHASES_HEADER)
-        phases = step.summary_of_solid_phases_es
+        expected = read_step_solid_phases(lines, SOLID_PHASE_SUMMARIES[key])
+        phases = getattr(step, key)
         if expected is None:
             assert phases is None
             continue
