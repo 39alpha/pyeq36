@@ -1650,6 +1650,10 @@ class Eq6Data(TypedDict, closed=True, total=False):
     extended_alkalinity: ReadOnly[Alkalinity]
     input_alkalinity: ReadOnly[Alkalinity]
     aqueous_solution_charge_balance: ReadOnly[AqueousSolutionChargeBalance]
+    aqueous_species: ReadOnly[list[AqueousSpecies]]
+    stoichiometric_mean_ionic_props: ReadOnly[list[IonicProperty]]
+    mean_ionic_props: ReadOnly[list[IonicProperty]]
+    redox_reactions: ReadOnly[list[RedoxReaction]]
 
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
@@ -1672,6 +1676,10 @@ class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     extended_alkalinity: Alkalinity | None = None
     input_alkalinity: Alkalinity | None = None
     aqueous_solution_charge_balance: AqueousSolutionChargeBalance | None = None
+    aqueous_species: list[AqueousSpecies] | None = None
+    stoichiometric_mean_ionic_props: list[IonicProperty] | None = None
+    mean_ionic_props: list[IonicProperty] | None = None
+    redox_reactions: list[RedoxReaction] | None = None
 
 
 CONDITION_PROPS = [
@@ -1862,7 +1870,19 @@ EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(pattern="Extended Total Alkalinity", handler=read_extended_alkalinity),
     Header(pattern="Input Total Alkalinity", handler=read_input_alkalinity),
     Header(pattern="Aqueous Solution Charge Balance", handler=read_charge_balance),
-    Header(pattern="Distribution of Aqueous Solute Species", is_container=True),
+    Header(pattern="Distribution of Aqueous Solute Species", handler=read_aqueous_species),
+    Header(pattern=re.compile(r"(Major )?Species by Contribution to Aqueous Mass Balances")),
+    Header(pattern="Stoichiometric Mean Ionic Properties", handler=read_stoichiometric_ionic_props),
+    Header(pattern="Mean Ionic Properties", handler=read_mean_ionic_properties),
+    Header(
+        pattern=[
+            "Cation/H+ Activity Ratios",
+            "Ion-H+ Activity Ratios",
+            "Ion-H+ Activity Ratios and Neutral Species Activities",
+        ],
+    ),
+    Header(pattern="Aqueous Redox Reactions", handler=read_redox_reactions),
+    Header(pattern="Summary of Solid Phases (ES)", is_container=True),
     Header(pattern="Summary of Solid Phases (ES, Instantaneous Basis)", is_container=True),
     Header(pattern="_problem_summary_"),
 ]

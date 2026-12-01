@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -10,11 +11,14 @@ from msgspec.structs import fields
 from eq36.parsers.parsers import (
     Alkalinity,
     AqueousProperties,
+    AqueousSpecies,
     Element,
     Eq3Data,
     Header,
+    IonicProperty,
     OxygenFugacity,
     RedoxProperties,
+    RedoxReaction,
     Section,
     VolumetricProperties,
     split_sections,
@@ -563,3 +567,152 @@ def assert_alkalinity_matches(alkalinity: Alkalinity, expected: Alkalinity) -> N
         else:
             assert type(value) is float, field.name
             assert value == pytest.approx(expected_value, rel=1e-12), field.name
+
+
+## A Fortran exponent written without its `E`, e.g. `1.234-100`
+FORTRAN_EXPONENT = re.compile(r"(?<=\d)([-+]\d{3})$")
+
+## The headers of the mean ionic properties sections, by the key of the properties in the output
+MEAN_IONIC_HEADERS = {
+    "stoichiometric_mean_ionic_props": "Stoichiometric Mean Ionic Properties",
+    "mean_ionic_props": "Mean Ionic Properties",
+}
+
+
+## The header of the distribution of aqueous species
+SPECIES_HEADER = "Distribution of Aqueous Solute Species"
+
+
+def assert_species_match(species: list[AqueousSpecies], expected: list[AqueousSpecies]) -> None:
+    """
+    Assert that aqueous species match the expected species, in order, to a relative tolerance of `1e-12`.
+
+    @param species  The aqueous species
+    @param expected The expected aqueous species
+    """
+    assert [entry.name for entry in species] == [entry.name for entry in expected]
+    for entry, expected_entry in zip(species, expected, strict=True):
+        for field in fields(AqueousSpecies)[1:]:
+            value = getattr(entry, field.name)
+            assert type(value) is float, (entry.name, field.name)
+            assert value == pytest.approx(getattr(expected_entry, field.name), rel=1e-12), (entry.name, field.name)
+
+
+def read_species_table(lines: list[str]) -> list[AqueousSpecies]:
+    """
+    Read the distribution of aqueous species of an EQ3 or EQ6 output independently of the parser.
+
+    @param lines The lines of the output
+
+    @return The aqueous species, in the order printed
+    """
+    start = next(i for i, line in enumerate(lines) if line.strip() == header_text(SPECIES_HEADER).strip())
+    species: list[AqueousSpecies] = []
+    for line in lines[start + 4 :]:
+        if not line.strip():
+            break
+        name, *values = line.split()
+        molality, log_molality, log_gamma, log_activity = (
+            float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values
+        )
+        species.append(
+            AqueousSpecies(
+                name=name,
+                molality=molality,
+                log_molality=log_molality,
+                log_gamma=log_gamma,
+                log_activity=log_activity,
+            )
+        )
+    return species
+
+
+def assert_ionic_properties_match(properties: list[IonicProperty], expected: list[IonicProperty]) -> None:
+    """
+    Assert that ionic properties match the expected properties, in order, to a relative tolerance of `1e-12`.
+
+    @param properties The ionic properties
+    @param expected   The expected ionic properties
+    """
+    assert [entry.species for entry in properties] == [entry.species for entry in expected]
+    for entry, expected_entry in zip(properties, expected, strict=True):
+        for field in fields(IonicProperty)[1:]:
+            value = getattr(entry, field.name)
+            assert type(value) is float, (entry.species, field.name)
+            assert value == pytest.approx(getattr(expected_entry, field.name), rel=1e-12), (entry.species, field.name)
+
+
+def read_ionic_properties_table(lines: list[str], header: str) -> list[IonicProperty] | None:
+    """
+    Read a mean ionic properties table of an EQ3 or EQ6 output independently of the parser.
+
+    @param lines  The lines of the output
+    @param header The text of the header of the mean ionic properties section
+
+    @return The ionic properties, in the order printed, or `None` if the section is absent
+    """
+    start = next((i for i, line in enumerate(lines) if line.strip() == header_text(header).strip()), None)
+    if start is None:
+        return None
+    properties: list[IonicProperty] = []
+    for line in lines[start + 4 :]:
+        if not line.strip():
+            break
+        name, *values = line.split()
+        cation, anion = name.split("/")
+        log_activity, log_molality, log_gamma, gamma = (float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values)
+        properties.append(
+            IonicProperty(
+                species=(cation, anion),
+                log_activity=log_activity,
+                log_molality=log_molality,
+                log_gamma=log_gamma,
+                gamma=gamma,
+            )
+        )
+    return properties
+
+
+## The header of the aqueous redox reactions
+REDOX_HEADER = "Aqueous Redox Reactions"
+
+
+def assert_redox_reactions_match(reactions: list[RedoxReaction], expected: list[RedoxReaction]) -> None:
+    """
+    Assert that redox reactions match the expected reactions, in order, to a relative tolerance of `1e-12`.
+
+    @param reactions The redox reactions
+    @param expected  The expected redox reactions
+    """
+    assert [reaction.couple for reaction in reactions] == [reaction.couple for reaction in expected]
+    for reaction, expected_reaction in zip(reactions, expected, strict=True):
+        for field in fields(RedoxReaction)[1:]:
+            value = getattr(reaction, field.name)
+            assert type(value) is float, (reaction.couple, field.name)
+            assert value == pytest.approx(getattr(expected_reaction, field.name), rel=1e-12), (
+                reaction.couple,
+                field.name,
+            )
+
+
+def read_redox_table(lines: list[str]) -> list[RedoxReaction]:
+    """
+    Read the aqueous redox reactions of an EQ3 or EQ6 output independently of the parser.
+
+    @param lines The lines of the output
+
+    @return The redox reactions, in the order printed
+    """
+    start = next(i for i, line in enumerate(lines) if line.strip() == header_text(REDOX_HEADER).strip())
+    reactions: list[RedoxReaction] = []
+    for line in lines[start + 4 :]:
+        if not line.strip():
+            break
+        name, *values = line.split()
+        couple: str | tuple[str, str] = name
+        if name != "DEFAULT":
+            first, second = name.split("/")
+            couple = (first, second)
+        eh, pe, log_fo2, ah = (float(value) for value in values)
+        reactions.append(RedoxReaction(couple=couple, Eh=eh, pe=pe, log_fo2=log_fo2, Ah=ah))
+    return reactions

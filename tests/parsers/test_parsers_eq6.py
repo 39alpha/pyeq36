@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import re
 
 import msgspec
@@ -36,9 +37,12 @@ from tests.parsers.common import (
     DATA_DIR,
     DENSITY_LINES,
     FRACTION_LINES,
+    MEAN_IONIC_HEADERS,
     OXYGEN,
     OXYGEN_LINES,
     PRINTED_FIELDS,
+    REDOX_HEADER,
+    SPECIES_HEADER,
     TRAILING_LINES,
     UNDEFINED_OXYGEN_LINES,
     VOLUME_LINES,
@@ -46,16 +50,22 @@ from tests.parsers.common import (
     XI_PREFIX,
     assert_alkalinity_matches,
     assert_elements_match,
+    assert_ionic_properties_match,
     assert_ph_extras_match,
     assert_redox_properties_list_match,
+    assert_redox_reactions_match,
+    assert_species_match,
     expected_redox_properties,
     header_text,
     ph_section,
     problem_lines,
     read_alkalinity_table,
     read_composition_table,
+    read_ionic_properties_table,
     read_lines,
     read_ph_table,
+    read_redox_table,
+    read_species_table,
 )
 
 ## The EQ6 output files, relative to `DATA_DIR`
@@ -88,6 +98,37 @@ def step_starts(lines: list[str]) -> list[int]:
     return [i for i, line in enumerate(lines) if line.startswith(XI_PREFIX)]
 
 
+@functools.cache
+def parse_output(output: str) -> Output[Eq6Output]:
+    """
+    Parse an EQ6 output with `parse_eq6`, once, so that the tests of each section share the result.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+
+    @return The parsed output
+    """
+    return parse_eq6(DATA_DIR / output)
+
+
+@functools.cache
+def step_lines(output: str) -> list[tuple[Eq6Output, list[str]]]:
+    """
+    Parse an EQ6 output with `parse_eq6`, once, pairing each step that reports no error with its lines.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+
+    @return The output and the lines of each step without an error, in order
+    """
+    lines = read_lines(output)
+    steps: list[tuple[Eq6Output, list[str]]] = []
+    for problem, chunk in zip(parse_output(output).problems, problem_lines(lines), strict=True):
+        starts = step_starts(chunk)
+        for step, start, end in zip(problem.steps, starts, [*starts[1:], len(chunk)], strict=True):
+            if not isinstance(step, ReportedError):
+                steps.append((step, chunk[start:end]))
+    return steps
+
+
 @pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq6(output: str) -> None:
     """
@@ -97,7 +138,7 @@ def test_parse_eq6(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = parse_eq6(DATA_DIR / output)
+    parsed = parse_output(output)
     problems = problem_lines(read_lines(output))
     assert [len(problem.steps) for problem in parsed.problems] == [len(step_starts(lines)) for lines in problems]
     assert all(isinstance(step, Eq6Output | ReportedError) for problem in parsed.problems for step in problem.steps)
@@ -110,7 +151,7 @@ def test_parse_eq6_round_trips_msgpack(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    encoded = msgspec.msgpack.encode(parse_eq6(DATA_DIR / output))
+    encoded = msgspec.msgpack.encode(parse_output(output))
     decoded = msgspec.msgpack.decode(encoded, type=Output[Eq6Output])
     assert msgspec.msgpack.encode(decoded) == encoded
 
@@ -127,7 +168,7 @@ def test_parse_eq6_reads_reported_errors(output: str) -> None:
     path = DATA_DIR / output
     lines = read_lines(output)
     expected = REPORTED_ERRORS.get(output, {})
-    parsed = parse_eq6(path)
+    parsed = parse_output(output)
     problem_starts = [i for i, line in enumerate(lines) if line.startswith(" Reading problem")]
     problems = zip(parsed.problems, problem_starts, problem_lines(lines), strict=True)
     for problem_num, (problem, problem_start, chunk) in enumerate(problems, start=1):
@@ -288,23 +329,17 @@ def test_parse_eq6_reads_conditions(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    lines = read_lines(output)
-    kinetic = any(re.match(r"^\s*iopt\(2\)=\s+1 ", line) for line in lines)
-    for problem, chunk in zip(parse_eq6(DATA_DIR / output).problems, problem_lines(lines), strict=True):
-        starts = step_starts(chunk)
-        for step, start, end in zip(problem.steps, starts, [*starts[1:], len(chunk)], strict=True):
-            if isinstance(step, ReportedError):
-                continue
-            head = chunk[start:end]
-            head = head[: next((i for i, line in enumerate(head) if "---" in line), len(head))]
-            expected = read_step_conditions(head)
-            conditions = step.conditions
-            assert (conditions.time is not None) == kinetic
-            got = {"xi": conditions.xi, "log_xi": conditions.log_xi}
-            got |= {"temperature": conditions.temperature, "pressure": conditions.pressure}
-            if conditions.time is not None:
-                got |= msgspec.structs.asdict(conditions.time)
-            assert got == {key: pytest.approx(value, rel=1e-12) for key, value in expected.items()}
+    kinetic = any(re.match(r"^\s*iopt\(2\)=\s+1 ", line) for line in read_lines(output))
+    for step, lines in step_lines(output):
+        head = lines[: next((i for i, line in enumerate(lines) if "---" in line), len(lines))]
+        expected = read_step_conditions(head)
+        conditions = step.conditions
+        assert (conditions.time is not None) == kinetic
+        got = {"xi": conditions.xi, "log_xi": conditions.log_xi}
+        got |= {"temperature": conditions.temperature, "pressure": conditions.pressure}
+        if conditions.time is not None:
+            got |= msgspec.structs.asdict(conditions.time)
+        assert got == {key: pytest.approx(value, rel=1e-12) for key, value in expected.items()}
 
 
 ## The header of the reactant summary
@@ -458,26 +493,21 @@ def test_parse_eq6_reads_reactants(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    lines = read_lines(output)
-    for problem, chunk in zip(parse_eq6(DATA_DIR / output).problems, problem_lines(lines), strict=True):
-        starts = step_starts(chunk)
-        for step, start, end in zip(problem.steps, starts, [*starts[1:], len(chunk)], strict=True):
-            if isinstance(step, ReportedError):
-                continue
-            expected = read_reactant_summary(chunk[start:end])
-            if expected is None:
-                assert step.reactants is None
-                assert step.reactant_mass_remaining is None
-                assert step.reactant_mass_destroyed is None
-                continue
-            reactants, masses = expected
-            assert step.reactants is not None
-            assert [reactant.name for reactant in step.reactants] == [reactant.name for reactant in reactants]
-            for got, want in zip(step.reactants, reactants, strict=True):
-                assert msgspec.structs.astuple(got)[1:] == pytest.approx(msgspec.structs.astuple(want)[1:], rel=1e-12)
-            got_masses = {"reactant_mass_remaining": step.reactant_mass_remaining}
-            got_masses["reactant_mass_destroyed"] = step.reactant_mass_destroyed
-            assert got_masses == pytest.approx(masses, rel=1e-12)
+    for step, lines in step_lines(output):
+        expected = read_reactant_summary(lines)
+        if expected is None:
+            assert step.reactants is None
+            assert step.reactant_mass_remaining is None
+            assert step.reactant_mass_destroyed is None
+            continue
+        reactants, masses = expected
+        assert step.reactants is not None
+        assert [reactant.name for reactant in step.reactants] == [reactant.name for reactant in reactants]
+        for got, want in zip(step.reactants, reactants, strict=True):
+            assert msgspec.structs.astuple(got)[1:] == pytest.approx(msgspec.structs.astuple(want)[1:], rel=1e-12)
+        got_masses = {"reactant_mass_remaining": step.reactant_mass_remaining}
+        got_masses["reactant_mass_destroyed"] = step.reactant_mass_destroyed
+        assert got_masses == pytest.approx(masses, rel=1e-12)
 
 
 @pytest.mark.parametrize("key", list(COMPOSITION_HEADERS))
@@ -492,18 +522,12 @@ def test_parse_eq6_reads_compositions(output: str, key: str) -> None:
     @param key    The key of the composition
     """
     header = COMPOSITION_HEADERS[key]
-    lines = read_lines(output)
-    for problem, chunk in zip(parse_eq6(DATA_DIR / output).problems, problem_lines(lines), strict=True):
-        starts = step_starts(chunk)
-        for step, start, end in zip(problem.steps, starts, [*starts[1:], len(chunk)], strict=True):
-            if isinstance(step, ReportedError):
-                continue
-            step_lines = chunk[start:end]
-            elements = getattr(step, key)
-            if not any(f"--- {header} ---" in line for line in step_lines):
-                assert elements is None
-                continue
-            assert_elements_match(elements, read_composition_table(step_lines, header))
+    for step, lines in step_lines(output):
+        elements = getattr(step, key)
+        if not any(f"--- {header} ---" in line for line in lines):
+            assert elements is None
+            continue
+        assert_elements_match(elements, read_composition_table(lines, header))
 
 
 def eq6_ph_section(
@@ -665,39 +689,31 @@ def test_parse_eq6_reads_ph(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    lines = read_lines(output)
-    for problem, chunk in zip(parse_eq6(DATA_DIR / output).problems, problem_lines(lines), strict=True):
-        starts = step_starts(chunk)
-        for step, start, end in zip(problem.steps, starts, [*starts[1:], len(chunk)], strict=True):
-            if isinstance(step, ReportedError):
-                continue
-            step_lines = chunk[start:end]
-            if not any("on various pH scales ---" in line for line in step_lines):
-                assert step.redox_properties is None
-                assert step.pch is None
-                assert step.phcl is None
-                assert step.oxygen_fugacity is None
-                assert step.aqueous_properties is None
-                continue
-            properties, extra = read_ph_table(step_lines)
-            assert step.redox_properties is not None
-            assert_redox_properties_list_match(step.redox_properties, properties)
-            assert_ph_extras_match(
-                {"pch": step.pch, "phcl": step.phcl}, {"pch": extra.get("pcH"), "phcl": extra.get("pHCl")}
-            )
-            got: dict[str, float] = {}
-            aqueous = step.aqueous_properties
-            assert aqueous is not None
-            for source in (step.oxygen_fugacity, aqueous, aqueous.volumetric_properties):
-                if source is not None:
-                    got |= {
-                        name: value
-                        for name, value in msgspec.structs.asdict(source).items()
-                        if name != "volumetric_properties"
-                    }
-            assert got == {
-                key: pytest.approx(value, rel=1e-12) for key, value in read_step_properties(step_lines).items()
-            }
+    for step, lines in step_lines(output):
+        if not any("on various pH scales ---" in line for line in lines):
+            assert step.redox_properties is None
+            assert step.pch is None
+            assert step.phcl is None
+            assert step.oxygen_fugacity is None
+            assert step.aqueous_properties is None
+            continue
+        properties, extra = read_ph_table(lines)
+        assert step.redox_properties is not None
+        assert_redox_properties_list_match(step.redox_properties, properties)
+        assert_ph_extras_match(
+            {"pch": step.pch, "phcl": step.phcl}, {"pch": extra.get("pcH"), "phcl": extra.get("pHCl")}
+        )
+        got: dict[str, float] = {}
+        aqueous = step.aqueous_properties
+        assert aqueous is not None
+        for source in (step.oxygen_fugacity, aqueous, aqueous.volumetric_properties):
+            if source is not None:
+                got |= {
+                    name: value
+                    for name, value in msgspec.structs.asdict(source).items()
+                    if name != "volumetric_properties"
+                }
+        assert got == {key: pytest.approx(value, rel=1e-12) for key, value in read_step_properties(lines).items()}
 
 
 ## The header of the more precise aqueous phase masses
@@ -794,19 +810,14 @@ def test_parse_eq6_reads_more_precise_masses(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    lines = read_lines(output)
-    for problem, chunk in zip(parse_eq6(DATA_DIR / output).problems, problem_lines(lines), strict=True):
-        starts = step_starts(chunk)
-        for step, start, end in zip(problem.steps, starts, [*starts[1:], len(chunk)], strict=True):
-            if isinstance(step, ReportedError):
-                continue
-            expected = read_step_masses(chunk[start:end])
-            masses = step.more_precise_aqueous_phase_masses
-            if expected is None:
-                assert masses is None
-            else:
-                assert masses is not None
-                assert msgspec.structs.asdict(masses) == pytest.approx(expected, rel=1e-12)
+    for step, lines in step_lines(output):
+        expected = read_step_masses(lines)
+        masses = step.more_precise_aqueous_phase_masses
+        if expected is None:
+            assert masses is None
+        else:
+            assert masses is not None
+            assert msgspec.structs.asdict(masses) == pytest.approx(expected, rel=1e-12)
 
 
 @pytest.mark.parametrize("key", list(ALKALINITY_HEADERS))
@@ -818,18 +829,13 @@ def test_parse_eq6_reads_alkalinity(output: str, key: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     @param key    The key of the alkalinity
     """
-    lines = read_lines(output)
-    for problem, chunk in zip(parse_eq6(DATA_DIR / output).problems, problem_lines(lines), strict=True):
-        starts = step_starts(chunk)
-        for step, start, end in zip(problem.steps, starts, [*starts[1:], len(chunk)], strict=True):
-            if isinstance(step, ReportedError):
-                continue
-            expected = read_alkalinity_table(chunk[start:end], ALKALINITY_HEADERS[key])
-            alkalinity = getattr(step, key)
-            if expected is None:
-                assert alkalinity is None
-            else:
-                assert_alkalinity_matches(alkalinity, expected)
+    for step, lines in step_lines(output):
+        expected = read_alkalinity_table(lines, ALKALINITY_HEADERS[key])
+        alkalinity = getattr(step, key)
+        if expected is None:
+            assert alkalinity is None
+        else:
+            assert_alkalinity_matches(alkalinity, expected)
 
 
 ## The header of the aqueous solution charge balance
@@ -960,16 +966,71 @@ def test_parse_eq6_reads_charge_balance(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    lines = read_lines(output)
-    for problem, chunk in zip(parse_eq6(DATA_DIR / output).problems, problem_lines(lines), strict=True):
-        starts = step_starts(chunk)
-        for step, start, end in zip(problem.steps, starts, [*starts[1:], len(chunk)], strict=True):
-            if isinstance(step, ReportedError):
-                continue
-            expected = read_step_charge_balance(chunk[start:end])
-            balance = step.aqueous_solution_charge_balance
-            if expected is None:
-                assert balance is None
-            else:
-                assert balance is not None
-                assert msgspec.structs.asdict(balance) == pytest.approx(expected, rel=1e-12)
+    for step, lines in step_lines(output):
+        expected = read_step_charge_balance(lines)
+        balance = step.aqueous_solution_charge_balance
+        if expected is None:
+            assert balance is None
+        else:
+            assert balance is not None
+            assert msgspec.structs.asdict(balance) == pytest.approx(expected, rel=1e-12)
+
+
+def prints(lines: list[str], header: str) -> bool:
+    """
+    Check whether the lines of a step contain a section.
+
+    @param lines  The lines of the step
+    @param header The text of the header of the section
+
+    @return Whether the section is printed
+    """
+    return any(line.strip() == header_text(header).strip() for line in lines)
+
+
+@pytest.mark.parametrize("output", OUTPUTS)
+def test_parse_eq6_reads_aqueous_species(output: str) -> None:
+    """
+    Ensure that `parse_eq6` reads the distribution of aqueous species of each step, and none for a step without it.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    for step, lines in step_lines(output):
+        if prints(lines, SPECIES_HEADER):
+            assert step.aqueous_species is not None
+            assert_species_match(step.aqueous_species, read_species_table(lines))
+        else:
+            assert step.aqueous_species is None
+
+
+@pytest.mark.parametrize("key", list(MEAN_IONIC_HEADERS))
+@pytest.mark.parametrize("output", OUTPUTS)
+def test_parse_eq6_reads_mean_ionic_properties(output: str, key: str) -> None:
+    """
+    Ensure that `parse_eq6` reads each mean ionic properties table of each step, and none if it is not printed.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    @param key    The key of the properties
+    """
+    for step, lines in step_lines(output):
+        expected = read_ionic_properties_table(lines, MEAN_IONIC_HEADERS[key])
+        properties = getattr(step, key)
+        if expected is None:
+            assert properties is None
+        else:
+            assert_ionic_properties_match(properties, expected)
+
+
+@pytest.mark.parametrize("output", OUTPUTS)
+def test_parse_eq6_reads_redox_reactions(output: str) -> None:
+    """
+    Ensure that `parse_eq6` reads the aqueous redox reactions of each step, and none for a step without them.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    for step, lines in step_lines(output):
+        if prints(lines, REDOX_HEADER):
+            assert step.redox_reactions is not None
+            assert_redox_reactions_match(step.redox_reactions, read_redox_table(lines))
+        else:
+            assert step.redox_reactions is None

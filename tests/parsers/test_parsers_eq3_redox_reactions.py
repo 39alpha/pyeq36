@@ -5,15 +5,18 @@ from __future__ import annotations
 import re
 
 import pytest
-from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import Eq3Data, Header, RedoxReaction, Section, read_redox_reactions
-from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.common import (
+    REDOX_HEADER,
+    assert_redox_reactions_match,
+    header_text,
+    problem_lines,
+    read_lines,
+    read_redox_table,
+)
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
-
-## The header of the aqueous redox reactions
-REDOX_HEADER = "Aqueous Redox Reactions"
 
 ## The column header of the aqueous redox reactions, as `prtrdx` writes it (format 1000)
 COLUMN_LINES = [
@@ -59,24 +62,6 @@ def redox_section(*lines: str) -> Section[Eq3Data]:
     )
 
 
-def assert_reactions_match(reactions: list[RedoxReaction], expected: list[RedoxReaction]) -> None:
-    """
-    Assert that redox reactions match the expected reactions, in order, to a relative tolerance of `1e-12`.
-
-    @param reactions The redox reactions
-    @param expected  The expected redox reactions
-    """
-    assert [reaction.couple for reaction in reactions] == [reaction.couple for reaction in expected]
-    for reaction, expected_reaction in zip(reactions, expected, strict=True):
-        for field in fields(RedoxReaction)[1:]:
-            value = getattr(reaction, field.name)
-            assert type(value) is float, (reaction.couple, field.name)
-            assert value == pytest.approx(getattr(expected_reaction, field.name), rel=1e-12), (
-                reaction.couple,
-                field.name,
-            )
-
-
 @pytest.mark.parametrize("trailing", [NOTE_LINES, []], ids=["with-note", "at-section-end"])
 @pytest.mark.parametrize(
     ("lines", "expected"),
@@ -95,7 +80,7 @@ def test_read_redox_reactions(lines: list[str], expected: list[RedoxReaction], t
     """
     output = read_redox_reactions(redox_section(*COLUMN_LINES, *lines, *trailing))
     assert list(output) == ["redox_reactions"]
-    assert_reactions_match(output.get("redox_reactions"), expected)
+    assert_redox_reactions_match(output.get("redox_reactions"), expected)
 
 
 @pytest.mark.parametrize(
@@ -122,7 +107,7 @@ def test_read_redox_reactions_skips_blank_lines_after_column_header(blanks: int)
     """
     lines = [*COLUMN_LINES[:2], *["\n"] * blanks, DEFAULT_LINE, *COUPLE_LINES, *NOTE_LINES]
     output = read_redox_reactions(redox_section(*lines))
-    assert_reactions_match(output.get("redox_reactions"), [DEFAULT, *COUPLES])
+    assert_redox_reactions_match(output.get("redox_reactions"), [DEFAULT, *COUPLES])
 
 
 @pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])
@@ -165,29 +150,6 @@ def test_read_redox_reactions_rejects_unpaired_couple(row: int, name: str) -> No
         _ = read_redox_reactions(redox_section(*COLUMN_LINES, *lines, *NOTE_LINES))
 
 
-def read_redox_table(lines: list[str]) -> list[RedoxReaction]:
-    """
-    Read the aqueous redox reactions of an EQ3 output independently of the parser.
-
-    @param lines The lines of the output
-
-    @return The redox reactions, in the order printed
-    """
-    start = next(i for i, line in enumerate(lines) if line.strip() == header_text(REDOX_HEADER).strip())
-    reactions: list[RedoxReaction] = []
-    for line in lines[start + 4 :]:
-        if not line.strip():
-            break
-        name, *values = line.split()
-        couple: str | tuple[str, str] = name
-        if name != "DEFAULT":
-            first, second = name.split("/")
-            couple = (first, second)
-        eh, pe, log_fo2, ah = (float(value) for value in values)
-        reactions.append(RedoxReaction(couple=couple, Eh=eh, pe=pe, log_fo2=log_fo2, Ah=ah))
-    return reactions
-
-
 @pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3_reads_redox_reactions(output: str) -> None:
     """
@@ -198,4 +160,4 @@ def test_parse_eq3_reads_redox_reactions(output: str) -> None:
     for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
         reactions = parsed.redox_reactions
         assert reactions[0].couple == "DEFAULT"
-        assert_reactions_match(reactions, read_redox_table(lines))
+        assert_redox_reactions_match(reactions, read_redox_table(lines))

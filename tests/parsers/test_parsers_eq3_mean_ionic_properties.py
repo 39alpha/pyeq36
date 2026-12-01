@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 import pytest
-from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
@@ -17,7 +16,14 @@ from eq36.parsers.parsers import (
     read_mean_ionic_properties,
     read_stoichiometric_ionic_props,
 )
-from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.common import (
+    MEAN_IONIC_HEADERS,
+    assert_ionic_properties_match,
+    header_text,
+    problem_lines,
+    read_ionic_properties_table,
+    read_lines,
+)
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 if TYPE_CHECKING:
@@ -45,7 +51,7 @@ SECTIONS = {
     for section in [
         MeanIonicSection(
             "stoichiometric_mean_ionic_props",
-            "Stoichiometric Mean Ionic Properties",
+            MEAN_IONIC_HEADERS["stoichiometric_mean_ionic_props"],
             read_stoichiometric_ionic_props,
             [
                 "\n",
@@ -56,7 +62,7 @@ SECTIONS = {
         ),
         MeanIonicSection(
             "mean_ionic_props",
-            "Mean Ionic Properties",
+            MEAN_IONIC_HEADERS["mean_ionic_props"],
             read_mean_ionic_properties,
             [
                 "\n",
@@ -117,21 +123,6 @@ def mean_ionic_section(section: MeanIonicSection, *lines: str) -> Section[Eq3Dat
     )
 
 
-def assert_properties_match(properties: list[IonicProperty], expected: list[IonicProperty]) -> None:
-    """
-    Assert that ionic properties match the expected properties, in order, to a relative tolerance of `1e-12`.
-
-    @param properties The ionic properties
-    @param expected   The expected ionic properties
-    """
-    assert [entry.species for entry in properties] == [entry.species for entry in expected]
-    for entry, expected_entry in zip(properties, expected, strict=True):
-        for field in fields(IonicProperty)[1:]:
-            value = getattr(entry, field.name)
-            assert type(value) is float, (entry.species, field.name)
-            assert value == pytest.approx(getattr(expected_entry, field.name), rel=1e-12), (entry.species, field.name)
-
-
 @pytest.mark.parametrize("with_note", [True, False], ids=["with-note", "at-section-end"])
 @pytest.mark.parametrize("key", list(SECTIONS))
 def test_read_mean_ionic_properties(key: str, with_note: bool) -> None:
@@ -147,7 +138,7 @@ def test_read_mean_ionic_properties(key: str, with_note: bool) -> None:
         "dict[str, object]", section.handler(mean_ionic_section(section, *COLUMN_LINES, *ROW_LINES, *trailing))
     )
     assert list(output) == [key]
-    assert_properties_match(cast("list[IonicProperty]", output[key]), PROPERTIES)
+    assert_ionic_properties_match(cast("list[IonicProperty]", output[key]), PROPERTIES)
 
 
 @pytest.mark.parametrize(
@@ -180,7 +171,7 @@ def test_read_mean_ionic_properties_skips_blank_lines_after_column_header(key: s
     section = SECTIONS[key]
     lines = [*COLUMN_LINES[:2], *["\n"] * blanks, *ROW_LINES, *section.note]
     output = cast("dict[str, object]", section.handler(mean_ionic_section(section, *lines)))
-    assert_properties_match(cast("list[IonicProperty]", output[key]), PROPERTIES)
+    assert_ionic_properties_match(cast("list[IonicProperty]", output[key]), PROPERTIES)
 
 
 @pytest.mark.parametrize("blanks", [0, 1], ids=["no-blank-line", "one-blank-line"])
@@ -234,41 +225,6 @@ def test_read_mean_ionic_properties_rejects_unpaired_name(key: str, row: int, na
         _ = section.handler(mean_ionic_section(section, *COLUMN_LINES, *lines, *section.note))
 
 
-## A three-digit exponent written without the `E`, as `1pe11.4` writes it
-FORTRAN_EXPONENT = re.compile(r"(?<=\d)([-+]\d{3})$")
-
-
-def read_properties_table(lines: list[str], section: MeanIonicSection) -> list[IonicProperty] | None:
-    """
-    Read a mean ionic properties table of an EQ3 output independently of the parser.
-
-    @param lines   The lines of the output
-    @param section The mean ionic properties section
-
-    @return The ionic properties, in the order printed, or `None` if the section is absent
-    """
-    start = next((i for i, line in enumerate(lines) if line.strip() == header_text(section.header).strip()), None)
-    if start is None:
-        return None
-    properties: list[IonicProperty] = []
-    for line in lines[start + 4 :]:
-        if not line.strip():
-            break
-        name, *values = line.split()
-        cation, anion = name.split("/")
-        log_activity, log_molality, log_gamma, gamma = (float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values)
-        properties.append(
-            IonicProperty(
-                species=(cation, anion),
-                log_activity=log_activity,
-                log_molality=log_molality,
-                log_gamma=log_gamma,
-                gamma=gamma,
-            )
-        )
-    return properties
-
-
 @pytest.mark.parametrize("key", list(SECTIONS))
 @pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3_reads_mean_ionic_properties(output: str, key: str) -> None:
@@ -279,8 +235,8 @@ def test_parse_eq3_reads_mean_ionic_properties(output: str, key: str) -> None:
     @param key    The key of the properties
     """
     for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
-        expected = read_properties_table(lines, SECTIONS[key])
+        expected = read_ionic_properties_table(lines, SECTIONS[key].header)
         if expected is None:
             assert getattr(parsed, key) is None
         else:
-            assert_properties_match(cast("list[IonicProperty]", getattr(parsed, key)), expected)
+            assert_ionic_properties_match(cast("list[IonicProperty]", getattr(parsed, key)), expected)

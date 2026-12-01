@@ -5,15 +5,18 @@ from __future__ import annotations
 import re
 
 import pytest
-from msgspec.structs import fields
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import AqueousSpecies, Eq3Data, Header, Section, read_aqueous_species
-from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.common import (
+    SPECIES_HEADER,
+    assert_species_match,
+    header_text,
+    problem_lines,
+    read_lines,
+    read_species_table,
+)
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
-
-## The header of the distribution of aqueous species
-SPECIES_HEADER = "Distribution of Aqueous Solute Species"
 
 ## The column header of the distribution of aqueous species, as `prtaqs` writes it (format 1010)
 COLUMN_LINES = [
@@ -64,21 +67,6 @@ def species_section(*lines: str) -> Section[Eq3Data]:
         header_text=SPECIES_HEADER,
         filename=None,
     )
-
-
-def assert_species_match(species: list[AqueousSpecies], expected: list[AqueousSpecies]) -> None:
-    """
-    Assert that aqueous species match the expected species, in order, to a relative tolerance of `1e-12`.
-
-    @param species  The aqueous species
-    @param expected The expected aqueous species
-    """
-    assert [entry.name for entry in species] == [entry.name for entry in expected]
-    for entry, expected_entry in zip(species, expected, strict=True):
-        for field in fields(AqueousSpecies)[1:]:
-            value = getattr(entry, field.name)
-            assert type(value) is float, (entry.name, field.name)
-            assert value == pytest.approx(getattr(expected_entry, field.name), rel=1e-12), (entry.name, field.name)
 
 
 @pytest.mark.parametrize(
@@ -158,39 +146,6 @@ def test_read_aqueous_species_rejects_short_row(row: int) -> None:
     lines[row] = lines[row].rsplit(maxsplit=1)[0] + "\n"
     with pytest.raises(ParserError, match=re.escape(f"expected 4 columns, got 3 at line {105 + row}")):
         _ = read_aqueous_species(species_section(*COLUMN_LINES, *lines, *CUT_OFF_LINES))
-
-
-## A three-digit exponent written without the `E`, as `1pe11.4` writes it
-FORTRAN_EXPONENT = re.compile(r"(?<=\d)([-+]\d{3})$")
-
-
-def read_species_table(lines: list[str]) -> list[AqueousSpecies]:
-    """
-    Read the distribution of aqueous species of an EQ3 output independently of the parser.
-
-    @param lines The lines of the output
-
-    @return The aqueous species, in the order printed
-    """
-    start = next(i for i, line in enumerate(lines) if line.strip() == header_text(SPECIES_HEADER).strip())
-    species: list[AqueousSpecies] = []
-    for line in lines[start + 4 :]:
-        if not line.strip():
-            break
-        name, *values = line.split()
-        molality, log_molality, log_gamma, log_activity = (
-            float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values
-        )
-        species.append(
-            AqueousSpecies(
-                name=name,
-                molality=molality,
-                log_molality=log_molality,
-                log_gamma=log_gamma,
-                log_activity=log_activity,
-            )
-        )
-    return species
 
 
 @pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
