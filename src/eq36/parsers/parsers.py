@@ -1354,48 +1354,6 @@ def split_sections(  # noqa: C901
     return sections
 
 
-HEADERS: list[Header[Eq3Data]] = [
-    Header(pattern="_problem_statement_", is_container=True, handler=read_problem_statement),
-    Header(pattern="Elemental Composition of the Aqueous Solution", handler=read_elemental_composition),
-    Header(pattern="Numerical Composition of the Aqueous Solution", handler=read_numerical_composition),
-    Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_sensible_composition),
-    Header(pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"], handler=read_ph),
-    Header(pattern="HCO3-CO3-OH Total Alkalinity", handler=read_hco3_co3_oh_alkalinity),
-    Header(pattern="Extended Total Alkalinity", handler=read_extended_alkalinity),
-    Header(pattern="Input Total Alkalinity", handler=read_input_alkalinity),
-    Header(pattern="Electrical Balance Totals", handler=read_electrical_balance_totals),
-    Header(pattern=re.compile(r"Electrical Balancing on (.*)")),
-    Header(
-        pattern=[
-            "Cation/H+ Activity Ratios",
-            "Ion-H+ Activity Ratios",
-            "Ion-H+ Activity Ratios and Neutral Species Activities",
-        ],
-    ),
-    Header(pattern="Distribution of Aqueous Solute Species", handler=read_aqueous_species),
-    Header(pattern="Stoichiometric Mean Ionic Properties", handler=read_stoichiometric_ionic_props),
-    Header(pattern="Mean Ionic Properties", handler=read_mean_ionic_properties),
-    Header(pattern=re.compile(r"(Major )?Species by Contribution to Aqueous Mass Balances")),
-    Header(pattern="Aqueous Redox Reactions", handler=read_redox_reactions),
-    Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium", handler=read_unfixed_reactions),
-    Header(pattern="Saturation States of Pure Solids", handler=read_pure_solids_saturations),
-    Header(pattern="Saturation States of Pure Liquids", handler=read_pure_liquids),
-    Header(pattern="Saturation States of Solid Solutions"),
-    Header(pattern="Saturation States of Generic Ion Exchangers", handler=read_ion_exchanger_saturations),
-    Header(pattern="Summary of Saturated and Supersaturated Phases"),
-    Header(pattern="Saturation States of Input Solid Solutions", is_container=True),
-    Header(
-        pattern="Saturation States of Hypothetical Solid Solutions",
-        is_container=True,
-        handler=read_solid_solution_saturations,
-    ),
-    Header(pattern="Saturation States of Input Generic Ion Exchangers"),
-    Header(pattern="Generic Ion Exchangers", is_container=True),
-    Header(pattern="Fugacities", handler=read_fugacities),
-    Header(pattern="_problem_summary_"),
-]
-
-
 class Problem(msgspec.Struct, Generic[T], frozen=True, kw_only=True, omit_defaults=True):
     """A single problem in an EQ3/6 output file."""
 
@@ -1528,6 +1486,67 @@ def parse(
     )
 
 
+EQ3_HEADERS: list[Header[Eq3Data]] = [
+    Header(pattern="_problem_statement_", is_container=True, handler=read_problem_statement),
+    Header(pattern="Elemental Composition of the Aqueous Solution", handler=read_elemental_composition),
+    Header(pattern="Numerical Composition of the Aqueous Solution", handler=read_numerical_composition),
+    Header(pattern="Sensible Composition of the Aqueous Solution", handler=read_sensible_composition),
+    Header(pattern=["The pH, Eh, pe-, and Ah on various pH scales", "The pH on various pH scales"], handler=read_ph),
+    Header(pattern="HCO3-CO3-OH Total Alkalinity", handler=read_hco3_co3_oh_alkalinity),
+    Header(pattern="Extended Total Alkalinity", handler=read_extended_alkalinity),
+    Header(pattern="Input Total Alkalinity", handler=read_input_alkalinity),
+    Header(pattern="Electrical Balance Totals", handler=read_electrical_balance_totals),
+    Header(pattern=re.compile(r"Electrical Balancing on (.*)")),
+    Header(
+        pattern=[
+            "Cation/H+ Activity Ratios",
+            "Ion-H+ Activity Ratios",
+            "Ion-H+ Activity Ratios and Neutral Species Activities",
+        ],
+    ),
+    Header(pattern="Distribution of Aqueous Solute Species", handler=read_aqueous_species),
+    Header(pattern="Stoichiometric Mean Ionic Properties", handler=read_stoichiometric_ionic_props),
+    Header(pattern="Mean Ionic Properties", handler=read_mean_ionic_properties),
+    Header(pattern=re.compile(r"(Major )?Species by Contribution to Aqueous Mass Balances")),
+    Header(pattern="Aqueous Redox Reactions", handler=read_redox_reactions),
+    Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium", handler=read_unfixed_reactions),
+    Header(pattern="Saturation States of Pure Solids", handler=read_pure_solids_saturations),
+    Header(pattern="Saturation States of Pure Liquids", handler=read_pure_liquids),
+    Header(pattern="Saturation States of Solid Solutions"),
+    Header(pattern="Saturation States of Generic Ion Exchangers", handler=read_ion_exchanger_saturations),
+    Header(pattern="Summary of Saturated and Supersaturated Phases"),
+    Header(pattern="Saturation States of Input Solid Solutions", is_container=True),
+    Header(
+        pattern="Saturation States of Hypothetical Solid Solutions",
+        is_container=True,
+        handler=read_solid_solution_saturations,
+    ),
+    Header(pattern="Saturation States of Input Generic Ion Exchangers"),
+    Header(pattern="Generic Ion Exchangers", is_container=True),
+    Header(pattern="Fugacities", handler=read_fugacities),
+    Header(pattern="_problem_summary_"),
+]
+
+
 def parse_eq3(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> Output[Eq3Output]:
     """Parse an EQ3 output file."""
-    return parse(file, HEADERS, Eq3Output, filename=filename)
+    return parse(file, EQ3_HEADERS, Eq3Output, filename=filename)
+
+
+class Eq6Data(TypedDict, closed=True, total=False):
+    """The raw data read while parsing Eq3 output."""
+
+
+class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
+    """The output of Eq3."""
+
+
+EQ6_HEADERS: list[Header[Eq6Data]] = [
+    Header(pattern="_problem_statement_", is_container=True),
+    Header(pattern="_problem_summary_"),
+]
+
+
+def parse_eq6(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> Output[Eq6Output]:
+    """Parse an EQ6 output file."""
+    return parse(file, EQ6_HEADERS, Eq6Output, filename=filename)

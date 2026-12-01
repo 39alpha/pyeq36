@@ -13,7 +13,7 @@ import pytest
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     CAPTURE_HEADER_PATTERN,
-    HEADERS,
+    EQ3_HEADERS,
     Conditions,
     Element,
     Eq3Data,
@@ -102,13 +102,13 @@ def test_split_sections_partitions_output(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     lines = read_lines(output)
-    sections = split(lines, HEADERS)
+    sections = split(lines, EQ3_HEADERS)
 
-    assert sections[0].header is HEADERS[0]
-    assert sections[-1].header is HEADERS[-1]
+    assert sections[0].header is EQ3_HEADERS[0]
+    assert sections[-1].header is EQ3_HEADERS[-1]
     assert [line for section in sections for line in section.lines] == lines
 
-    positions = [HEADERS.index(section.header) for section in sections]
+    positions = [EQ3_HEADERS.index(section.header) for section in sections]
     assert positions == sorted(positions)
 
     for section in sections[1:-1]:
@@ -125,7 +125,7 @@ def test_split_sections_finds_always_printed_sections(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    found = {section.header.key for section in split(read_lines(output), HEADERS)}
+    found = {section.header.key for section in split(read_lines(output), EQ3_HEADERS)}
     assert ALWAYS_PRINTED <= found
 
 
@@ -136,7 +136,7 @@ def test_split_sections_finds_problem_summary(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    summary = split(read_lines(output), HEADERS)[-1]
+    summary = split(read_lines(output), EQ3_HEADERS)[-1]
     assert summary.lines[0].startswith(" - - -")
     assert summary.lines[-1].strip() == "Normal exit"
 
@@ -210,7 +210,7 @@ def test_parse_eq3_locates_invalid_data(
     path = DATA_DIR / output
     lines = read_lines(output)
     start = next(i for i, line in enumerate(lines) if line.startswith(" Reading problem"))
-    monkeypatch.setattr("eq36.parsers.parsers.HEADERS", [replace(HEADERS[0], handler=None), *HEADERS[1:]])
+    monkeypatch.setattr("eq36.parsers.parsers.EQ3_HEADERS", [replace(EQ3_HEADERS[0], handler=None), *EQ3_HEADERS[1:]])
     with pytest.raises(ParserError, match="parser produced invalid data while parsing problem 1, step 1") as info:
         _ = parse_eq3(lines if kind == "lines" else path, filename=filename)
     assert isinstance(info.value.__cause__, msgspec.ValidationError)
