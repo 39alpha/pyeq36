@@ -1,4 +1,4 @@
-"""Test the conditions handler of the section-based EQ6 output parser, `eq36.parsers.parsers`."""
+"""Test the conditions handler of the section-based EQ6 output parser, `eq36.parsers.eq6`."""
 
 from __future__ import annotations
 
@@ -7,15 +7,10 @@ import re
 import msgspec
 import pytest
 
+from eq36.parsers.eq6 import Eq6Data, read_eq6_conditions
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import (
-    Eq6Conditions,
-    Eq6Data,
-    Header,
-    Section,
-    Timepoint,
-    read_eq6_conditions,
-)
+from eq36.parsers.models import Eq6Conditions, Timepoint
+from eq36.parsers.sections import Header, Section
 from tests.parsers.common import (
     FORTRAN_EXPONENT,
     read_lines,

@@ -1,4 +1,9 @@
-"""Test the section-based parsing machinery, `eq36.parsers.parsers`."""
+"""
+Test the section-based parsing machinery.
+
+This covers `eq36.parsers.text`, `eq36.parsers.sections` and `eq36.parsers.parse`, along with the saturation table
+readers shared by the EQ3 and EQ6 parsers in `eq36.parsers.common`.
+"""
 
 from __future__ import annotations
 
@@ -14,39 +19,32 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from eq36.parsers.common import read_saturation_table, read_saturation_table_block
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import (
-    Eq3Data,
-    Header,
-    Output,
-    PhaseSaturation,
-    Problem,
+from eq36.parsers.models import Output, PhaseSaturation, Problem, ReportedError, SaturationState
+from eq36.parsers.parse import _location, parse, split_sections
+from eq36.parsers.sections import Header, Section
+from eq36.parsers.text import (
     Property,
-    ReportedError,
-    SaturationState,
-    Section,
     Value,
-    _location,
     block_begin,
     block_end,
     field_as_float,
     indented_block_begin,
     indented_block_end,
-    parse,
     property_block_end,
     read_basic_table,
     read_indented_table_block,
     read_properties_block,
-    read_saturation_table,
-    read_saturation_table_block,
     read_table_block,
     read_value_list,
-    split_sections,
 )
 from tests.parsers.common import ERROR_LINES, ERROR_MESSAGE, XI_PREFIX, header_text, split
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from eq36.parsers.eq3 import Eq3Data
 
 SEPARATOR = " - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\n"
 

@@ -1,14 +1,15 @@
-"""Test the fugacities handler of the section-based EQ3 output parser, `eq36.parsers.parsers`."""
+"""Test the fugacities handler of the section-based EQ3 output parser, `eq36.parsers.common`."""
 
 from __future__ import annotations
 
 import re
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from eq36.parsers.common import read_fugacities
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import Eq3Data, Fugacity, Section, read_fugacities
+from eq36.parsers.models import Fugacity
 from tests.parsers.common import (
     FUGACITIES_HEADER,
     assert_fugacities_match,
@@ -18,6 +19,10 @@ from tests.parsers.common import (
     read_lines,
 )
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
+
+if TYPE_CHECKING:
+    from eq36.parsers.eq3 import Eq3Data
+    from eq36.parsers.sections import Section
 
 ## The column header of the fugacities, as `prtfug` writes it (format 1000)
 COLUMN_LINES = [

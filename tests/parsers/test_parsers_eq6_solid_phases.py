@@ -3,27 +3,23 @@
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
 
 import msgspec
 import pytest
 
+from eq36.parsers.eq6 import Eq6Data, read_solid_mass_balance, read_solid_phases, read_solid_phases_es
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import (
-    Eq6Data,
-    Section,
-    SimpleSolidPhase,
-    SolidMassBalance,
-    SolidPhase,
-    read_solid_mass_balance,
-    read_solid_phases,
-    read_solid_phases_es,
-)
+from eq36.parsers.models import SimpleSolidPhase, SolidMassBalance, SolidPhase
 from tests.parsers.common import (
     FORTRAN_EXPONENT,
     header_text,
     make_section,
 )
 from tests.parsers.test_parsers_eq6 import OUTPUTS, step_lines
+
+if TYPE_CHECKING:
+    from eq36.parsers.sections import Section
 
 ## The header of the summary of solid phases in the equilibrium system
 SOLID_PHASES_HEADER = "Summary of Solid Phases (ES)"

@@ -8,18 +8,11 @@ from typing import cast
 import pytest
 from msgspec.structs import fields, replace
 
+from eq36.parsers.common import read_fo2_and_aqueous_properties
+from eq36.parsers.eq3 import Eq3Data, read_eq3_sensible_composition
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import (
-    AqueousProperties,
-    Element,
-    Eq3Data,
-    Header,
-    OxygenFugacity,
-    Section,
-    VolumetricProperties,
-    read_eq3_sensible_composition,
-    read_fo2_and_aqueous_properties,
-)
+from eq36.parsers.models import AqueousProperties, Element, OxygenFugacity, VolumetricProperties
+from eq36.parsers.sections import Header, Section
 from tests.parsers.common import (
     AQUEOUS,
     DENSITY_LINES,

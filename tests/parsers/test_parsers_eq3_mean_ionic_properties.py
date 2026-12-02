@@ -1,4 +1,4 @@
-"""Test the mean ionic properties handlers of the section-based EQ3 output parser, `eq36.parsers.parsers`."""
+"""Test the mean ionic properties handlers of the section-based EQ3 output parser, `eq36.parsers.common`."""
 
 from __future__ import annotations
 
@@ -8,13 +8,9 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from eq36.parsers.common import read_mean_ionic_properties, read_stoichiometric_ionic_props
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import (
-    IonicProperty,
-    Section,
-    read_mean_ionic_properties,
-    read_stoichiometric_ionic_props,
-)
+from eq36.parsers.models import IonicProperty
 from tests.parsers.common import (
     MEAN_IONIC_HEADERS,
     assert_ionic_properties_match,
@@ -28,7 +24,8 @@ from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from eq36.parsers.parsers import Eq3Data
+    from eq36.parsers.eq3 import Eq3Data
+    from eq36.parsers.sections import Section
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-"""Test the mean ionic properties handlers of the section-based EQ6 output parser, `eq36.parsers.parsers`."""
+"""Test the mean ionic properties handlers of the section-based EQ6 output parser, `eq36.parsers.common`."""
 
 from __future__ import annotations
 

@@ -1,19 +1,16 @@
-"""Test the pH handler of the section-based EQ3 output parser, `eq36.parsers.parsers`."""
+"""Test the pH handler of the section-based EQ3 output parser, `eq36.parsers.eq3`."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import replace
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from eq36.parsers.common import read_ph
+from eq36.parsers.eq3 import read_eq3_ph
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import (
-    RedoxProperties,
-    read_eq3_ph,
-    read_ph,
-)
 from tests.parsers.common import (
     assert_ph_extras_match,
     assert_redox_properties_list_match,
@@ -24,6 +21,9 @@ from tests.parsers.common import (
     read_ph_table,
 )
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
+
+if TYPE_CHECKING:
+    from eq36.parsers.models import RedoxProperties
 
 
 @pytest.mark.parametrize("model_scale", [False, True], ids=["nbs-or-mesmer", "model-scale"])

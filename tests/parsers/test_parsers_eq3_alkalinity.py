@@ -1,4 +1,4 @@
-"""Test the alkalinity handlers of the section-based EQ3 output parser, `eq36.parsers.parsers`."""
+"""Test the alkalinity handlers of the section-based EQ3 output parser, `eq36.parsers.common`."""
 
 from __future__ import annotations
 
@@ -8,15 +8,10 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from eq36.parsers.common import read_extended_alkalinity, read_hco3_co3_oh_alkalinity, read_input_alkalinity
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import (
-    Alkalinity,
-    Header,
-    Section,
-    read_extended_alkalinity,
-    read_hco3_co3_oh_alkalinity,
-    read_input_alkalinity,
-)
+from eq36.parsers.models import Alkalinity
+from eq36.parsers.sections import Header, Section
 from tests.parsers.common import (
     ALKALINITY_HEADERS,
     assert_alkalinity_matches,
@@ -31,7 +26,7 @@ from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from eq36.parsers.parsers import Eq3Data
+    from eq36.parsers.eq3 import Eq3Data
 
 
 @dataclass(frozen=True)

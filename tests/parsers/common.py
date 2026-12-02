@@ -5,32 +5,33 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import TypeVar
+from typing import TYPE_CHECKING, TypeVar
 
 import pytest
 from msgspec.structs import fields
 
-from eq36.parsers.parsers import (
+from eq36.parsers.models import (
     Alkalinity,
     AqueousProperties,
     AqueousSpecies,
     Element,
     EndMemberSaturation,
-    Eq3Data,
     Fugacity,
-    Header,
     IonicProperty,
     OxygenFugacity,
     PhaseSaturation,
     RedoxProperties,
     RedoxReaction,
     SaturationState,
-    Section,
     SolidSolutionProductPhase,
     UnfixedReaction,
     VolumetricProperties,
-    split_sections,
 )
+from eq36.parsers.parse import split_sections
+from eq36.parsers.sections import Header, Section
+
+if TYPE_CHECKING:
+    from eq36.parsers.eq3 import Eq3Data
 
 ## The prefix of the line that starts a step of a problem
 XI_PREFIX = " " * 20 + "Xi="

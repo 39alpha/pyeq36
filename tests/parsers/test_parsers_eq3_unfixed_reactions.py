@@ -1,14 +1,16 @@
-"""Test the unfixed reactions handler of the section-based EQ3 output parser, `eq36.parsers.parsers`."""
+"""Test the unfixed reactions handler of the section-based EQ3 output parser, `eq36.parsers.common`."""
 
 from __future__ import annotations
 
 import math
 import re
+from typing import TYPE_CHECKING
 
 import pytest
 
+from eq36.parsers.common import read_unfixed_reactions
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import Eq3Data, Section, UnfixedReaction, read_unfixed_reactions
+from eq36.parsers.models import UnfixedReaction
 from tests.parsers.common import (
     UNFIXED_HEADER,
     assert_unfixed_reactions_match,
@@ -18,6 +20,10 @@ from tests.parsers.common import (
     read_unfixed_table,
 )
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
+
+if TYPE_CHECKING:
+    from eq36.parsers.eq3 import Eq3Data
+    from eq36.parsers.sections import Section
 
 ## The column header of the unfixed reactions, as `prtsia` writes it (format 1010)
 COLUMN_LINES = [

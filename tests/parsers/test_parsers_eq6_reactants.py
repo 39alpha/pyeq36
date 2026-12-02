@@ -1,4 +1,4 @@
-"""Test the reactant summary handler of the section-based EQ6 output parser, `eq36.parsers.parsers`."""
+"""Test the reactant summary handler of the section-based EQ6 output parser, `eq36.parsers.eq6`."""
 
 from __future__ import annotations
 
@@ -7,14 +7,10 @@ import re
 import msgspec
 import pytest
 
+from eq36.parsers.eq6 import Eq6Data, read_reactants
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import (
-    Eq6Data,
-    Header,
-    Reactant,
-    Section,
-    read_reactants,
-)
+from eq36.parsers.models import Reactant
+from eq36.parsers.sections import Header, Section
 from tests.parsers.common import (
     FORTRAN_EXPONENT,
 )

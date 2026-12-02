@@ -1,23 +1,22 @@
-"""Test the solid solution product phases handler of the section-based EQ6 output parser, `eq36.parsers.parsers`."""
+"""Test the solid solution product phases handler of the section-based EQ6 output parser, `eq36.parsers.eq6`."""
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
-from eq36.parsers.parsers import (
-    EndMemberSaturation,
-    Eq6Data,
-    SaturationState,
-    Section,
-    SolidSolutionProductPhase,
-    read_solid_solution_product_phases,
-)
+from eq36.parsers.eq6 import Eq6Data, read_solid_solution_product_phases
+from eq36.parsers.models import EndMemberSaturation, SaturationState, SolidSolutionProductPhase
 from tests.parsers.common import (
     assert_solid_solutions_match,
     make_section,
     read_solid_solutions_table,
 )
 from tests.parsers.test_parsers_eq6 import OUTPUTS, step_lines
+
+if TYPE_CHECKING:
+    from eq36.parsers.sections import Section
 
 ## The header of the solid solution product phases
 PRODUCT_PHASES_HEADER = "Solid Solution Product Phases"

@@ -1,4 +1,8 @@
-"""Test the composition handlers of the section-based EQ3 output parser, `eq36.parsers.parsers`."""
+"""
+Test the composition handlers of the section-based EQ3 output parser.
+
+The handlers are in `eq36.parsers.common` and `eq36.parsers.eq3`.
+"""
 
 from __future__ import annotations
 
@@ -8,16 +12,10 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
+from eq36.parsers.common import read_elemental_composition, read_elements_table, read_numerical_composition
+from eq36.parsers.eq3 import Eq3Data, read_eq3_sensible_composition
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import (
-    Element,
-    Eq3Data,
-    Section,
-    read_elemental_composition,
-    read_elements_table,
-    read_eq3_sensible_composition,
-    read_numerical_composition,
-)
+from eq36.parsers.models import Element
 from tests.parsers.common import (
     AQUEOUS_LINES,
     COMPOSITION_HEADERS,
@@ -35,6 +33,8 @@ from tests.parsers.common import (
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from eq36.parsers.sections import Section
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 
