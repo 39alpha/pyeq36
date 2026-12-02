@@ -1,4 +1,4 @@
-"""Provide a parsers for the EQ3 and EQ6 output files."""
+"""Provide parsers for EQ3 and EQ6 output files."""
 
 from __future__ import annotations
 
@@ -25,7 +25,27 @@ NUMERIC_FALLBACK_RE: re.Pattern[str] = re.compile(r"[0-9Ee\+\.-]+")
 
 
 def field_as_float(field: str, filename: str | Path | None, linenum: int | None) -> float:
-    """Parse a string from an EQ3/6 output file as a `float`."""
+    """
+    Parse a field from an EQ3/6 output file as a `float`.
+
+    Leading and trailing whitespace is ignored, and the field is then parsed as
+    the first of the following that applies:
+
+    1. `nan`, if the field is `"N/A"` or contains a `*`, e.g. a Fortran overflow
+       such as `"**********"`
+    2. a Fortran-style float with the exponent marker omitted, e.g. `"1.234-100"`
+       is read as `1.234e-100`
+    3. the first run of numeric characters (digits, `E`, `e`, `+`, `-` and `.`)
+       in the field, e.g. `"1.0E+00"`
+
+    @param field    The field to parse
+    @param filename The name of the file from which the field was read, used in error messages
+    @param linenum  The line number from which the field was read, used in error messages
+
+    @return The parsed value
+
+    @throws ParserError if the field cannot be parsed as a `float`
+    """
     field = field.strip()
     if field == "N/A" or "*" in field:
         return float("nan")
@@ -47,9 +67,9 @@ def field_as_float(field: str, filename: str | Path | None, linenum: int | None)
 
 @dataclass(frozen=True, slots=True)
 class FileChunk:
-    """A problem."""
+    """A contiguous chunk of lines from an output file, such as a problem or a step."""
 
-    ## The line number of the file at which the section starts, i.e. the line number of the section header
+    ## The line number of the file at which the section starts.
     start: int
     ## The newline terminated lines of the section
     lines: list[str]
@@ -63,7 +83,21 @@ T = TypeVar("T", bound=msgspec.Struct)
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Header(Generic[S]):
-    """A known header."""
+    """
+    A known section header of an EQ3/6 output file, and how to handle its section.
+
+    Section headers take the form `--- <header text> ---`. The `pattern` is
+    matched against the header text, and is either a string, which must equal the
+    text exactly, a compiled regular expression, which must match at the start of
+    the text, or a list of either, any of which may match. The pseudo-headers
+    `"_problem_statement_"` and `"_problem_summary_"` denote the text before the
+    first section and after the last section, respectively (see `split_sections`).
+
+    The section of a container header (`is_container`) may contain headers that
+    are not known, e.g. those of subsections; an unknown header is otherwise an
+    error. If a `handler` is provided, it is used to parse the section (see
+    `Section.parse`); otherwise the section is not parsed.
+    """
 
     pattern: str | re.Pattern[str] | list[str] | list[re.Pattern[str]]
     is_container: bool = False
@@ -71,12 +105,24 @@ class Header(Generic[S]):
 
     @property
     def key(self) -> str:
-        """Get a unique key for a the header."""
+        """
+        Get a key identifying the header, for use in error messages.
+
+        @return The header's pattern, or the first pattern if `pattern` is a list;
+                compiled regular expressions are represented by their pattern string
+        """
         pattern = self.pattern[0] if isinstance(self.pattern, list) else self.pattern
         return pattern if isinstance(pattern, str) else pattern.pattern
 
     def match(self, header: str) -> bool:
-        """Match a string against the header pattern."""
+        """
+        Determine whether header text matches the header's pattern.
+
+        @param header The text of a header, without the surrounding `---`
+
+        @return `True` if `header` equals a string pattern or a regular expression
+                pattern matches at its start, and `False` otherwise
+        """
         patterns = self.pattern if isinstance(self.pattern, list) else [self.pattern]
         for pattern in patterns:
             if (isinstance(pattern, str) and pattern == header) or (
@@ -88,11 +134,11 @@ class Header(Generic[S]):
 
 @dataclass(frozen=True, slots=True)
 class Section(Generic[S]):
-    """A raw section from the file."""
+    """A section of an EQ3/6 output file, along with the known header that introduced it."""
 
     ## The section header
     header: Header[S]
-    ## The line number of the file at which the section starts, i.e. the line number of the section header
+    ## The line number of the file at which the section starts, which is that of the section header
     start: int
     ## The newline terminated lines of the section
     lines: list[str]
@@ -102,7 +148,15 @@ class Section(Generic[S]):
     filename: str | Path | None
 
     def parse(self) -> S | None:
-        """Parse the section with the header's handler if one exists."""
+        """
+        Parse the section with its header's handler.
+
+        Any exception raised by the handler is propagated.
+
+        @return The data produced by the handler, or `None` if the header has no handler
+
+        @throws ParserError if the handler fails to parse the section
+        """
         if self.header.handler is not None:
             return self.header.handler(self)
 
@@ -111,7 +165,15 @@ class Section(Generic[S]):
 
 @dataclass(frozen=True, slots=True)
 class Property:
-    """A key-value property."""
+    """
+    A named property to read from a block of `<name> = <value> [<unit>]` lines.
+
+    The `key` is the name under which the value is stored, the `name` is the name
+    of the property as it appears in the output, and the `units`, if not `None`,
+    are the lowercase units in which the property may be reported. Properties may
+    share a `name` if they are distinguished by their units. See
+    `read_properties_block`.
+    """
 
     key: str
     name: str
@@ -120,21 +182,39 @@ class Property:
 
 @dataclass(frozen=True, slots=False)
 class Value:
-    """A value."""
+    """
+    An entry in a list of `<value> <unit>` lines.
+
+    The `key` is the name under which the value is stored and the `unit`, if not
+    `None`, is the unit in which the value must be reported. See
+    `read_value_list`.
+    """
 
     key: str
     unit: str | None
 
 
 class ReferenceCurve(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """Reference curve pressure."""
+    """
+    The data file's reference curve pressure, and the system's deviation from it.
+
+    The `pressure` is the reference curve pressure (in bars) at the system's
+    temperature, and `pressure_difference` is the system's pressure less the
+    reference curve pressure (in bars).
+    """
 
     pressure: float
     pressure_difference: float
 
 
 class Conditions(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """Physical conditions."""
+    """
+    The physical conditions of an EQ3 problem.
+
+    The `temperature` is in degrees Celsius and the `pressure` is in bars. The
+    `reference_curve` is only provided if the output reports the data file's
+    reference curve pressure.
+    """
 
     temperature: float
     pressure: float
@@ -142,7 +222,13 @@ class Conditions(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
 
 
 class Element(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """An element."""
+    """
+    The concentration of an element (or other basis) in the aqueous solution.
+
+    The `mass_fraction` is in mg/kg of solution and the `molality` in mol/kg of
+    water. The `concentration` (in mg/L) and `molarity` (in mol/L) are only
+    provided if the solution density is known.
+    """
 
     name: str
     mass_fraction: float
@@ -152,14 +238,21 @@ class Element(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
 
 
 class OxygenFugacity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """Oxygen fugacity."""
+    """The oxygen fugacity (in bars) of the aqueous solution and its base-10 logarithm."""
 
     fo2: float
     log_fo2: float
 
 
 class VolumetricProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """Density-dependent properties."""
+    """
+    The properties of the aqueous solution that depend on its density.
+
+    These are only reported if the solution density is known. The fields'
+    units are given by their names, e.g. `density_g_ml` is in g/mL and
+    `molarity_over_molality` is in kg of water per liter of solution; the
+    `volume` is in liters.
+    """
 
     volume: float
     density_g_ml: float
@@ -171,7 +264,14 @@ class VolumetricProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defau
 
 
 class AqueousProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """Water properties."""
+    """
+    The bulk properties of the aqueous solution, such as the activity of water and the ionic strength.
+
+    The ionic strengths and asymmetries are in molal, the masses are in grams,
+    the `solvent_fraction` and `solute_fraction` are in kg per kg of solution,
+    and `tds_mg_kg` is in mg per kg of solution. The `volumetric_properties` are
+    only provided if the solution density is known.
+    """
 
     activity_water: float
     log_activity_water: float
@@ -197,7 +297,12 @@ class AqueousProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults
 
 
 class RedoxProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """A set of redox properties on a given pH scale."""
+    """
+    The pH and, if reported, other redox properties of the solution on a given pH scale.
+
+    The `Eh` is in volts and the `Ah` in kcal; `Eh`, `pe` and `Ah` are `None` if
+    they are not reported, e.g. because the redox state is not defined.
+    """
 
     scale: str
     ph: float
@@ -207,7 +312,13 @@ class RedoxProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=T
 
 
 class Alkalinity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """Alkalinity."""
+    """
+    An alkalinity of the aqueous solution.
+
+    The fields' units are given by their names, e.g. `mg_per_kg_sol_caco3` is the
+    alkalinity in mg of CaCO3 per kg of solution. The per-liter values are only
+    provided if the solution density is known.
+    """
 
     eq_per_kg_h2o: float
     mg_per_kg_sol_caco3: float
@@ -218,7 +329,12 @@ class Alkalinity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
 
 
 class ElectricalBalanceTotals(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """Electrical balance totals."""
+    """
+    The totals used to assess the electrical balance of the aqueous solution.
+
+    The `cations` and `anions` are the sums of the molalities of the cations and
+    anions, respectively, weighted by the magnitudes of their charges.
+    """
 
     cations: float
     anions: float
@@ -228,7 +344,7 @@ class ElectricalBalanceTotals(msgspec.Struct, frozen=True, kw_only=True, omit_de
 
 
 class AqueousSpecies(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """An aqueous species."""
+    """The concentration and activity of an aqueous species."""
 
     name: str
     molality: float
@@ -238,7 +354,12 @@ class AqueousSpecies(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tr
 
 
 class IonicProperty(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """An ionic property."""
+    """
+    The mean ionic properties of a pair of oppositely charged species.
+
+    The `species` are the cation and anion as named in the output, e.g.
+    `("Na+", "Cl-")`, and `gamma` is the mean activity coefficient.
+    """
 
     species: tuple[str, str]
     log_activity: float
@@ -248,7 +369,13 @@ class IonicProperty(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
 
 
 class RedoxReaction(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """A redox reaction."""
+    """
+    The redox state of the aqueous solution as implied by a redox couple.
+
+    The `couple` is either the pair of species as named in the output, or
+    `"DEFAULT"` for the default redox constraint. The `Eh` is in volts and the
+    `Ah` in kcal.
+    """
 
     couple: str | tuple[str, str]
     Eh: float
@@ -258,7 +385,12 @@ class RedoxReaction(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
 
 
 class UnfixedReaction(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """An unfixed reaction."""
+    """
+    The saturation state of an aqueous reaction that is not fixed at equilibrium.
+
+    The `species` are the pair of species as named in the output, and the
+    `affinity` is in kcal.
+    """
 
     species: tuple[str, str]
     log_qk: float
@@ -266,7 +398,7 @@ class UnfixedReaction(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=T
 
 
 class SaturationState(str, Enum):
-    """A saturation state."""
+    """The saturation state of a phase, as reported by EQ3/6."""
 
     UNDERSATURATED = "USATD"
     SATURATED = "SATD"
@@ -274,7 +406,11 @@ class SaturationState(str, Enum):
 
 
 class PhaseSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """A phase saturation."""
+    """
+    The saturation state of a phase with respect to the aqueous solution.
+
+    The `affinity` is in kcal.
+    """
 
     name: str
     log_qk: float
@@ -283,7 +419,12 @@ class PhaseSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=T
 
 
 class EndMemberSaturation(PhaseSaturation, frozen=True, kw_only=True, omit_defaults=True):
-    """An End Member."""
+    """
+    The saturation state and composition of an end member of a solid solution.
+
+    The `x` is the mole fraction of the end member in the solid solution and
+    `log_lambda` is the base-10 logarithm of its activity coefficient.
+    """
 
     x: float
     log_x: float
@@ -292,14 +433,19 @@ class EndMemberSaturation(PhaseSaturation, frozen=True, kw_only=True, omit_defau
 
 
 class SolidSolutionProductPhase(PhaseSaturation, frozen=True, kw_only=True, omit_defaults=True):
-    """A solid solution."""
+    """
+    The saturation state and composition of a solid solution.
+
+    The `model` is the solid solution model as named in the output, e.g.
+    `"Ideal solution"`.
+    """
 
     model: str
     end_members: list[EndMemberSaturation]
 
 
 class Fugacity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """A gas."""
+    """The fugacity of a gas species (in bars) and its base-10 logarithm."""
 
     name: str
     fugacity: float
@@ -307,7 +453,12 @@ class Fugacity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
 
 
 class ReportedError(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
-    """A problem error."""
+    """
+    An error reported by EQ3/6 in its output, in lieu of a step's results.
+
+    The `linenum` is the line number of the error message in the file named
+    `filename`, if any.
+    """
 
     msg: str
     filename: str | None
@@ -315,25 +466,25 @@ class ReportedError(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
 
 
 class ConditionsData(TypedDict, closed=True, total=True):
-    """Conditions data."""
+    """The data read from the prolog of an EQ3 problem by `read_problem_statement`."""
 
     conditions: ReadOnly[Conditions]
 
 
 class ElementalCompositionData(TypedDict, closed=True, total=True):
-    """Elemental data."""
+    """The data read by `read_elemental_composition`."""
 
     elemental_composition: ReadOnly[list[Element]]
 
 
 class NumericalCompositionData(TypedDict, closed=True, total=True):
-    """Elemental data."""
+    """The data read by `read_numerical_composition`."""
 
     numerical_composition: ReadOnly[list[Element]]
 
 
 class Eq3SensibleCompositionData(TypedDict, closed=True, total=True):
-    """Sensible composition data."""
+    """The data read by `read_eq3_sensible_composition`."""
 
     sensible_composition: ReadOnly[list[Element]]
     oxygen_fugacity: ReadOnly[OxygenFugacity | None]
@@ -341,7 +492,7 @@ class Eq3SensibleCompositionData(TypedDict, closed=True, total=True):
 
 
 class Eq3RedoxData(TypedDict, closed=True, total=True):
-    """Redox data."""
+    """The data read by `read_eq3_ph`."""
 
     redox_properties: ReadOnly[list[RedoxProperties]]
     pch: ReadOnly[float | None]
@@ -349,97 +500,113 @@ class Eq3RedoxData(TypedDict, closed=True, total=True):
 
 
 class HCO3CO3OHAlkalinityData(TypedDict, closed=True, total=False):
-    """HCO3-CO3-OH Alkalinity data."""
+    """
+    The data read by `read_hco3_co3_oh_alkalinity`.
+
+    The alkalinity is omitted if it was not computed.
+    """
 
     hco3_co3_oh_alkalinity: ReadOnly[Alkalinity]
 
 
 class ExtendedAlkalinityData(TypedDict, closed=True, total=False):
-    """Alkalinity data."""
+    """
+    The data read by `read_extended_alkalinity`.
+
+    The alkalinity is omitted if it was not computed.
+    """
 
     extended_alkalinity: ReadOnly[Alkalinity]
 
 
 class InputAlkalinityData(TypedDict, closed=True, total=False):
-    """Alkalinity data."""
+    """
+    The data read by `read_input_alkalinity`.
+
+    The alkalinity is omitted if it was not computed.
+    """
 
     input_alkalinity: ReadOnly[Alkalinity]
 
 
 class ElectricalBalanceData(TypedDict, closed=True, total=True):
-    """Electrical balance data."""
+    """The data read by `read_electrical_balance_totals`."""
 
     electrical_balance_totals: ReadOnly[ElectricalBalanceTotals]
 
 
 class AqueousSpeciesData(TypedDict, closed=True, total=True):
-    """Aqueous species data."""
+    """The data read by `read_aqueous_species`."""
 
     aqueous_species: ReadOnly[list[AqueousSpecies]]
 
 
 class StoichiometricIonicPropertiesData(TypedDict, closed=True, total=True):
-    """Stoichiometric ionic properties data."""
+    """The data read by `read_stoichiometric_ionic_props`."""
 
     stoichiometric_mean_ionic_props: ReadOnly[list[IonicProperty]]
 
 
 class MeanIonicPropertiesData(TypedDict, closed=True, total=True):
-    """Mean ionic properties data."""
+    """The data read by `read_mean_ionic_properties`."""
 
     mean_ionic_props: ReadOnly[list[IonicProperty]]
 
 
 class RedoxReactionsData(TypedDict, closed=True, total=True):
-    """Redox reaction data."""
+    """The data read by `read_redox_reactions`."""
 
     redox_reactions: ReadOnly[list[RedoxReaction]]
 
 
 class UnfixedReactionsData(TypedDict, closed=True, total=True):
-    """Redox reaction data."""
+    """The data read by `read_unfixed_reactions`."""
 
     unfixed_reactions: ReadOnly[list[UnfixedReaction]]
 
 
 class PureSolidSaturationStatesData(TypedDict, closed=True, total=True):
-    """Pure solid saturation data."""
+    """The data read by `read_pure_solid_saturations`."""
 
     pure_solid_saturation_states: ReadOnly[list[PhaseSaturation]]
 
 
 class PureLiquidSaturationStatesData(TypedDict, closed=True, total=True):
-    """Pure liquid saturation data."""
+    """The data read by `read_pure_liquid_saturations`."""
 
     pure_liquid_saturation_states: ReadOnly[list[PhaseSaturation]]
 
 
 class SolidSolutionSaturationStatesData(TypedDict, closed=True, total=True):
-    """Solid solution saturation data."""
+    """The data read by `read_solid_solution_saturations`."""
 
     solid_solution_saturation_states: ReadOnly[list[PhaseSaturation]]
 
 
 class GenericIonExchangerSaturationStatesData(TypedDict, closed=True, total=True):
-    """Generic ion exchanger saturation data."""
+    """The data read by `read_ion_exchanger_saturations`."""
 
     generic_ion_exchanger_saturation_states: ReadOnly[list[PhaseSaturation]]
 
 
 class HypotheticalSolidSolutionSaturationStatesData(TypedDict, closed=True, total=True):
-    """Hypothetical solid solution saturation states."""
+    """The data read by `read_hypothetical_solid_solution_saturations`."""
 
     hypothetical_solid_solution_saturation_states: ReadOnly[list[SolidSolutionProductPhase]]
 
 
 class FugacityData(TypedDict, closed=True, total=True):
-    """Fugacity data."""
+    """The data read by `read_fugacities`."""
 
     fugacities: ReadOnly[list[Fugacity]]
 
 
 class Eq3Data(TypedDict, closed=True, total=False):
-    """The raw data read while parsing Eq3 output."""
+    """
+    The data read from the sections of a single EQ3 step.
+
+    This is the union of the data produced by the handlers in `EQ3_HEADERS`.
+    """
 
     conditions: ReadOnly[Conditions]
     elemental_composition: ReadOnly[list[Element]]
@@ -468,7 +635,12 @@ class Eq3Data(TypedDict, closed=True, total=False):
 
 
 class Eq3Step(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
-    """The output of Eq3."""
+    """
+    The speciation of an aqueous solution computed in a single EQ3 step.
+
+    Fields that default to `None` correspond to sections of the output that are
+    optional, e.g. because they depend on the run options.
+    """
 
     conditions: Conditions
     elemental_composition: list[Element]
@@ -497,7 +669,16 @@ class Eq3Step(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag
 
 
 def block_begin(lines: list[str], start: int, *, stop: int | None = None) -> int:
-    """Find the start of block of non-empty lines."""
+    """
+    Find the start of the next block of non-blank lines.
+
+    @param lines The lines to search
+    @param start The index of the line at which to start the search
+    @param stop  An optional index of the line at which to stop the search; defaults to `len(lines)`
+
+    @return The index of the first non-blank line at or after `start`, or `stop`
+            if there is no such line
+    """
     stop = min(stop, len(lines)) if stop is not None else len(lines)
 
     begin = start
@@ -507,7 +688,16 @@ def block_begin(lines: list[str], start: int, *, stop: int | None = None) -> int
 
 
 def block_end(lines: list[str], start: int, *, stop: int | None = None) -> int:
-    """Find the end of block of non-empty lines."""
+    """
+    Find the end of a block of non-blank lines.
+
+    @param lines The lines to search
+    @param start The index of the line at which to start the search
+    @param stop  An optional index of the line at which to stop the search; defaults to `len(lines)`
+
+    @return The index of the first blank line at or after `start`, or `stop` if
+            there is no such line
+    """
     stop = min(stop, len(lines)) if stop is not None else len(lines)
 
     end = start
@@ -517,7 +707,20 @@ def block_end(lines: list[str], start: int, *, stop: int | None = None) -> int:
 
 
 def property_block_end(lines: list[str], start: int, *, stop: int | None = None, separator: str = "=") -> int:
-    """Find the end of a block of key-value pair properties."""
+    """
+    Find the end of a block of key-value properties.
+
+    The block may contain blank lines, and ends at the first non-blank line that
+    does not contain the `separator`.
+
+    @param lines     The lines to search
+    @param start     The index of the line at which to start the search
+    @param stop      An optional index of the line at which to stop the search; defaults to `len(lines)`
+    @param separator The separator between the keys and the values
+
+    @return The index of the first non-blank line at or after `start` without
+            the `separator`, or `stop` if there is no such line
+    """
     stop = min(stop, len(lines)) if stop is not None else len(lines)
 
     end = start
@@ -534,7 +737,29 @@ def read_properties_block(
     stop: int | None = None,
     separator: str = "=",
 ) -> tuple[int, dict[str, float]]:
-    """Read the properties in a block."""
+    """
+    Read a block of key-value properties from a section.
+
+    Each line of the block takes the form `<name> <separator> <value> [<unit>]`,
+    and the block ends as described in `property_block_end`. A line is read as
+    the first property in `props` whose `name` matches `<name>` and whose `units`
+    contain the lowercased `<unit>` (or are `None`). Lines whose names do not
+    match any of the properties are ignored. Properties that are not found are
+    omitted from the output.
+
+    @param section   The section to read
+    @param start     The index of the line of the section at which the block starts
+    @param props     The properties to read
+    @param stop      An optional index of the line at which to stop reading; defaults to the end of the section
+    @param separator The separator between the names and the values
+
+    @return A tuple of the index of the line at which the block ends, and the
+            values of the properties that were found, keyed by `Property.key`
+
+    @throws ParserError if a property is found more than once
+    @throws ParserError if a property is reported in units other than its `units`
+    @throws ParserError if a value cannot be parsed as a `float`
+    """
     props_by_name: dict[str, list[Property]] = {}
     for prop in props:
         props_by_name.setdefault(prop.name, []).append(prop)
@@ -579,7 +804,28 @@ def read_table_block(
     stop: int | None = None,
     empty_sentinels: tuple[str, ...] = (),
 ) -> tuple[int, Table]:
-    """Read a table of values."""
+    """
+    Read a table of named rows of values from a section.
+
+    The table is the block of non-blank lines that starts at `start`. Each line
+    takes the form `<name> <value> ...`, with one value per column; the name may
+    contain whitespace. If the first line of the table starts with one of the
+    `empty_sentinels`, e.g. `"None"`, the table is empty.
+
+    @param section         The section to read
+    @param start           The index of the line of the section at which the table starts
+    @param column_names    The names of the columns of values
+    @param stop            An optional index of the line at which to stop reading; defaults to the end of the section
+    @param empty_sentinels The prefixes of a line that indicates that the table is empty
+
+    @return A tuple of the index of the line at which the table ends, and the
+            rows of the table as `(name, values)` pairs, with the `values` keyed
+            by column name
+
+    @throws ParserError if there are no lines at `start`
+    @throws ParserError if a row does not have as many values as there are columns
+    @throws ParserError if a value cannot be parsed as a `float`
+    """
     table: Table = []
 
     stop = block_end(section.lines, start, stop=stop)
@@ -615,7 +861,23 @@ def read_basic_table(
     columns: list[str],
     empty_sentinels: tuple[str, ...] = (),
 ) -> tuple[int, int, Table]:
-    """Read a basic table."""
+    """
+    Read a table of named rows of values that follows a column header line.
+
+    The table is read with `read_table_block`, starting with the first non-blank
+    line after the first line that ends with `header_suffix`.
+
+    @param section         The section to read
+    @param header_suffix   The suffix of the table's column header line, e.g. `"Log Activity"`
+    @param columns         The names of the columns of values
+    @param empty_sentinels The prefixes of a line that indicates that the table is empty
+
+    @return A tuple of the indices of the lines at which the table starts and
+            ends, and the rows of the table (see `read_table_block`)
+
+    @throws ParserError if no line ends with `header_suffix`
+    @throws ParserError if the table cannot be read (see `read_table_block`)
+    """
     for i, line in enumerate(section.lines):
         if line.strip().endswith(header_suffix):
             table_start = block_begin(section.lines, i + 1)
@@ -636,7 +898,26 @@ def read_saturation_table_block(
     stop: int | None = None,
     empty_sentinels: tuple[str, ...] = ("None", "Phases with affinities"),
 ) -> list[PhaseSaturation]:
-    """Read a table of values."""
+    """
+    Read a table of the saturation states of phases from a section.
+
+    The table is the block of non-blank lines that starts at `start`. Each line
+    takes the form `<name> <log Q/K> <affinity> [<state>]`, where `<state>` is
+    `SATD` or `SSATD`; a phase without a state is taken to be undersaturated. If
+    the first line of the table starts with one of the `empty_sentinels`, the
+    table is empty.
+
+    @param section         The section to read
+    @param start           The index of the line of the section at which the table starts
+    @param stop            An optional index of the line at which to stop reading; defaults to the end of the section
+    @param empty_sentinels The prefixes of a line that indicates that the table is empty
+
+    @return The saturation states of the phases, in the order in which they appear
+
+    @throws ParserError if there are no lines at `start`
+    @throws ParserError if a row does not have exactly two values (other than the state)
+    @throws ParserError if a value cannot be parsed as a `float`
+    """
     table: list[PhaseSaturation] = []
 
     stop = block_end(section.lines, start, stop=stop)
@@ -679,7 +960,19 @@ def read_saturation_table_block(
 
 
 def read_saturation_table(section: Section[S]) -> list[PhaseSaturation]:
-    """Read a saturation table."""
+    """
+    Read a table of the saturation states of phases that follows a column header line.
+
+    The table is read with `read_saturation_table_block`, starting with the first
+    non-blank line after the first line that ends with `"Affinity, kcal"`.
+
+    @param section The section to read
+
+    @return The saturation states of the phases, in the order in which they appear
+
+    @throws ParserError if no line ends with `"Affinity, kcal"`
+    @throws ParserError if the table cannot be read (see `read_saturation_table_block`)
+    """
     for i, line in enumerate(section.lines):
         if line.strip().endswith("Affinity, kcal"):
             table_start = block_begin(section.lines, i + 1)
@@ -690,7 +983,21 @@ def read_saturation_table(section: Section[S]) -> list[PhaseSaturation]:
 
 
 def read_problem_statement(section: Section[S]) -> ConditionsData:
-    """Read the prolog."""
+    """
+    Read the physical conditions from the prolog of an EQ3 problem.
+
+    The conditions are read from the last block of properties that starts with a
+    `Temperature` line. The data file's reference curve pressure and the pressure
+    difference must either both be present or both be absent.
+
+    @param section The prolog section of an EQ3 problem
+
+    @return The physical conditions
+
+    @throws ParserError if the temperature or pressure is not found
+    @throws ParserError if only one of the reference curve pressure and the pressure difference is found
+    @throws ParserError if the conditions cannot be read (see `read_properties_block`)
+    """
     props: dict[str, float] = {}
     start = 0
     for i, line in enumerate(reversed(section.lines)):
@@ -739,7 +1046,24 @@ def read_elements_table(
     section: Section[S], *, start: int | None = None, stop: int | None = None
 ) -> tuple[int, list[Element]]:
     """
-    Read an elemental composition table.
+    Read a table of the concentrations of elements from a section.
+
+    The table starts with the first non-blank line after the first line that
+    ends with `"Molality"`. The column header line determines the columns: a
+    header with three fields provides the mass fraction and molality, and a
+    header with five fields additionally provides the concentration and
+    molarity.
+
+    @param section The section to read
+    @param start   An optional index of the line at which to start the search for the table; defaults to `0`
+    @param stop    An optional index of the line at which to stop reading; defaults to the end of the section
+
+    @return A tuple of the index of the line at which the table ends, and the
+            elements in the order in which they appear
+
+    @throws ParserError if no line ends with `"Molality"`
+    @throws ParserError if the column header line has neither three nor five fields
+    @throws ParserError if the table cannot be read (see `read_table_block`)
 
     @todo Get rid of the `start` and `stop` arguments if they are not needed by
           either the EQ3 or EQ6 parser.
@@ -780,13 +1104,29 @@ def read_elements_table(
 
 
 def read_elemental_composition(section: Section[S]) -> ElementalCompositionData:
-    """Read elemental compositions."""
+    """
+    Read the "Elemental Composition of the Aqueous Solution" section.
+
+    @param section The section to read
+
+    @return The elemental composition of the aqueous solution
+
+    @throws ParserError if the composition cannot be read (see `read_elements_table`)
+    """
     _, elements = read_elements_table(section)
     return {"elemental_composition": elements}
 
 
 def read_numerical_composition(section: Section[S]) -> NumericalCompositionData:
-    """Read numerical compositions."""
+    """
+    Read the "Numerical Composition of the Aqueous Solution" section.
+
+    @param section The section to read
+
+    @return The numerical composition of the aqueous solution
+
+    @throws ParserError if the composition cannot be read (see `read_elements_table`)
+    """
     _, elements = read_elements_table(section)
     return {"numerical_composition": elements}
 
@@ -834,7 +1174,26 @@ def read_fo2_and_aqueous_properties(
     section: Section[S],
     start: int = 0,
 ) -> tuple[int, OxygenFugacity | None, AqueousProperties]:
-    """Read oxygen fugacity and aqueous properties from a section."""
+    """
+    Read the oxygen fugacity and the bulk properties of the aqueous solution from a section.
+
+    The properties are read from the block of properties that starts with the
+    first line, at or after `start`, that starts with `"Oxygen fugacity"`. The
+    oxygen fugacity is `None` if the output reports that it is not defined. The
+    volumetric properties must either all be present or all be absent.
+
+    @param section The section to read
+    @param start   The index of the line of the section at which to start the search
+
+    @return A tuple of the index of the line at which the properties end, the
+            oxygen fugacity and the aqueous properties
+
+    @throws ParserError if no line starts with `"Oxygen fugacity"`
+    @throws ParserError if the oxygen fugacity or its logarithm is not found
+    @throws ParserError if any of the aqueous properties are not found
+    @throws ParserError if some, but not all, of the volumetric properties are found
+    @throws ParserError if the properties cannot be read (see `read_properties_block`)
+    """
     for i in range(start, len(section.lines)):
         line = section.lines[i].strip()
         if line.startswith("Oxygen fugacity"):
@@ -875,7 +1234,19 @@ def read_fo2_and_aqueous_properties(
 
 
 def read_eq3_sensible_composition(section: Section[S]) -> Eq3SensibleCompositionData:
-    """Read sensible composition."""
+    """
+    Read the "Sensible Composition of the Aqueous Solution" section of EQ3 output.
+
+    In EQ3 output, this section also includes the oxygen fugacity and the bulk
+    properties of the aqueous solution.
+
+    @param section The section to read
+
+    @return The sensible composition, oxygen fugacity and bulk properties of the aqueous solution
+
+    @throws ParserError if the composition cannot be read (see `read_elements_table`)
+    @throws ParserError if the properties cannot be read (see `read_fo2_and_aqueous_properties`)
+    """
     end_elements, elements = read_elements_table(section)
     _, oxygen_fugacity, aqueous_properties = read_fo2_and_aqueous_properties(section, end_elements)
 
@@ -893,7 +1264,23 @@ OPTIONAL_REDOX_PROPS = [
 
 
 def read_ph(section: Section[S]) -> tuple[int, list[RedoxProperties], float | None, float | None]:
-    """Read redox properties, including pcH and pHCl."""
+    """
+    Read the pH and redox properties on various pH scales from a section.
+
+    If the section's header line contains `"Eh"`, the table provides the pH, Eh,
+    pe- and Ah on each scale; otherwise it provides only the pH. The table is
+    followed by the optional pcH and pHCl.
+
+    @param section The section to read
+
+    @return A tuple of the index of the line at which the properties end, the
+            redox properties on each pH scale, the pcH and the pHCl; the pcH
+            and pHCl are `None` if they are not reported
+
+    @throws ParserError if no line ends with `"Ah, kcal"` or `"pH"`
+    @throws ParserError if the table cannot be read (see `read_table_block`)
+    @throws ParserError if the pcH or pHCl cannot be read (see `read_properties_block`)
+    """
     table_keys = ["pH", "Eh", "pe-", "Ah"] if "Eh" in section.lines[0] else ["pH"]
     for i in range(len(section.lines)):
         line = section.lines[i].strip()
@@ -920,7 +1307,17 @@ def read_ph(section: Section[S]) -> tuple[int, list[RedoxProperties], float | No
 
 
 def read_eq3_ph(section: Section[S]) -> Eq3RedoxData:
-    """Read the pH and other redox properties on various scales."""
+    """
+    Read the "The pH, Eh, pe-, and Ah on various pH scales" section of EQ3 output.
+
+    The section may instead be titled "The pH on various pH scales".
+
+    @param section The section to read
+
+    @return The redox properties on each pH scale, the pcH and the pHCl
+
+    @throws ParserError if the properties cannot be read (see `read_ph`)
+    """
     _, redox_properties, pch, phcl = read_ph(section)
     return {"redox_properties": redox_properties, "pch": pch, "phcl": phcl}
 
@@ -931,7 +1328,25 @@ def read_value_list(
     rows: list[Value],
     stop: int | None = None,
 ) -> tuple[int, dict[str, float]]:
-    """Read a list of values."""
+    """
+    Read a list of values with units from a section.
+
+    The list is the block of non-blank lines that starts at `start`. Each line
+    takes the form `<value> <unit>`, and the lines correspond, in order, to the
+    `rows`.
+
+    @param section The section to read
+    @param start   The index of the line of the section at which the list starts
+    @param rows    The expected entries of the list
+    @param stop    An optional index of the line at which to stop reading; defaults to the end of the section
+
+    @return A tuple of the index of the line at which the list ends, and the
+            values keyed by `Value.key`
+
+    @throws ParserError if the number of lines differs from the number of `rows`
+    @throws ParserError if a value's unit differs from that of its row
+    @throws ParserError if a value cannot be parsed as a `float`
+    """
     stop = block_end(section.lines, start, stop=stop)
 
     if stop - start != len(rows):
@@ -969,7 +1384,22 @@ ALKALINITY_VALUES_WITH_DENSITY = [
 
 
 def read_alkalinity(section: Section[S]) -> Alkalinity | None:
-    """Read an alkalinity block."""
+    """
+    Read an alkalinity section.
+
+    The alkalinity is read from the first block of non-blank lines after the
+    section header, which has either three entries or, if the solution density
+    is known, six entries.
+
+    @param section The section to read
+
+    @return The alkalinity, or `None` if the alkalinity was not computed, i.e.
+            the section instead reports the coefficients needed to compute it
+
+    @throws ParserError if the section has no lines after the header
+    @throws ParserError if the block has neither three nor six entries
+    @throws ParserError if the entries cannot be read (see `read_value_list`)
+    """
     start = block_begin(section.lines, 1)
     stop = block_end(section.lines, start)
 
@@ -994,19 +1424,43 @@ def read_alkalinity(section: Section[S]) -> Alkalinity | None:
 
 
 def read_hco3_co3_oh_alkalinity(section: Section[S]) -> HCO3CO3OHAlkalinityData:
-    """Read HCO3-CO3-OH total alkalinity."""
+    """
+    Read the "HCO3-CO3-OH Total Alkalinity" section.
+
+    @param section The section to read
+
+    @return The alkalinity, if it was computed
+
+    @throws ParserError if the alkalinity cannot be read (see `read_alkalinity`)
+    """
     alkalinity = read_alkalinity(section)
     return {"hco3_co3_oh_alkalinity": alkalinity} if alkalinity is not None else {}
 
 
 def read_extended_alkalinity(section: Section[S]) -> ExtendedAlkalinityData:
-    """Read extended total alkalinity."""
+    """
+    Read the "Extended Total Alkalinity" section.
+
+    @param section The section to read
+
+    @return The alkalinity, if it was computed
+
+    @throws ParserError if the alkalinity cannot be read (see `read_alkalinity`)
+    """
     alkalinity = read_alkalinity(section)
     return {"extended_alkalinity": alkalinity} if alkalinity is not None else {}
 
 
 def read_input_alkalinity(section: Section[S]) -> InputAlkalinityData:
-    """Read input total alkalinity."""
+    """
+    Read the "Input Total Alkalinity" section.
+
+    @param section The section to read
+
+    @return The alkalinity, if it was computed
+
+    @throws ParserError if the alkalinity cannot be read (see `read_alkalinity`)
+    """
     alkalinity = read_alkalinity(section)
     return {"input_alkalinity": alkalinity} if alkalinity is not None else {}
 
@@ -1021,7 +1475,16 @@ ELECTRICAL_BALANCE_PROPS = [
 
 
 def read_electrical_balance_totals(section: Section[S]) -> ElectricalBalanceData:
-    """Read electrical balance totals."""
+    """
+    Read the "Electrical Balance Totals" section.
+
+    @param section The section to read
+
+    @return The electrical balance totals
+
+    @throws ParserError if any of the totals are not found
+    @throws ParserError if the totals cannot be read (see `read_properties_block`)
+    """
     props: dict[str, float] = {}
 
     for start, line in enumerate(section.lines):
@@ -1038,7 +1501,16 @@ def read_electrical_balance_totals(section: Section[S]) -> ElectricalBalanceData
 
 
 def read_aqueous_species(section: Section[S]) -> AqueousSpeciesData:
-    """Read aqueous species."""
+    """
+    Read the "Distribution of Aqueous Solute Species" section.
+
+    @param section The section to read
+
+    @return The aqueous species in the order in which they appear; the list is
+            empty if no species are reported
+
+    @throws ParserError if the table cannot be read (see `read_basic_table`)
+    """
     _, _, table = read_basic_table(
         section,
         header_suffix="Log Activity",
@@ -1061,7 +1533,20 @@ def read_aqueous_species(section: Section[S]) -> AqueousSpeciesData:
 
 
 def read_mean_ionic_props_table(section: Section[S]) -> list[IonicProperty]:
-    """Read mean ionic properties species."""
+    """
+    Read a table of mean ionic properties from a section.
+
+    Each row of the table is named by a pair of species separated by a `/`, e.g.
+    `Na+/Cl-`.
+
+    @param section The section to read
+
+    @return The mean ionic properties in the order in which they appear; the
+            list is empty if no properties are reported
+
+    @throws ParserError if a row's name does not have exactly one `/`
+    @throws ParserError if the table cannot be read (see `read_basic_table`)
+    """
     table_start, _, table = read_basic_table(
         section,
         header_suffix="gamma(+/-)",
@@ -1080,17 +1565,46 @@ def read_mean_ionic_props_table(section: Section[S]) -> list[IonicProperty]:
 
 
 def read_stoichiometric_ionic_props(section: Section[S]) -> StoichiometricIonicPropertiesData:
-    """Read stoichiometric mean ionic properties."""
+    """
+    Read the "Stoichiometric Mean Ionic Properties" section.
+
+    @param section The section to read
+
+    @return The stoichiometric mean ionic properties
+
+    @throws ParserError if the properties cannot be read (see `read_mean_ionic_props_table`)
+    """
     return {"stoichiometric_mean_ionic_props": read_mean_ionic_props_table(section)}
 
 
 def read_mean_ionic_properties(section: Section[S]) -> MeanIonicPropertiesData:
-    """Read mean ionic properties."""
+    """
+    Read the "Mean Ionic Properties" section.
+
+    @param section The section to read
+
+    @return The mean ionic properties
+
+    @throws ParserError if the properties cannot be read (see `read_mean_ionic_props_table`)
+    """
     return {"mean_ionic_props": read_mean_ionic_props_table(section)}
 
 
 def read_redox_reactions(section: Section[S]) -> RedoxReactionsData:
-    """Read readox reactions."""
+    """
+    Read the "Aqueous Redox Reactions" section.
+
+    Each row of the table is named either by a redox couple, i.e. a pair of
+    species separated by a `/`, or `DEFAULT`.
+
+    @param section The section to read
+
+    @return The redox reactions in the order in which they appear; the list is
+            empty if no reactions are reported
+
+    @throws ParserError if a couple does not have exactly one `/`
+    @throws ParserError if the table cannot be read (see `read_basic_table`)
+    """
     table_start, _, table = read_basic_table(
         section,
         header_suffix="Ah, kcal",
@@ -1109,7 +1623,19 @@ def read_redox_reactions(section: Section[S]) -> RedoxReactionsData:
 
 
 def read_unfixed_reactions(section: Section[S]) -> UnfixedReactionsData:
-    """Read reactions that are not fixed at equilibrium.."""
+    """
+    Read the "Saturation States of Aqueous Reactions Not Fixed at Equilibrium" section.
+
+    Each row of the table is named by a pair of species separated by a `/`.
+
+    @param section The section to read
+
+    @return The reactions in the order in which they appear; the list is empty
+            if no reactions are reported
+
+    @throws ParserError if a row's name does not have exactly one `/`
+    @throws ParserError if the table cannot be read (see `read_basic_table`)
+    """
     table_start, _, table = read_basic_table(
         section,
         header_suffix="Affinity, kcal",
@@ -1128,27 +1654,78 @@ def read_unfixed_reactions(section: Section[S]) -> UnfixedReactionsData:
 
 
 def read_pure_solid_saturations(section: Section[S]) -> PureSolidSaturationStatesData:
-    """Read the saturation states of pure solids."""
+    """
+    Read the "Saturation States of Pure Solids" section.
+
+    @param section The section to read
+
+    @return The saturation states of the pure solids
+
+    @throws ParserError if the table cannot be read (see `read_saturation_table`)
+    """
     return {"pure_solid_saturation_states": read_saturation_table(section)}
 
 
 def read_pure_liquid_saturations(section: Section[S]) -> PureLiquidSaturationStatesData:
-    """Read the saturation states of pure liquids."""
+    """
+    Read the "Saturation States of Pure Liquids" section.
+
+    @param section The section to read
+
+    @return The saturation states of the pure liquids
+
+    @throws ParserError if the table cannot be read (see `read_saturation_table`)
+    """
     return {"pure_liquid_saturation_states": read_saturation_table(section)}
 
 
 def read_solid_solution_saturations(section: Section[S]) -> SolidSolutionSaturationStatesData:
-    """Read the saturation states of solid solutions."""
+    """
+    Read the "Saturation States of Solid Solutions" section.
+
+    @param section The section to read
+
+    @return The saturation states of the solid solutions
+
+    @throws ParserError if the table cannot be read (see `read_saturation_table`)
+    """
     return {"solid_solution_saturation_states": read_saturation_table(section)}
 
 
 def read_ion_exchanger_saturations(section: Section[S]) -> GenericIonExchangerSaturationStatesData:
-    """Read the saturation states of generic ion exchangers."""
+    """
+    Read the "Saturation States of Generic Ion Exchangers" section.
+
+    @param section The section to read
+
+    @return The saturation states of the generic ion exchangers
+
+    @throws ParserError if the table cannot be read (see `read_saturation_table`)
+    """
     return {"generic_ion_exchanger_saturation_states": read_saturation_table(section)}
 
 
 def read_solid_solution(section: Section[S]) -> SolidSolutionProductPhase:
-    """Read a solid solution."""
+    """
+    Read the subsection describing a single solid solution.
+
+    The solid solution is named by the subsection's header text. The subsection
+    provides the solid solution model, a table of the composition of the end
+    members (following a line that ends with `"Log activity"`), and a table of
+    saturation states (following a line that ends with `"State"`). The first
+    row of the saturation table is the solid solution itself, and the remaining
+    rows are its end members.
+
+    @param section The subsection to read
+
+    @return The saturation state and composition of the solid solution
+
+    @throws ParserError if the subsection has no lines after the header
+    @throws ParserError if no line ends with `"Log activity"`
+    @throws ParserError if no line ends with `"State"`
+    @throws ParserError if a table cannot be read (see `read_table_block` and `read_saturation_table_block`)
+    @throws IndexError if the saturation table is empty
+    """
     start = block_begin(section.lines, 1)
     stop = block_end(section.lines, start)
     if start >= stop:
@@ -1206,12 +1783,31 @@ def read_solid_solution(section: Section[S]) -> SolidSolutionProductPhase:
 
 
 def is_solid_solution_phase_header(line: str) -> bool:
-    """Determine if a header is a solid solution phase."""
+    """
+    Determine whether a line could be the header of a solid solution's subsection.
+
+    @param line The line to check
+
+    @return `True` if the line contains `---` but not `"no longer precipitating"`, and `False` otherwise
+    """
     return "---" in line and "no longer precipitating" not in line
 
 
 def read_solid_solution_products(section: Section[S]) -> list[SolidSolutionProductPhase]:
-    """Read saturation states of solid solutions."""
+    """
+    Read the solid solutions of a section, each of which has its own subsection.
+
+    Each subsection starts with a header line (see
+    `is_solid_solution_phase_header`) and is read with `read_solid_solution`.
+
+    @param section The section to read
+
+    @return The solid solutions in the order in which they appear; the list is
+            empty if the section reports `None` or has no subsections
+
+    @throws ParserError if the section has no lines after the header
+    @throws ParserError if a subsection cannot be read (see `read_solid_solution`)
+    """
     start = block_begin(section.lines, 1)
     if start >= len(section.lines):
         msg = "no solid solutions found"
@@ -1250,12 +1846,29 @@ def read_solid_solution_products(section: Section[S]) -> list[SolidSolutionProdu
 
 
 def read_hypothetical_solid_solution_saturations(section: Section[S]) -> HypotheticalSolidSolutionSaturationStatesData:
-    """Read hypothetical solid solution saturation states."""
+    """
+    Read the "Saturation States of Hypothetical Solid Solutions" section.
+
+    @param section The section to read
+
+    @return The saturation states and compositions of the hypothetical solid solutions
+
+    @throws ParserError if the solid solutions cannot be read (see `read_solid_solution_products`)
+    """
     return {"hypothetical_solid_solution_saturation_states": read_solid_solution_products(section)}
 
 
 def read_fugacities(section: Section[S]) -> FugacityData:
-    """Read the fugacities of gases."""
+    """
+    Read the "Fugacities" section.
+
+    @param section The section to read
+
+    @return The fugacities of the gas species in the order in which they appear;
+            the list is empty if no fugacities are reported
+
+    @throws ParserError if the table cannot be read (see `read_basic_table`)
+    """
     _, _, table = read_basic_table(
         section,
         header_suffix="Fugacity",
@@ -1282,7 +1895,35 @@ def split_sections(  # noqa: C901
     start: int = 0,
     filename: str | Path | None = None,
 ) -> list[Section[S]] | ReportedError:
-    """Split the sections."""
+    """
+    Split the lines of a single step into sections.
+
+    The `headers` list the known sections in the order in which they may
+    appear; any of them, other than the first and the last, may be absent. A
+    section starts at a header line, i.e. one of the form `--- <header text> ---`
+    whose text matches one of the remaining known headers (see `Header.match`),
+    and includes the header line. The lines before the first such header form
+    the `"_problem_statement_"` section. The lines after the last separator line
+    (` - - - ...`) form the `"_problem_summary_"` section.
+
+    If the lines contain an error reported by EQ3/6, i.e. a line that starts
+    with `" * Error - "`, the error is returned instead of the sections.
+
+    @param lines    The lines to split
+    @param headers  The known headers; the first must be `"_problem_statement_"` and the last `"_problem_summary_"`
+    @param start    The index of the first of the `lines` within the file
+    @param filename An optional name of the file from which the lines were read, used in error messages
+
+    @return The sections in the order in which they appear, or the first error
+            reported by EQ3/6
+
+    @throws ParserError if `headers` is empty
+    @throws ParserError if the first header is not `"_problem_statement_"`
+    @throws ParserError if the last header is not `"_problem_summary_"`
+    @throws ParserError if a header line does not match any of the remaining
+            known headers, and is not within the section of a container header
+    @throws ParserError if there is no separator line after the last section
+    """
     if not headers:
         msg = "headers must have _problem_statement_ and _problem_summary_ headers at least"
         raise ParserError(msg, filename)
@@ -1346,19 +1987,33 @@ def split_sections(  # noqa: C901
 
 
 class Problem(msgspec.Struct, Generic[T], frozen=True, kw_only=True, omit_defaults=True):
-    """A single problem in an EQ3/6 output file."""
+    """
+    A single problem in an EQ3/6 output file.
+
+    Each step is either the results of the step or an error reported by EQ3/6.
+    """
 
     steps: list[T | ReportedError]
 
 
 class Output(msgspec.Struct, Generic[T], frozen=True, kw_only=True, omit_defaults=True):
-    """A fully parsed EQ3/6 output."""
+    """A fully parsed EQ3/6 output file, consisting of one or more problems."""
 
     problems: list[Problem[T]]
 
 
 def _location(problem_num: int | None, step_num: int | None) -> str:
-    """Format a location string from the problem number and step number."""
+    """
+    Format the location of a step for use in error messages.
+
+    @private
+
+    @param problem_num An optional (1-based) problem number
+    @param step_num    An optional (1-based) step number
+
+    @return The location with a leading space, e.g. `" problem 1, step 2"`, or
+            an empty string if neither number is provided
+    """
     if step_num is not None and problem_num is not None:
         return f" problem {problem_num}, step {step_num}"
 
@@ -1379,7 +2034,25 @@ def parse_step(
     problem_num: int | None = None,
     step_num: int | None = None,
 ) -> T | ReportedError:
-    """Parse a single step."""
+    """
+    Parse a single step of an EQ3/6 problem.
+
+    The step is split into sections (see `split_sections`), each of which is
+    parsed with its header's handler. The data produced by the handlers are then
+    converted to a `step_type`.
+
+    @param step        The lines of the step
+    @param headers     The known headers (see `split_sections`)
+    @param step_type   The type of the parsed step, e.g. `Eq3Step`
+    @param problem_num An optional (1-based) problem number, used in error messages
+    @param step_num    An optional (1-based) step number, used in error messages
+
+    @return The parsed step, or the error reported by EQ3/6 in lieu of the step's results
+
+    @throws ParserError if the step cannot be split into sections (see `split_sections`)
+    @throws ParserError if a section cannot be parsed
+    @throws ParserError if the data produced by the handlers cannot be converted to a `step_type`
+    """
     sections = split_sections(step.lines, headers, start=step.start, filename=step.filename)
     if isinstance(sections, ReportedError):
         return sections
@@ -1415,7 +2088,22 @@ def parse_problem(
     *,
     problem_num: int | None = None,
 ) -> Problem[T]:
-    """Parse a single problem."""
+    """
+    Parse a single problem of an EQ3/6 output file.
+
+    The problem is split into steps, each of which starts with a line that
+    starts with `"Xi="` indented by 20 spaces. If there are no such lines, the
+    problem consists of a single step.
+
+    @param problem     The lines of the problem
+    @param headers     The known headers (see `split_sections`)
+    @param step_type   The type of the parsed steps, e.g. `Eq3Step`
+    @param problem_num An optional (1-based) problem number, used in error messages
+
+    @return The parsed problem
+
+    @throws ParserError if a step cannot be parsed (see `parse_step`)
+    """
     matches = [i for i in range(len(problem.lines)) if problem.lines[i].startswith("                    Xi=")]
     if not matches:
         return Problem(
@@ -1450,7 +2138,27 @@ def parse(
     *,
     filename: str | Path | None = None,
 ) -> Output[T]:
-    """Parse an output file."""
+    """
+    Parse an EQ3/6 output file.
+
+    The output is split into problems, each of which starts with a line that
+    starts with `" Reading problem"`. If there are no such lines, the output
+    consists of a single problem.
+
+    @param file      The output to parse: a path to the output file, an open
+                     text stream, or the lines of the output
+    @param headers   The known headers (see `split_sections`)
+    @param step_type The type of the parsed steps, e.g. `Eq3Step`
+    @param filename  An optional name of the file, used in error messages;
+                     defaults to `file` if it is a path
+
+    @return The parsed output
+
+    @throws ParserError if `file` is a path to a file that does not exist
+    @throws ParserError if a problem cannot be parsed (see `parse_problem`)
+
+    @todo A `str` is always treated as a path, never as the content of the output.
+    """
     try:
         if isinstance(file, (str, Path)):
             with Path(file).open("r") as handle:
@@ -1523,12 +2231,23 @@ EQ3_HEADERS: list[Header[Eq3Data]] = [
 
 
 def parse_eq3(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> Output[Eq3Step]:
-    """Parse an EQ3 output file."""
+    """
+    Parse an EQ3 output file.
+
+    @param file     The output to parse: a path to the output file, an open text
+                    stream, or the lines of the output
+    @param filename An optional name of the file, used in error messages;
+                    defaults to `file` if it is a path
+
+    @return The parsed output
+
+    @throws ParserError if the output cannot be parsed (see `parse`)
+    """
     return parse(file, EQ3_HEADERS, Eq3Step, filename=filename)
 
 
 class Timepoint(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """A time point."""
+    """A point in time, expressed in various units."""
 
     seconds: float
     minutes: float
@@ -1538,7 +2257,13 @@ class Timepoint(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
 
 
 class Eq6Conditions(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """Eq6 conditions."""
+    """
+    The physical conditions of an EQ6 step.
+
+    The `xi` is the reaction progress (in moles), the `temperature` is in degrees
+    Celsius and the `pressure` is in bars. The `time` is only provided if the
+    output reports it.
+    """
 
     xi: float
     log_xi: float
@@ -1548,7 +2273,12 @@ class Eq6Conditions(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
 
 
 class Reactant(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """A reactant."""
+    """
+    The amount of a reactant remaining, and its change since the start of the run.
+
+    The `moles` and `delta_moles` are in moles, and the `mass` and `delta_mass`
+    in grams.
+    """
 
     name: str
     moles: float
@@ -1558,7 +2288,7 @@ class Reactant(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
 
 
 class MorePreciseAqueousPhaseMasses(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """More precise aqueous phase masses."""
+    """The masses (in grams) of the aqueous solution's components, reported to more significant figures."""
 
     solvent_mass: float
     solute_mass: float
@@ -1566,7 +2296,13 @@ class MorePreciseAqueousPhaseMasses(msgspec.Struct, frozen=True, kw_only=True, o
 
 
 class AqueousSolutionChargeBalance(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """Aqueous solution charge balance."""
+    """
+    The charge balance of the aqueous solution.
+
+    The fields' units are given by their names, e.g. `charge_discrepancy_eq` is
+    in equivalents and `charge_discrepancy_eq_per_kg_sol` is in equivalents per
+    kg of solution.
+    """
 
     actual_charge_imbalance_eq: float
     expected_charge_imbalance_eq: float
@@ -1580,7 +2316,11 @@ class AqueousSolutionChargeBalance(msgspec.Struct, frozen=True, kw_only=True, om
 
 
 class SimpleSolidPhase(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """A simple solid phase, e.g. an end member or pure solid."""
+    """
+    A simple solid phase, such as an end member or pure solid.
+
+    The `mass` is in grams and the `volume` in cubic centimeters.
+    """
 
     name: str
     log_moles: float
@@ -1590,19 +2330,27 @@ class SimpleSolidPhase(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=
 
 
 class SolidPhase(SimpleSolidPhase, frozen=True, kw_only=True, omit_defaults=True):
-    """A solid phase."""
+    """
+    A solid phase, possibly a solid solution.
+
+    The `end_members` are only provided for solid solutions.
+    """
 
     end_members: list[SimpleSolidPhase] | None = None
 
 
 class Eq6ConditionsData(TypedDict, closed=True, total=True):
-    """Eq6 conditions data."""
+    """The data read from the prolog of an EQ6 step by `read_eq6_conditions`."""
 
     conditions: ReadOnly[Eq6Conditions]
 
 
 class ReactantData(TypedDict, closed=True, total=True):
-    """Reactant data."""
+    """
+    The data read by `read_reactants`.
+
+    The masses are in grams.
+    """
 
     reactants: ReadOnly[list[Reactant]]
     reactant_mass_remaining: ReadOnly[float]
@@ -1610,13 +2358,13 @@ class ReactantData(TypedDict, closed=True, total=True):
 
 
 class Eq6SensibleCompositionData(TypedDict, closed=True, total=True):
-    """Sensible composition data."""
+    """The data read by `read_eq6_sensible_composition`."""
 
     sensible_composition: ReadOnly[list[Element]]
 
 
 class Eq6RedoxData(TypedDict, closed=True, total=True):
-    """Redox data."""
+    """The data read by `read_eq6_ph`."""
 
     redox_properties: ReadOnly[list[RedoxProperties]]
     pch: ReadOnly[float | None]
@@ -1626,26 +2374,34 @@ class Eq6RedoxData(TypedDict, closed=True, total=True):
 
 
 class MorePreciseAqueousPhaseMassesData(TypedDict, closed=True, total=True):
-    """More precise aqueous phase mass data."""
+    """The data read by `read_more_precise_masses`."""
 
     more_precise_aqueous_phase_masses: ReadOnly[MorePreciseAqueousPhaseMasses]
 
 
 class AqueousSolutionChargeBalanceData(TypedDict, closed=True, total=True):
-    """Aqueous solution charge balance data."""
+    """The data read by `read_charge_balance`."""
 
     aqueous_solution_charge_balance: ReadOnly[AqueousSolutionChargeBalance]
 
 
 class SummaryOfSolidPhasesESData(TypedDict, closed=True, total=True):
-    """Summary of solid phases (ES)."""
+    """
+    The data read by `read_solid_phases_es`.
+
+    The solid mass balance is omitted if it is not reported.
+    """
 
     summary_of_solid_phases_es: ReadOnly[list[SolidPhase]]
     solid_mass_balance: NotRequired[ReadOnly[SolidMassBalance]]
 
 
 class SolidMassBalance(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """Solid mass balance."""
+    """
+    The mass and volume of solids created and destroyed.
+
+    The masses are in grams and the volumes in cubic centimeters.
+    """
 
     mass_created: float
     mass_destroyed: float
@@ -1656,27 +2412,39 @@ class SolidMassBalance(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=
 
 
 class SummaryOfSolidPhasesESPRSData(TypedDict, closed=True, total=True):
-    """Summary of solid phases (ES + PRS)."""
+    """
+    The data read by `read_solid_phases_es_prs`.
+
+    The solid mass balance is omitted if it is not reported.
+    """
 
     summary_of_solid_phases_es_prs: ReadOnly[list[SolidPhase]]
     solid_mass_balance: NotRequired[ReadOnly[SolidMassBalance]]
 
 
 class GrandSummaryOfSolidPhasesData(TypedDict, closed=True, total=True):
-    """Grand summary of solid phases."""
+    """
+    The data read by `read_grand_summary`.
+
+    The solid mass balance is omitted if it is not reported.
+    """
 
     grand_summary_of_solid_phases: ReadOnly[list[SolidPhase]]
     solid_mass_balance: NotRequired[ReadOnly[SolidMassBalance]]
 
 
 class SolidSolutionProductPhaseData(TypedDict, closed=True, total=True):
-    """Solid solution product phases."""
+    """The data read by `read_solid_solution_product_phases`."""
 
     solid_solution_product_phases: ReadOnly[list[SolidSolutionProductPhase]]
 
 
 class Eq6Data(TypedDict, closed=True, total=False):
-    """The raw data read while parsing Eq3 output."""
+    """
+    The data read from the sections of a single EQ6 step.
+
+    This is the union of the data produced by the handlers in `EQ6_HEADERS`.
+    """
 
     conditions: ReadOnly[Eq6Conditions]
     reactants: ReadOnly[list[Reactant]]
@@ -1713,7 +2481,12 @@ class Eq6Data(TypedDict, closed=True, total=False):
 
 
 class Eq6Step(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
-    """The output of Eq6."""
+    """
+    The state of the system at a given reaction progress, computed in a single EQ6 step.
+
+    Fields that default to `None` correspond to sections of the output that are
+    optional, e.g. because they depend on the run options.
+    """
 
     conditions: Eq6Conditions
     reactants: list[Reactant] | None = None
@@ -1766,7 +2539,19 @@ TIME_PROPS = [
 
 
 def read_eq6_conditions(section: Section[S]) -> Eq6ConditionsData:
-    """Read the conditions from the step prefix."""
+    """
+    Read the physical conditions from the prolog of an EQ6 step.
+
+    The time point values must either all be present or all be absent.
+
+    @param section The prolog section of an EQ6 step
+
+    @return The physical conditions
+
+    @throws ParserError if Xi, log Xi, the temperature or the pressure is not found
+    @throws ParserError if some, but not all, of the time point values are found
+    @throws ParserError if the conditions cannot be read (see `read_properties_block`)
+    """
     _, props = read_properties_block(section, 0, CONDITION_PROPS + TIME_PROPS)
 
     missing_props = sorted({prop.key for prop in CONDITION_PROPS} - set(props))
@@ -1809,7 +2594,21 @@ REACTANT_MASS_CHANGE_PROPS = [
 
 
 def read_reactants(section: Section[S]) -> ReactantData:
-    """Read reactants data."""
+    """
+    Read the "Reactant Summary" section.
+
+    The table of reactants is followed by the mass of reactants remaining and
+    destroyed. If there are no reactants, the masses are taken to be zero.
+
+    @param section The section to read
+
+    @return The reactants in the order in which they appear, and the mass (in
+            grams) of reactants remaining and destroyed
+
+    @throws ParserError if the table cannot be read (see `read_basic_table`)
+    @throws ParserError if the mass remaining or the mass destroyed is not found
+    @throws ParserError if the masses cannot be read (see `read_properties_block`)
+    """
     _, table_stop, table = read_basic_table(
         section,
         header_suffix="Delta mass, g",
@@ -1844,13 +2643,35 @@ def read_reactants(section: Section[S]) -> ReactantData:
 
 
 def read_eq6_sensible_composition(section: Section[S]) -> Eq6SensibleCompositionData:
-    """Read sensible compositions."""
+    """
+    Read the "Sensible Composition of the Aqueous Solution" section of EQ6 output.
+
+    @param section The section to read
+
+    @return The sensible composition of the aqueous solution
+
+    @throws ParserError if the composition cannot be read (see `read_elements_table`)
+    """
     _, elements = read_elements_table(section)
     return {"sensible_composition": elements}
 
 
 def read_eq6_ph(section: Section[S]) -> Eq6RedoxData:
-    """Read pH composition."""
+    """
+    Read the "The pH, Eh, pe-, and Ah on various pH scales" section of EQ6 output.
+
+    The section may instead be titled "The pH on various pH scales". In EQ6
+    output, this section also includes the oxygen fugacity and the bulk
+    properties of the aqueous solution.
+
+    @param section The section to read
+
+    @return The redox properties on each pH scale, the pcH, the pHCl, and the
+            oxygen fugacity and bulk properties of the aqueous solution
+
+    @throws ParserError if the redox properties cannot be read (see `read_ph`)
+    @throws ParserError if the properties cannot be read (see `read_fo2_and_aqueous_properties`)
+    """
     end_ph, redox_properties, pch, phcl = read_ph(section)
     _, oxygen_fugacity, aqueous_properties = read_fo2_and_aqueous_properties(section, end_ph)
 
@@ -1871,7 +2692,16 @@ MORE_PRECISE_MASSES_PROPS = [
 
 
 def read_more_precise_masses(section: Section[S]) -> MorePreciseAqueousPhaseMassesData:
-    """Read more precise aqueous phase masses."""
+    """
+    Read the "More Precise Aqueous Phase Masses" section.
+
+    @param section The section to read
+
+    @return The masses of the aqueous solution's components
+
+    @throws ParserError if any of the masses are not found
+    @throws ParserError if the masses cannot be read (see `read_properties_block`)
+    """
     _, props = read_properties_block(section, 1, MORE_PRECISE_MASSES_PROPS)
     missing_props = sorted({prop.key for prop in MORE_PRECISE_MASSES_PROPS} - set(props))
     if missing_props:
@@ -1901,7 +2731,16 @@ AQUEOUS_SOLUTION_CHARGE_BALANCE_PROPS = [
 
 
 def read_charge_balance(section: Section[S]) -> AqueousSolutionChargeBalanceData:
-    """Read aqueous solution charge balance."""
+    """
+    Read the "Aqueous Solution Charge Balance" section.
+
+    @param section The section to read
+
+    @return The charge balance of the aqueous solution
+
+    @throws ParserError if any of the charge balance properties are not found
+    @throws ParserError if the properties cannot be read (see `read_properties_block`)
+    """
     _, props = read_properties_block(section, 1, AQUEOUS_SOLUTION_CHARGE_BALANCE_PROPS)
     missing_props = sorted({prop.key for prop in AQUEOUS_SOLUTION_CHARGE_BALANCE_PROPS} - set(props))
     if missing_props:
@@ -1924,11 +2763,30 @@ def read_charge_balance(section: Section[S]) -> AqueousSolutionChargeBalanceData
 
 
 def _indent_size(line: str) -> int:
+    """
+    Measure the indentation of a line.
+
+    @private
+
+    @param line The line to measure
+
+    @return The number of leading whitespace characters
+    """
     return len(line) - len(line.lstrip())
 
 
 def indented_block_begin(lines: list[str], start: int, *, stop: int | None = None) -> tuple[int, int]:
-    """Find the start of block of non-empty lines."""
+    """
+    Find the start of the next block of non-blank lines, and its indentation.
+
+    @param lines The lines to search
+    @param start The index of the line at which to start the search
+    @param stop  An optional index of the line at which to stop the search; defaults to `len(lines)`
+
+    @return A tuple of the index of the first non-blank line at or after `start`
+            (or `stop` if there is no such line), and the indentation of that
+            line (or `0` if there is no such line)
+    """
     stop = min(stop, len(lines)) if stop is not None else len(lines)
 
     begin = start
@@ -1939,7 +2797,17 @@ def indented_block_begin(lines: list[str], start: int, *, stop: int | None = Non
 
 
 def indented_block_end(lines: list[str], start: int, indent: int, *, stop: int | None = None) -> int:
-    """Find the end of block of non-empty lines."""
+    """
+    Find the end of a block of non-blank lines with a given indentation.
+
+    @param lines  The lines to search
+    @param start  The index of the line at which to start the search
+    @param indent The indentation of the lines in the block
+    @param stop   An optional index of the line at which to stop the search; defaults to `len(lines)`
+
+    @return The index of the first line at or after `start` that is blank or
+            has a different indentation, or `stop` if there is no such line
+    """
     stop = min(stop, len(lines)) if stop is not None else len(lines)
 
     end = start
@@ -1956,7 +2824,28 @@ def read_indented_table_block(
     *,
     stop: int | None = None,
 ) -> tuple[int, int, Table]:
-    """Read a table of values."""
+    """
+    Read a table of named rows of values with a given indentation from a section.
+
+    The table is the block of non-blank lines that starts at `start` and has
+    the indentation `indent`. Each line takes the form `<name> <value> ...`, with
+    one value per column; the name may contain whitespace. If the first line of
+    the table starts with `"None"`, the table is empty.
+
+    @param section      The section to read
+    @param start        The index of the line of the section at which the table starts
+    @param indent       The indentation of the lines of the table
+    @param column_names The names of the columns of values
+    @param stop         An optional index of the line at which to stop reading; defaults to the end of the section
+
+    @return A tuple of the indices of the lines at which the table starts and
+            ends, and the rows of the table as `(name, values)` pairs, with the
+            `values` keyed by column name
+
+    @throws ParserError if there are no lines with the indentation at `start`
+    @throws ParserError if a row does not have as many values as there are columns
+    @throws ParserError if a value cannot be parsed as a `float`
+    """
     stop = indented_block_end(section.lines, start, indent, stop=stop)
     if start >= stop:
         msg = "no table entries found"
@@ -1988,7 +2877,19 @@ END_MEMBER_INDENT = 3
 
 
 def read_solid_mass_balance(section: Section[S], start: int) -> SolidMassBalance:
-    """Read solid mass balance."""
+    """
+    Read the table of the mass and volume of solids created and destroyed from a section.
+
+    The table has `Created`, `Destroyed` and `Net` rows.
+
+    @param section The section to read
+    @param start   The index of the table's column header line, i.e. the line that starts with `"Mass, grams"`
+
+    @return The solid mass balance
+
+    @throws ParserError if any of the rows are not found
+    @throws ParserError if the table cannot be read (see `read_table_block`)
+    """
     start = block_begin(section.lines, start + 1)
     _, table = read_table_block(section, start, ["mass", "volume"])
 
@@ -2013,7 +2914,24 @@ def read_solid_mass_balance(section: Section[S], start: int) -> SolidMassBalance
 
 
 def read_solid_phases(section: Section[S]) -> tuple[list[SolidPhase], SolidMassBalance | None]:
-    """Read solid phases."""
+    """
+    Read a summary of solid phases, and the solid mass balance, from a section.
+
+    The table of phases follows the first line that ends with `"Volume, cm3"`.
+    Phases are indented by one space, and the end members of a solid solution
+    are indented by three spaces and follow the solid solution. The table may be
+    followed by the solid mass balance (see `read_solid_mass_balance`).
+
+    @param section The section to read
+
+    @return A tuple of the solid phases in the order in which they appear, and
+            the solid mass balance, or `None` if it is not reported
+
+    @throws ParserError if no line ends with `"Volume, cm3"`
+    @throws ParserError if end members do not follow a solid phase
+    @throws ParserError if a block of lines has neither the indentation of a phase nor that of an end member
+    @throws ParserError if a table cannot be read (see `read_indented_table_block` and `read_solid_mass_balance`)
+    """
     for start, line in enumerate(section.lines):
         if line.strip().endswith("Volume, cm3"):
             block_start, indent = indented_block_begin(section.lines, start + 1)
@@ -2062,7 +2980,17 @@ def read_solid_phases(section: Section[S]) -> tuple[list[SolidPhase], SolidMassB
 
 
 def read_solid_phases_es(section: Section[S]) -> SummaryOfSolidPhasesESData:
-    """Read summary of solid phases (ES)."""
+    """
+    Read the "Summary of Solid Phases (ES)" section.
+
+    The section includes the solids in the equilibrium system.
+
+    @param section The section to read
+
+    @return The solid phases, and the solid mass balance if it is reported
+
+    @throws ParserError if the solid phases cannot be read (see `read_solid_phases`)
+    """
     phases, mass_balance = read_solid_phases(section)
     if mass_balance is not None:
         return {
@@ -2074,7 +3002,18 @@ def read_solid_phases_es(section: Section[S]) -> SummaryOfSolidPhasesESData:
 
 
 def read_solid_phases_es_prs(section: Section[S]) -> SummaryOfSolidPhasesESPRSData:
-    """Read summary of solid phases (ES, PRS)."""
+    """
+    Read the "Summary of Solid Phases (ES + PRS)" section.
+
+    The section includes the solids in both the equilibrium system and the
+    physically removed system.
+
+    @param section The section to read
+
+    @return The solid phases, and the solid mass balance if it is reported
+
+    @throws ParserError if the solid phases cannot be read (see `read_solid_phases`)
+    """
     phases, mass_balance = read_solid_phases(section)
     if mass_balance is not None:
         return {
@@ -2086,7 +3025,18 @@ def read_solid_phases_es_prs(section: Section[S]) -> SummaryOfSolidPhasesESPRSDa
 
 
 def read_grand_summary(section: Section[S]) -> GrandSummaryOfSolidPhasesData:
-    """Read grand summary of solid phases (ES + PRS + Reactants)."""
+    """
+    Read the "Grand Summary of Solid Phases (ES + PRS + Reactants)" section.
+
+    The section includes the solids in the equilibrium system, the physically
+    removed system and the reactants.
+
+    @param section The section to read
+
+    @return The solid phases, and the solid mass balance if it is reported
+
+    @throws ParserError if the solid phases cannot be read (see `read_solid_phases`)
+    """
     phases, mass_balance = read_solid_phases(section)
     if mass_balance is not None:
         return {
@@ -2098,7 +3048,15 @@ def read_grand_summary(section: Section[S]) -> GrandSummaryOfSolidPhasesData:
 
 
 def read_solid_solution_product_phases(section: Section[S]) -> SolidSolutionProductPhaseData:
-    """Read solid solution product phases."""
+    """
+    Read the "Solid Solution Product Phases" section.
+
+    @param section The section to read
+
+    @return The saturation states and compositions of the solid solution product phases
+
+    @throws ParserError if the solid solutions cannot be read (see `read_solid_solution_products`)
+    """
     return {"solid_solution_product_phases": read_solid_solution_products(section)}
 
 
@@ -2156,5 +3114,16 @@ EQ6_HEADERS: list[Header[Eq6Data]] = [
 
 
 def parse_eq6(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> Output[Eq6Step]:
-    """Parse an EQ6 output file."""
+    """
+    Parse an EQ6 output file.
+
+    @param file     The output to parse: a path to the output file, an open text
+                    stream, or the lines of the output
+    @param filename An optional name of the file, used in error messages;
+                    defaults to `file` if it is a path
+
+    @return The parsed output
+
+    @throws ParserError if the output cannot be parsed (see `parse`)
+    """
     return parse(file, EQ6_HEADERS, Eq6Step, filename=filename)
