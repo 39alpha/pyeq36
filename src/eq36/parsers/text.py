@@ -461,3 +461,19 @@ def read_indented_table_block(
 
         table.append((name, props))
     return start, stop, table
+
+
+__all__ = [
+    "Property",
+    "Table",
+    "Value",
+    "block_begin",
+    "block_end",
+    "field_as_float",
+    "indented_block_begin",
+    "read_basic_table",
+    "read_indented_table_block",
+    "read_properties_block",
+    "read_table_block",
+    "read_value_list",
+]

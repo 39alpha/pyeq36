@@ -97,3 +97,10 @@ class Section(Generic[S]):
             return self.header.handler(self)
 
         return None
+
+
+__all__ = [
+    "CAPTURE_HEADER_PATTERN",
+    "Header",
+    "Section",
+]

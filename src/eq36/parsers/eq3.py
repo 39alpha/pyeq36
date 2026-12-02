@@ -331,3 +331,6 @@ def parse_eq3(file: str | Path | io.TextIOBase | list[str], *, filename: str | P
     @throws ParserError if the output cannot be parsed (see `parse`)
     """
     return parse(file, EQ3_HEADERS, Eq3Step, filename=filename)
+
+
+__all__ = ["parse_eq3"]

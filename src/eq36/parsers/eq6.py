@@ -691,3 +691,6 @@ def parse_eq6(file: str | Path | io.TextIOBase | list[str], *, filename: str | P
     @throws ParserError if the output cannot be parsed (see `parse`)
     """
     return parse(file, EQ6_HEADERS, Eq6Step, filename=filename)
+
+
+__all__ = ["parse_eq6"]

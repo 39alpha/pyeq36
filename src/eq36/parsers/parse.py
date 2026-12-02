@@ -308,3 +308,12 @@ def parse(
             for problem_num, problem in enumerate(problems, start=1)
         ]
     )
+
+
+__all__ = [
+    "FileChunk",
+    "parse",
+    "parse_problem",
+    "parse_step",
+    "split_sections",
+]

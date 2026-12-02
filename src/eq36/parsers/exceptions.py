@@ -24,3 +24,6 @@ class ParserError(ValueError):
             msg += f" in {self.filename!s}"
 
         super().__init__(msg)
+
+
+__all__ = ["ParserError"]

@@ -679,3 +679,16 @@ class Data1:
         except ValueError as err:
             msg = f"{filename}: {err}"
             raise Data1Error(msg) from err
+
+
+__all__ = [
+    "AqueousSpecies",
+    "BasisSpecies",
+    "Data1",
+    "Data1Error",
+    "Gas",
+    "Liquid",
+    "Mineral",
+    "SolidSolution",
+    "Species",
+]

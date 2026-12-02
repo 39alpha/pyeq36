@@ -480,3 +480,38 @@ class Output(msgspec.Struct, Generic[T], frozen=True, kw_only=True, omit_default
     """A fully parsed EQ3/6 output file, consisting of one or more problems."""
 
     problems: list[Problem[T]]
+
+
+__all__ = [
+    "Alkalinity",
+    "AqueousProperties",
+    "AqueousSolutionChargeBalance",
+    "AqueousSpecies",
+    "Conditions",
+    "ElectricalBalanceTotals",
+    "Element",
+    "EndMemberSaturation",
+    "Eq3Step",
+    "Eq6Conditions",
+    "Eq6Step",
+    "Fugacity",
+    "IonicProperty",
+    "MorePreciseAqueousPhaseMasses",
+    "Output",
+    "OxygenFugacity",
+    "PhaseSaturation",
+    "Problem",
+    "Reactant",
+    "RedoxProperties",
+    "RedoxReaction",
+    "ReferenceCurve",
+    "ReportedError",
+    "SaturationState",
+    "SimpleSolidPhase",
+    "SolidMassBalance",
+    "SolidPhase",
+    "SolidSolutionProductPhase",
+    "Timepoint",
+    "UnfixedReaction",
+    "VolumetricProperties",
+]
