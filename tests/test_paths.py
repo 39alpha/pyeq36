@@ -482,6 +482,24 @@ def test_check_filepath_compatibility_raises_on_windows(filepath: str | Path) ->
     assert isinstance(excinfo.value.__cause__, UnicodeEncodeError)
 
 
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="filepaths are encoded with the ANSI code page on Windows")
+@pytest.mark.parametrize("filepath", ["\ud800.d1", Path("\ud800", "ok.d1")])
+def test_check_filepath_compatibility_raises_for_unencodable_filepath(filepath: str | Path) -> None:
+    """
+    Ensure that `check_filepath_compatibility` raises `UnicodeEncodeError`, naming the filepath, on other platforms.
+
+    A lone surrogate that `os.fsencode` cannot map back to a byte cannot be encoded on any filesystem encoding.
+
+    @param filepath A filepath containing a lone surrogate
+    """
+    with pytest.raises(UnicodeEncodeError) as excinfo:
+        _ = check_filepath_compatibility(filepath)
+
+    assert repr(str(filepath)) in str(excinfo.value)
+    assert excinfo.value.object == str(filepath)
+    assert isinstance(excinfo.value.__cause__, UnicodeEncodeError)
+
+
 @pytest.mark.parametrize(
     "filepath", ["a" * (MAX_FILEPATH_BYTES - 3) + ".d1", Path("a" * (MAX_FILEPATH_BYTES - 6), "ok.d1")]
 )

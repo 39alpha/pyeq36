@@ -8,7 +8,14 @@ from typing import TYPE_CHECKING
 import msgspec
 import pytest
 
-from eq36.parsers.eq6 import Eq6Data, read_solid_mass_balance, read_solid_phases, read_solid_phases_es
+from eq36.parsers.eq6 import (
+    Eq6Data,
+    read_grand_summary,
+    read_solid_mass_balance,
+    read_solid_phases,
+    read_solid_phases_es,
+    read_solid_phases_es_prs,
+)
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.models import SimpleSolidPhase, SolidMassBalance, SolidPhase
 from tests.parsers.common import (
@@ -19,6 +26,8 @@ from tests.parsers.common import (
 from tests.parsers.test_parsers_eq6 import OUTPUTS, step_lines
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from eq36.parsers.sections import Section
 
 ## The header of the summary of solid phases in the equilibrium system
@@ -164,18 +173,33 @@ def test_read_solid_phases_of_none_table() -> None:
     assert read_solid_phases(section) == ([], MASS_BALANCE)
 
 
+@pytest.mark.parametrize(
+    ("reader", "key"),
+    [
+        (read_solid_phases_es, "summary_of_solid_phases_es"),
+        (read_solid_phases_es_prs, "summary_of_solid_phases_es_prs"),
+        (read_grand_summary, "grand_summary_of_solid_phases"),
+    ],
+    ids=["es", "es-prs", "grand-summary"],
+)
 @pytest.mark.parametrize("mass_table", [True, False], ids=["mass-table", "no-mass-table"])
-def test_read_solid_phases_es(mass_table: bool) -> None:
+def test_read_solid_phase_summaries(
+    reader: Callable[[Section[Eq6Data]], Eq6Data],
+    key: str,
+    mass_table: bool,
+) -> None:
     """
-    Ensure that `read_solid_phases_es` returns the phases of the summary of solid phases (ES).
+    Ensure that each reader of a summary of solid phases returns its phases under its key.
 
     The solid mass balance is returned only if it follows the phases.
 
+    @param reader     The reader of the summary
+    @param key        The key under which the reader returns the phases
     @param mass_table Whether the solid mass balance follows the table
     """
     trailing = MASS_TABLE_LINES if mass_table else []
-    output = read_solid_phases_es(solid_phases_section(*SOLID_PHASE_TABLE, *trailing))
-    expected = {"summary_of_solid_phases_es": SOLID_PHASES}
+    output = reader(solid_phases_section(*SOLID_PHASE_TABLE, *trailing))
+    expected = {key: SOLID_PHASES}
     assert output == ({**expected, "solid_mass_balance": MASS_BALANCE} if mass_table else expected)
 
 

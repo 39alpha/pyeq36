@@ -288,6 +288,31 @@ def test_from_file_returns_no_solid_solutions_for_zero_range(payload: Data) -> N
     assert Data1.from_file("fake.d1").solid_solutions == {}
 
 
+def test_from_file_reads_only_basis_species(payload: Data) -> None:
+    """
+    Ensure that `from_file` reads the basis species of a data file in which every species is a basis species.
+
+    The payload is truncated after `H+`, and the ranges of the minerals, liquids,
+    gases and solid solutions set to start at zero.
+
+    @param payload The payload returned by the mocked `read_data1`
+    """
+    payload.species_names = payload.species_names[:1]
+    payload.species_molar_weights = payload.species_molar_weights[:1]
+    payload.reaction_coefficients = payload.reaction_coefficients[:1]
+    payload.charges = payload.charges[:1]
+    payload.volumes = payload.volumes[:1]
+    payload.composition_ranges = payload.composition_ranges[:, :1]
+    for category in ("mineral", "liquid", "gas", "solid_solution"):
+        setattr(payload, f"first_{category}_index", np.int32(0))
+    payload.last_solid_solution_index = np.int32(0)
+    parsed = Data1.from_file("fake.d1")
+    assert list(parsed.basis_species) == ["H+"]
+    assert parsed.basis_species["H+"].composition == {"H": 2, "O": 1}
+    assert parsed.minerals == parsed.liquids == parsed.gases == {}
+    assert parsed.solid_solutions == {}
+
+
 def test_from_file_preserves_nonzero_basis_species_volume(payload: Data) -> None:
     """
     Ensure that `from_file` preserves a nonzero basis-species volume.

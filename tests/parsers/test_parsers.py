@@ -22,7 +22,7 @@ from hypothesis import strategies as st
 from eq36.parsers.common import read_saturation_table, read_saturation_table_block
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.models import Output, PhaseSaturation, Problem, ReportedError, SaturationState
-from eq36.parsers.parse import _location, parse, split_sections
+from eq36.parsers.parse import FileChunk, _location, parse, parse_step, split_sections
 from eq36.parsers.sections import Header, Section
 from eq36.parsers.text import (
     Property,
@@ -1485,6 +1485,20 @@ def test_parse_locates_handler_errors(
     assert info.value.__cause__ is error
 
 
+def test_parse_step_locates_handler_errors_without_problem_or_step() -> None:
+    """
+    Ensure that `parse_step` wraps an error from a handler in a `ParserError` naming only the section.
+
+    Without a problem or step number, the message names neither, but the error still carries the file and line number.
+    """
+    error = ValueError("bad value")
+    step = FileChunk(0, LINES, "given.3o")
+    with pytest.raises(ParserError, match=re.escape("failed to parse section 'A' at given.3o:")) as info:
+        _ = parse_step(step, parse_headers(a=handler_raising(error)), StepOutput)
+    assert info.value.linenum == LINES.index(header_text("A")) + 1
+    assert info.value.__cause__ is error
+
+
 @pytest.mark.parametrize(
     ("kind", "filename", "expected"),
     [
@@ -1972,6 +1986,20 @@ def test_read_indented_table_block() -> None:
 def test_read_indented_table_block_of_none() -> None:
     """Ensure that `read_indented_table_block` reads no rows, ending after it, if the block starts with `None`."""
     assert read_indented_table_block(section_of([" None\n", "\n"]), 0, 1, ["a", "b"]) == (0, 1, [])
+
+
+@pytest.mark.parametrize(("start", "indent"), [(0, 1), (2, 1)], ids=["blank-line", "other-indentation"])
+def test_read_indented_table_block_rejects_missing_rows(start: int, indent: int) -> None:
+    """
+    Ensure that `read_indented_table_block` raises a `ParserError`, at the section's header, if there are no rows.
+
+    There are no rows if the line at `start` is blank or has a different indentation.
+
+    @param start  The index at which the table starts
+    @param indent The indentation of the table
+    """
+    with pytest.raises(ParserError, match=re.escape("no table entries found at line 101")):
+        _ = read_indented_table_block(section_of(INDENTED_LINES), start, indent, ["a", "b"])
 
 
 def test_read_indented_table_block_rejects_short_row() -> None:
