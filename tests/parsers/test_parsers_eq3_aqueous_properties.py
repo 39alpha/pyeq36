@@ -33,13 +33,12 @@ from tests.parsers.common import (
     problem_lines,
     read_lines,
 )
-from tests.parsers.test_parsers_eq3 import (
+from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
+from tests.parsers.test_parsers_eq3_compositions import (
     COMPOSITIONS,
-    SUCCESSFUL_OUTPUTS,
     column_header,
     composition_section,
     expected_elements,
-    parse_outputs,
     properties_lines,
     rows,
 )
@@ -160,7 +159,7 @@ def test_read_eq3_sensible_composition_rejects_wrong_unit() -> None:
         _ = read_eq3_sensible_composition(sensible_section(*lines))
 
 
-def read_properties_lines(lines: list[str]) -> dict[str, float]:
+def read_aqueous_properties_table(lines: list[str]) -> dict[str, float]:
     """
     Read the oxygen fugacity and aqueous properties of an EQ3 output independently of the parser.
 
@@ -190,7 +189,7 @@ def test_parse_eq3_reads_aqueous_properties(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
-        expected = read_properties_lines(lines)
+        expected = read_aqueous_properties_table(lines)
         oxygen = parsed.oxygen_fugacity
         aqueous = parsed.aqueous_properties
         volumetric = aqueous.volumetric_properties

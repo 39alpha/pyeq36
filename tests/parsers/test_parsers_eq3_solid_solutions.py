@@ -12,7 +12,6 @@ from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     EndMemberSaturation,
     Eq3Data,
-    Header,
     SaturationState,
     Section,
     SolidSolutionProductPhase,
@@ -22,7 +21,7 @@ from tests.parsers.common import (
     SATURATION_HEADERS,
     assert_saturation_states_match,
     assert_solid_solutions_match,
-    header_text,
+    make_section,
     problem_lines,
     read_lines,
     read_saturation_states_table,
@@ -237,14 +236,11 @@ def solid_solutions_section(*lines: str) -> Section[Eq3Data]:
 
     @return The section
     """
-    header = Header(pattern=SOLID_SOLUTIONS_HEADER, is_container=True)
-    return Section(
-        header, 100, [header_text(SOLID_SOLUTIONS_HEADER), *lines], header_text=SOLID_SOLUTIONS_HEADER, filename=None
-    )
+    return make_section(SOLID_SOLUTIONS_HEADER, *lines, is_container=True)
 
 
 @pytest.mark.parametrize("trailing", [2, 0], ids=["with-trailing-lines", "at-section-end"])
-def test_read_solid_solution_saturations(trailing: int) -> None:
+def test_read_hypothetical_solid_solution_saturations(trailing: int) -> None:
     """
     Ensure that `read_hypothetical_solid_solution_saturations` reads each solid solution, in order, however it ends.
 
@@ -265,7 +261,7 @@ def test_read_solid_solution_saturations(trailing: int) -> None:
 
 
 @pytest.mark.parametrize("model", MODELS)
-def test_read_solid_solution_saturations_keeps_whole_model(model: str) -> None:
+def test_read_hypothetical_solid_solution_saturations_keeps_whole_model(model: str) -> None:
     """
     Ensure that `read_hypothetical_solid_solution_saturations` reads the whole name of each model.
 
@@ -277,7 +273,7 @@ def test_read_solid_solution_saturations_keeps_whole_model(model: str) -> None:
 
 
 @pytest.mark.parametrize("trailing", [["\n"], []], ids=["with-trailing-lines", "at-section-end"])
-def test_read_solid_solution_saturations_of_none(trailing: list[str]) -> None:
+def test_read_hypothetical_solid_solution_saturations_of_none(trailing: list[str]) -> None:
     """
     Ensure that `read_hypothetical_solid_solution_saturations` reads no solid solutions if the section is `None`.
 
@@ -290,7 +286,7 @@ def test_read_solid_solution_saturations_of_none(trailing: list[str]) -> None:
 
 
 @pytest.mark.parametrize("lines", [[], LEADING_LINES], ids=["header-only", "blank-lines-only"])
-def test_read_solid_solution_saturations_without_solid_solutions(lines: list[str]) -> None:
+def test_read_hypothetical_solid_solution_saturations_without_solid_solutions(lines: list[str]) -> None:
     """
     Ensure that `read_hypothetical_solid_solution_saturations` raises a `ParserError` at the header if empty.
 
@@ -300,7 +296,7 @@ def test_read_solid_solution_saturations_without_solid_solutions(lines: list[str
         _ = read_hypothetical_solid_solution_saturations(solid_solutions_section(*lines))
 
 
-def test_read_solid_solution_saturations_of_warnings_only() -> None:
+def test_read_hypothetical_solid_solution_saturations_of_warnings_only() -> None:
     """
     Ensure that `read_hypothetical_solid_solution_saturations` reads none if every affinity calculation failed.
 
@@ -312,7 +308,7 @@ def test_read_solid_solution_saturations_of_warnings_only() -> None:
     }
 
 
-def test_read_solid_solution_saturations_skips_warnings() -> None:
+def test_read_hypothetical_solid_solution_saturations_skips_warnings() -> None:
     """
     Ensure that `read_hypothetical_solid_solution_saturations` skips the warnings for failed solid solutions.
 
@@ -349,7 +345,7 @@ MALFORMED_BLOCKS = {
 
 @pytest.mark.parametrize("position", [0, 1, 2], ids=["first", "middle", "last"])
 @pytest.mark.parametrize(("lines", "message"), MALFORMED_BLOCKS.values(), ids=MALFORMED_BLOCKS.keys())
-def test_read_solid_solution_saturations_rejects_malformed_solid_solution(
+def test_read_hypothetical_solid_solution_saturations_rejects_malformed_solid_solution(
     lines: list[str], message: str, position: int
 ) -> None:
     """
@@ -374,7 +370,7 @@ def test_read_solid_solution_saturations_rejects_malformed_solid_solution(
     [(6, "expected 4 columns, got 3"), (12, "expected 2 columns, got 1"), (13, "expected 2 columns, got 1")],
     ids=["end-member-row", "solid-solution-row", "end-member-saturation-row"],
 )
-def test_read_solid_solution_saturations_rejects_short_row(row: int, message: str) -> None:
+def test_read_hypothetical_solid_solution_saturations_rejects_short_row(row: int, message: str) -> None:
     """
     Ensure that `read_hypothetical_solid_solution_saturations` raises a `ParserError` for a short row.
 

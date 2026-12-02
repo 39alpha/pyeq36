@@ -10,7 +10,6 @@ import pytest
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
-    Header,
     IonicProperty,
     Section,
     read_mean_ionic_properties,
@@ -19,7 +18,7 @@ from eq36.parsers.parsers import (
 from tests.parsers.common import (
     MEAN_IONIC_HEADERS,
     assert_ionic_properties_match,
-    header_text,
+    make_section,
     problem_lines,
     read_ionic_properties_table,
     read_lines,
@@ -114,13 +113,7 @@ def mean_ionic_section(section: MeanIonicSection, *lines: str) -> Section[Eq3Dat
 
     @return The section
     """
-    return Section(
-        Header(pattern=section.header),
-        100,
-        [header_text(section.header), *lines],
-        header_text=section.header,
-        filename=None,
-    )
+    return make_section(section.header, *lines)
 
 
 @pytest.mark.parametrize("with_note", [True, False], ids=["with-note", "at-section-end"])

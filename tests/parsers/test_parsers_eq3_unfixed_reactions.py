@@ -8,11 +8,11 @@ import re
 import pytest
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import Eq3Data, Header, Section, UnfixedReaction, read_unfixed_reactions
+from eq36.parsers.parsers import Eq3Data, Section, UnfixedReaction, read_unfixed_reactions
 from tests.parsers.common import (
     UNFIXED_HEADER,
     assert_unfixed_reactions_match,
-    header_text,
+    make_section,
     problem_lines,
     read_lines,
     read_unfixed_table,
@@ -57,13 +57,7 @@ def unfixed_section(*lines: str) -> Section[Eq3Data]:
 
     @return The section
     """
-    return Section(
-        Header(pattern=UNFIXED_HEADER),
-        100,
-        [header_text(UNFIXED_HEADER), *lines],
-        header_text=UNFIXED_HEADER,
-        filename=None,
-    )
+    return make_section(UNFIXED_HEADER, *lines)
 
 
 @pytest.mark.parametrize("trailing", [["\n"], []], ids=["followed-by-blank", "at-section-end"])

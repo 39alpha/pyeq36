@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
+from typing import TypeVar
 
 import pytest
 from msgspec.structs import fields
@@ -97,6 +99,10 @@ def problem_lines(lines: list[str]) -> list[list[str]]:
     return [lines[i:j] for i, j in zip(starts, [*starts[1:], len(lines)], strict=True)]
 
 
+## The data that the handlers of a section return
+S = TypeVar("S", bound=Mapping[str, object])
+
+
 def header_text(text: str) -> str:
     """
     Format a section header as EQ3NR and EQ6 write it.
@@ -106,6 +112,25 @@ def header_text(text: str) -> str:
     @return The header line
     """
     return f"           --- {text} ---\n"
+
+
+def make_section(header: str, *lines: str, is_container: bool = False) -> Section[S]:
+    """
+    Build a section, starting at index 100, of its header line, as `header_text` formats it, and the given lines.
+
+    @param header       The text of the header
+    @param lines        The lines that follow the header line
+    @param is_container Whether the section may contain subheaders
+
+    @return The section
+    """
+    return Section(
+        Header(pattern=header, is_container=is_container),
+        100,
+        [header_text(header), *lines],
+        header_text=header,
+        filename=None,
+    )
 
 
 def assert_element_matches(element: Element, expected: Element) -> None:
@@ -722,6 +747,23 @@ def read_redox_table(lines: list[str]) -> list[RedoxReaction]:
         eh, pe, log_fo2, ah = (float(value) for value in values)
         reactions.append(RedoxReaction(couple=couple, Eh=eh, pe=pe, log_fo2=log_fo2, Ah=ah))
     return reactions
+
+
+## The column header of a table of saturation states of pure solids, pure liquids or generic ion exchangers, as `prtsip`
+## writes it (format 1000)
+SATURATION_COLUMN_LINES = [
+    "\n",
+    "       Phase                      Log Q/K    Affinity, kcal\n",
+    "\n",
+]
+
+
+## The row that replaces the table when no phases are listed (format 1040)
+SATURATION_NONE_LINE = "     None\n"
+
+
+## The note that follows the table if phases are cut off (format 1050)
+SATURATION_NOTE_LINES = ["\n", "        Phases with affinities less than -10 kcal are not listed.\n", "\n"]
 
 
 ## The saturation states other than undersaturated, by the status that marks them

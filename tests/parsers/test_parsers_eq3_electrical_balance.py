@@ -11,11 +11,10 @@ from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     ElectricalBalanceTotals,
     Eq3Data,
-    Header,
     Section,
     read_electrical_balance_totals,
 )
-from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.common import header_text, make_section, problem_lines, read_lines
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 ## The header of the electrical balance totals
@@ -62,13 +61,7 @@ def totals_section(*lines: str) -> Section[Eq3Data]:
 
     @return The section
     """
-    return Section(
-        Header(pattern=TOTALS_HEADER),
-        100,
-        [header_text(TOTALS_HEADER), *lines],
-        header_text=TOTALS_HEADER,
-        filename=None,
-    )
+    return make_section(TOTALS_HEADER, *lines)
 
 
 def assert_totals_match(totals: ElectricalBalanceTotals, expected: ElectricalBalanceTotals) -> None:
@@ -170,7 +163,7 @@ TOTAL_FIELDS = {
 }
 
 
-def read_totals(lines: list[str]) -> ElectricalBalanceTotals:
+def read_totals_table(lines: list[str]) -> ElectricalBalanceTotals:
     """
     Read the electrical balance totals of an EQ3 output independently of the parser.
 
@@ -194,4 +187,4 @@ def test_parse_eq3_reads_electrical_balance_totals(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
-        assert_totals_match(parsed.electrical_balance_totals, read_totals(lines))
+        assert_totals_match(parsed.electrical_balance_totals, read_totals_table(lines))

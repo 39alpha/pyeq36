@@ -7,11 +7,11 @@ import re
 import pytest
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import Eq3Data, Header, RedoxReaction, Section, read_redox_reactions
+from eq36.parsers.parsers import Eq3Data, RedoxReaction, Section, read_redox_reactions
 from tests.parsers.common import (
     REDOX_HEADER,
     assert_redox_reactions_match,
-    header_text,
+    make_section,
     problem_lines,
     read_lines,
     read_redox_table,
@@ -57,9 +57,7 @@ def redox_section(*lines: str) -> Section[Eq3Data]:
 
     @return The section
     """
-    return Section(
-        Header(pattern=REDOX_HEADER), 100, [header_text(REDOX_HEADER), *lines], header_text=REDOX_HEADER, filename=None
-    )
+    return make_section(REDOX_HEADER, *lines)
 
 
 @pytest.mark.parametrize("trailing", [NOTE_LINES, []], ids=["with-note", "at-section-end"])

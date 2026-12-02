@@ -8,11 +8,11 @@ from typing import cast
 import pytest
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import Eq3Data, Fugacity, Header, Section, read_fugacities
+from eq36.parsers.parsers import Eq3Data, Fugacity, Section, read_fugacities
 from tests.parsers.common import (
     FUGACITIES_HEADER,
     assert_fugacities_match,
-    header_text,
+    make_section,
     problem_lines,
     read_fugacities_table,
     read_lines,
@@ -63,13 +63,7 @@ def fugacities_section(*lines: str) -> Section[Eq3Data]:
 
     @return The section
     """
-    return Section(
-        Header(pattern=FUGACITIES_HEADER),
-        100,
-        [header_text(FUGACITIES_HEADER), *lines],
-        header_text=FUGACITIES_HEADER,
-        filename=None,
-    )
+    return make_section(FUGACITIES_HEADER, *lines)
 
 
 @pytest.mark.parametrize("trailing", [TRAILING_LINES, []], ids=["with-trailing-lines", "at-section-end"])

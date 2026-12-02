@@ -29,9 +29,13 @@ from eq36.parsers.parsers import (
     _location,
     block_begin,
     block_end,
+    field_as_float,
+    indented_block_begin,
+    indented_block_end,
     parse,
     property_block_end,
     read_basic_table,
+    read_indented_table_block,
     read_properties_block,
     read_saturation_table,
     read_saturation_table_block,
@@ -39,7 +43,7 @@ from eq36.parsers.parsers import (
     read_value_list,
     split_sections,
 )
-from tests.parsers.common import ERROR_LINES, ERROR_MESSAGE, XI_PREFIX, split
+from tests.parsers.common import ERROR_LINES, ERROR_MESSAGE, XI_PREFIX, header_text, split
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -56,17 +60,6 @@ FILLER = (
 
 ## Fortran-style formats in which EQ3/6 writes floating-point values.
 FLOAT_FORMATS = ["{:.5E}", "{:.6g}", "{:.4f}"]
-
-
-def header_line(text: str) -> str:
-    """
-    Format a section header as EQ3/6 writes it.
-
-    @param text The text of the header
-
-    @return The header line
-    """
-    return f"           --- {text} ---\n"
 
 
 def headers(*names: str, containers: tuple[str, ...] = ()) -> list[Header[Eq3Data]]:
@@ -97,7 +90,7 @@ def document(*sections: tuple[str | None, list[str]], summary: tuple[str, ...] =
     lines: list[str] = []
     for header, body in sections:
         if header is not None:
-            lines.append(header_line(header))
+            lines.append(header_text(header))
         lines.extend(body)
     return [*lines, SEPARATOR, *summary]
 
@@ -1219,7 +1212,7 @@ def test_split_sections_rejects_unexpected_headers(lines: list[str], message: st
     ("lines", "message"),
     [
         ([], 'the final section must be a "_problem_summary_", found "_problem_statement_"'),
-        ([header_line("A"), "a\n", " Normal exit\n"], 'the final section must be a "_problem_summary_", found "A"'),
+        ([header_text("A"), "a\n", " Normal exit\n"], 'the final section must be a "_problem_summary_", found "A"'),
     ],
     ids=["empty", "no-separator"],
 )
@@ -1308,11 +1301,11 @@ def documents(draw: st.DrawFn) -> tuple[list[str], list[str], list[int]]:
     starts = [0]
     for name in names:
         starts.append(len(lines))
-        lines.append(header_line(name))
+        lines.append(header_text(name))
         lines.extend(draw(st.lists(FILLER, max_size=5)))
         if name in {"B", "D"}:
             for subheader in draw(st.lists(st.sampled_from(["biotite-ss", "Exchanger 1", "Site A"]), max_size=3)):
-                lines.append(header_line(subheader))
+                lines.append(header_text(subheader))
                 lines.extend(draw(st.lists(FILLER, max_size=3)))
     starts.append(len(lines))
     lines.append(SEPARATOR)
@@ -1333,7 +1326,7 @@ def test_split_sections_partitions_file(case: tuple[list[str], list[str], list[i
     assert [s.start for s in sections] == starts
     assert [line for s in sections for line in s.lines] == lines
     for section in sections[1:-1]:
-        assert section.lines[0] == header_line(section.header.key)
+        assert section.lines[0] == header_text(section.header.key)
 
 
 def handler_returning(output: Eq3Data) -> Callable[[Section[Eq3Data]], Eq3Data]:
@@ -1489,7 +1482,7 @@ def test_parse_locates_handler_errors(
     path = tmp_path / "problem.3o"
     with pytest.raises(ParserError, match=re.escape("failed to parse problem 1, step 1, section 'A'")) as info:
         _ = parse(source(kind, path), parse_headers(a=handler_raising(error)), StepOutput, filename=filename)
-    assert info.value.linenum == LINES.index(header_line("A")) + 1
+    assert info.value.linenum == LINES.index(header_text("A")) + 1
     assert info.value.filename == (str(path) if expected == "PATH" else expected)
     assert info.value.__cause__ is error
 
@@ -1628,7 +1621,7 @@ def test_parse_locates_unexpected_headers_in_problems(position: int) -> None:
                     `Reading problem` line
     """
     lines = list(MULTIPLE_LINES)
-    lines.insert(position, header_line("X"))
+    lines.insert(position, header_text("X"))
     with pytest.raises(ParserError, match=re.escape(f"unexpected header 'X' at given.3o:{position + 1}")):
         _ = parse(lines, headers("A", "B", "C"), StepOutput, filename="given.3o")
 
@@ -1638,7 +1631,7 @@ def test_parse_locates_unexpected_headers_in_problems(position: int) -> None:
     [
         ([" title\n", "\n", *ERROR_LINES], 2),
         (document((None, ["title\n"]), ("A", ["a\n", "\n", *ERROR_LINES])), 4),
-        ([header_line("A"), "a\n", *ERROR_LINES], 2),
+        ([header_text("A"), "a\n", *ERROR_LINES], 2),
     ],
     ids=["in-problem-statement", "before-summary", "in-section-without-summary"],
 )
@@ -1837,3 +1830,153 @@ def test_parse_partitions_problems_and_steps(case: tuple[list[str], list[list[St
     expected = [section for steps in problems for sections in steps for section in sections]
     assert seen == expected
     assert contents == [line for _, start, length in expected for line in lines[start : start + length]]
+
+
+@pytest.mark.parametrize(
+    ("field", "expected"),
+    [
+        ("1.5", 1.5),
+        (" -2.5E+03 ", -2500.0),
+        ("1.2345-100", 1.2345e-100),
+        ("-6.4272-119", -6.4272e-119),
+        ("9.9+120", 9.9e120),
+        ("12.5g", 12.5),
+        ("(1.25)", 1.25),
+    ],
+    ids=[
+        "plain",
+        "exponent",
+        "fortran-negative-exponent",
+        "fortran-negative",
+        "fortran-positive-exponent",
+        "suffix",
+        "parens",
+    ],
+)
+def test_field_as_float(field: str, expected: float) -> None:
+    """
+    Ensure that `field_as_float` reads plain and Fortran values, and the number in a field with other characters.
+
+    A Fortran value is written without the `E` of a three-digit exponent.
+
+    @param field    The field
+    @param expected The expected value
+    """
+    value = field_as_float(field, None, None)
+    assert type(value) is float
+    assert value == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize(
+    "field", ["N/A", "**********", " ***** "], ids=["not-available", "overflow", "padded-overflow"]
+)
+def test_field_as_float_reads_unavailable_values_as_nan(field: str) -> None:
+    """
+    Ensure that `field_as_float` reads a value that is not available, or that overflowed its field, as NaN.
+
+    @param field The field
+    """
+    assert np.isnan(field_as_float(field, None, None))
+
+
+@pytest.mark.parametrize(
+    ("field", "filename", "linenum", "location"),
+    [("abc", "given.3o", 7, "at given.3o:7"), ("--", None, 7, "at line 7"), ("kcal", None, None, "")],
+    ids=["file-and-line", "line-only", "unlocated"],
+)
+def test_field_as_float_rejects_non_numeric_fields(
+    field: str, filename: str | None, linenum: int | None, location: str
+) -> None:
+    """
+    Ensure that `field_as_float` raises a `ParserError`, located as given, for a field without a number.
+
+    @param field    The field
+    @param filename The file name passed to `field_as_float`
+    @param linenum  The line number passed to `field_as_float`
+    @param location The expected location in the message
+    """
+    message = f"failed to read {field!r} as float {location}".rstrip()
+    with pytest.raises(ParserError, match=re.escape(message) + "$"):
+        _ = field_as_float(field, filename, linenum)
+
+
+## Lines of a table whose rows are indented by one or three spaces, as in the summaries of solid phases
+INDENTED_LINES = [
+    "\n",
+    " Phase                1.0   2.0\n",
+    "   Member a           3.0   4.0\n",
+    "   Member b           5.0   6.0\n",
+    "\n",
+    " Other               -7.0   8.0-100\n",
+]
+
+
+@pytest.mark.parametrize(
+    ("start", "begin", "indent"),
+    [(0, 1, 1), (1, 1, 1), (2, 2, 3), (4, 5, 1), (len(INDENTED_LINES), len(INDENTED_LINES), 0)],
+    ids=["skips-blank", "at-row", "member", "after-block", "at-end"],
+)
+def test_indented_block_begin(start: int, begin: int, indent: int) -> None:
+    """
+    Ensure that `indented_block_begin` finds the first non-blank line at or after `start`, with its indentation.
+
+    The indentation is zero if there is no such line.
+
+    @param start  The index at which to start
+    @param begin  The expected index of the first non-blank line
+    @param indent The expected indentation of that line
+    """
+    assert indented_block_begin(INDENTED_LINES, start) == (begin, indent)
+
+
+def test_indented_block_begin_with_stop() -> None:
+    """Ensure that `indented_block_begin` finds no line at or after `stop`."""
+    assert indented_block_begin(INDENTED_LINES, 4, stop=5) == (5, 0)
+
+
+@pytest.mark.parametrize(
+    ("start", "indent", "end"),
+    [(1, 1, 2), (2, 3, 4), (5, 1, 6), (1, 3, 1)],
+    ids=["phase", "members", "at-end", "other-indent"],
+)
+def test_indented_block_end(start: int, indent: int, end: int) -> None:
+    """
+    Ensure that `indented_block_end` ends a block at the first blank line, or line with another indentation.
+
+    @param start  The index at which the block starts
+    @param indent The indentation of the block
+    @param end    The expected index one past the end of the block
+    """
+    assert indented_block_end(INDENTED_LINES, start, indent) == end
+
+
+def test_indented_block_end_with_stop() -> None:
+    """Ensure that `indented_block_end` ends a block no later than `stop`."""
+    assert indented_block_end(INDENTED_LINES, 2, 3, stop=3) == 3
+
+
+def test_read_indented_table_block() -> None:
+    """
+    Ensure that `read_indented_table_block` reads the rows of one indentation, returning where they start and stop.
+
+    Names may contain spaces, and a Fortran value without the `E` of its exponent is read.
+    """
+    section = section_of(INDENTED_LINES)
+    assert read_indented_table_block(section, 2, 3, ["a", "b"]) == (
+        2,
+        4,
+        [("Member a", {"a": 3.0, "b": 4.0}), ("Member b", {"a": 5.0, "b": 6.0})],
+    )
+    _, _, table = read_indented_table_block(section, 5, 1, ["a", "b"])
+    assert table == [("Other", {"a": -7.0, "b": pytest.approx(8.0e-100)})]
+
+
+def test_read_indented_table_block_of_none() -> None:
+    """Ensure that `read_indented_table_block` reads no rows, ending after it, if the block starts with `None`."""
+    assert read_indented_table_block(section_of([" None\n", "\n"]), 0, 1, ["a", "b"]) == (0, 1, [])
+
+
+def test_read_indented_table_block_rejects_short_row() -> None:
+    """Ensure that `read_indented_table_block` raises a `ParserError`, at its line, for a row with too few values."""
+    with pytest.raises(ParserError, match=re.escape("expected 2 columns, got 1 at line 102")):
+        _ = read_indented_table_block(section_of(["\n", " Phase  1.0\n"]), 1, 1, ["a", "b"])

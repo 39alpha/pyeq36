@@ -21,6 +21,7 @@ from tests.parsers.common import (
     ALKALINITY_HEADERS,
     assert_alkalinity_matches,
     header_text,
+    make_section,
     problem_lines,
     read_alkalinity_table,
     read_lines,
@@ -123,13 +124,7 @@ def alkalinity_section(section: AlkalinitySection, *lines: str) -> Section[Eq3Da
 
     @return The section
     """
-    return Section(
-        Header(pattern=section.header),
-        100,
-        [header_text(section.header), "\n", *lines, "\n", "\n"],
-        header_text=section.header,
-        filename=None,
-    )
+    return make_section(section.header, "\n", *lines, "\n", "\n")
 
 
 @pytest.mark.parametrize(

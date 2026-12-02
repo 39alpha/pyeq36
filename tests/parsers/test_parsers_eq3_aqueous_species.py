@@ -7,11 +7,11 @@ import re
 import pytest
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.parsers import AqueousSpecies, Eq3Data, Header, Section, read_aqueous_species
+from eq36.parsers.parsers import AqueousSpecies, Eq3Data, Section, read_aqueous_species
 from tests.parsers.common import (
     SPECIES_HEADER,
     assert_species_match,
-    header_text,
+    make_section,
     problem_lines,
     read_lines,
     read_species_table,
@@ -60,13 +60,7 @@ def species_section(*lines: str) -> Section[Eq3Data]:
 
     @return The section
     """
-    return Section(
-        Header(pattern=SPECIES_HEADER),
-        100,
-        [header_text(SPECIES_HEADER), *lines],
-        header_text=SPECIES_HEADER,
-        filename=None,
-    )
+    return make_section(SPECIES_HEADER, *lines)
 
 
 @pytest.mark.parametrize(
