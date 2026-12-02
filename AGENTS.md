@@ -94,8 +94,11 @@ Run the test suite and report code coverage.
 just coverage
 ```
 
-Run tests and coverage reporting in parallel when possible
+Run checks, tests and coverage reporting in parallel with `pytest-xdist`
+whenever possible
 ```sh
+just -- check -n auto
+
 just -- test -n auto
 
 just -- coverage -n auto
