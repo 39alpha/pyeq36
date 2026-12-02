@@ -1,5 +1,5 @@
 """
-Test the Fortran number formatting used by the input file writers, `eq36.inputs.fortran`.
+Test the Fortran number formatting used by the renderers, `eq36.inputs.fortran`.
 
 The expected strings were produced by gfortran 16.2.1. Every `E` and `G` edit descriptor in the menu-format writers
 (`wr3d8`, `wr6d8`) is preceded by a `1p` scale factor in the same format statement, so `format_e(x, w, d)` and

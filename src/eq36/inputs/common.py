@@ -1,4 +1,4 @@
-"""Components shared by the EQ3 and EQ6 input writers and readers."""
+"""Components shared by the EQ3 and EQ6 input renderers and readers."""
 
 from __future__ import annotations
 

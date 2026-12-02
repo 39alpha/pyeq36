@@ -143,7 +143,7 @@ def test_component_fields(cls: type[msgspec.Struct], values: dict[str, Value]) -
 @pytest.mark.parametrize(("cls", "values"), component_params())
 def test_component_is_frozen_and_hashable(cls: type[msgspec.Struct], values: dict[str, Value]) -> None:
     """
-    Check that a shared component is frozen and hashable, so it can key the writers' caches.
+    Check that a shared component is frozen and hashable, so it can key the renderers' caches.
 
     @param cls    The component's class
     @param values Example values for each of its fields

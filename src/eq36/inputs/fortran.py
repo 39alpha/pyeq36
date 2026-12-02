@@ -1,7 +1,7 @@
 """
 Format numbers as Fortran's edit descriptors write them.
 
-The input file writers use these to reproduce the output of the Fortran writers
+The renderers use these to reproduce the output of the Fortran writers
 (`wr3d8`, `wr6d8`) exactly.
 """
 

@@ -257,7 +257,7 @@ def test_option_struct_defaults(struct: type[msgspec.Struct], defaults: dict[str
 @pytest.mark.parametrize(("struct", "defaults"), [pytest.param(s, d, id=s.__name__) for s, d in OPTION_STRUCTS])
 def test_option_struct_is_frozen(struct: type[msgspec.Struct], defaults: dict[str, Option]) -> None:
     """
-    Check that an option-switch struct is frozen, so it is hashable and can key the writers' caches.
+    Check that an option-switch struct is frozen, so it is hashable and can key the renderers' caches.
 
     @param struct   The option-switch struct
     @param defaults The expected fields and their default values
