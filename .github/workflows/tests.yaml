@@ -44,4 +44,4 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-      - run: just test
+      - run: just -- test -n auto

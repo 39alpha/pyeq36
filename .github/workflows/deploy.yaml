@@ -75,7 +75,7 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-      - run: just test
+      - run: just -- test -n auto
 
   build_wheels:
     needs: [test, install]
@@ -152,7 +152,7 @@ jobs:
           uv init --directory=tmp --no-workspace --python "${{ matrix.python-version }}"
           uv add --project=tmp wheelhouse/eq36-*-py3-none-*.whl
           uv pip install --python=tmp/.venv --group=pyproject.toml:test
-          uv run --project=tmp pytest
+          uv run --project=tmp pytest -n auto
       - run: uv run --project=tmp eqpt
       - run: uv run --project=tmp eq3nr
       - run: uv run --project=tmp eq6
