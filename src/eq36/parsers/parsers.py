@@ -1693,6 +1693,7 @@ class Eq6Data(TypedDict, closed=True, total=False):
     solid_solution_saturation_states: ReadOnly[list[PhaseSaturation]]
     generic_ion_exchanger_saturation_states: ReadOnly[list[PhaseSaturation]]
     solid_solution_product_phases: ReadOnly[list[SolidSolutionProductPhase]]
+    fugacities: ReadOnly[list[Fugacity]]
 
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
@@ -1728,6 +1729,7 @@ class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     solid_solution_saturation_states: list[PhaseSaturation] | None = None
     generic_ion_exchanger_saturation_states: list[PhaseSaturation] | None = None
     solid_solution_product_phases: list[SolidSolutionProductPhase] | None = None
+    fugacities: list[Fugacity] | None = None
 
 
 CONDITION_PROPS = [
@@ -2075,7 +2077,7 @@ EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(pattern="Summary of Saturated and Supersaturated Phases", is_container=True),
     Header(pattern="Solid Solution Product Phases", handler=read_solid_solution_product_phases, is_container=True),
     Header(pattern="Generic Ion Exchange Phases", is_container=True),
-    Header(pattern="Fugacities", is_container=True),
+    Header(pattern="Fugacities", handler=read_fugacities, is_container=True),
     Header(pattern="_problem_summary_"),
 ]
 

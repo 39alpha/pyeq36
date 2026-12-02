@@ -15,6 +15,7 @@ from eq36.parsers.parsers import (
     Element,
     EndMemberSaturation,
     Eq3Data,
+    Fugacity,
     Header,
     IonicProperty,
     OxygenFugacity,
@@ -973,3 +974,51 @@ def assert_solid_solutions_match(
                     member.name,
                     field,
                 )
+
+
+## The header of the fugacities
+FUGACITIES_HEADER = "Fugacities"
+
+
+def read_fugacities_table(lines: list[str]) -> list[Fugacity] | None:
+    """
+    Read the fugacities of an EQ3 or EQ6 output independently of the parser.
+
+    An overflowed value is read as NaN.
+
+    @param lines The lines of the output
+
+    @return The gases, in the order printed, or `None` if the section is absent
+    """
+    header = header_text(FUGACITIES_HEADER).strip()
+    start = next((i for i, line in enumerate(lines) if line.strip() == header), None)
+    if start is None:
+        return None
+    gases: list[Fugacity] = []
+    for line in lines[start + 4 :]:
+        if not line.strip() or line.strip() == "None":
+            break
+        name, log_fugacity, fugacity = line.rsplit(maxsplit=2)
+        log_value, value = (
+            float("nan") if "*" in field else float(FORTRAN_EXPONENT.sub(r"E\1", field))
+            for field in (log_fugacity, fugacity)
+        )
+        gases.append(Fugacity(name=name.strip(), fugacity=value, log_fugacity=log_value))
+    return gases
+
+
+def assert_fugacities_match(gases: list[Fugacity], expected: list[Fugacity]) -> None:
+    """
+    Assert that gases match the expected gases, in order, to a relative tolerance of `1e-12`.
+
+    NaN matches NaN.
+
+    @param gases    The gases
+    @param expected The expected gases
+    """
+    assert [gas.name for gas in gases] == [gas.name for gas in expected]
+    for gas, expected_gas in zip(gases, expected, strict=True):
+        for field in ("fugacity", "log_fugacity"):
+            value = getattr(gas, field)
+            assert type(value) is float, (gas.name, field)
+            assert value == pytest.approx(getattr(expected_gas, field), rel=1e-12, nan_ok=True), (gas.name, field)

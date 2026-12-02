@@ -59,6 +59,7 @@ from tests.parsers.common import (
     XI_PREFIX,
     assert_alkalinity_matches,
     assert_elements_match,
+    assert_fugacities_match,
     assert_ionic_properties_match,
     assert_ph_extras_match,
     assert_redox_properties_list_match,
@@ -73,6 +74,7 @@ from tests.parsers.common import (
     problem_lines,
     read_alkalinity_table,
     read_composition_table,
+    read_fugacities_table,
     read_ionic_properties_table,
     read_lines,
     read_ph_table,
@@ -1429,3 +1431,21 @@ def test_parse_eq6_reads_solid_solution_product_phases(output: str) -> None:
         else:
             assert phases is not None
             assert_solid_solutions_match(phases, expected)
+
+
+@pytest.mark.parametrize("output", OUTPUTS)
+def test_parse_eq6_reads_fugacities(output: str) -> None:
+    """
+    Ensure that `parse_eq6` reads the fugacities of each step, and none for a step without them.
+
+    The fugacities are often the last section of a step, followed by the narrative of the next step.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    for step, lines in step_lines(output):
+        expected = read_fugacities_table(lines)
+        if expected is None:
+            assert step.fugacities is None
+        else:
+            assert step.fugacities is not None
+            assert_fugacities_match(step.fugacities, expected)

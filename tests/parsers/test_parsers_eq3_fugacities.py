@@ -9,11 +9,15 @@ import pytest
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import Eq3Data, Fugacity, Header, Section, read_fugacities
-from tests.parsers.common import header_text, problem_lines, read_lines
+from tests.parsers.common import (
+    FUGACITIES_HEADER,
+    assert_fugacities_match,
+    header_text,
+    problem_lines,
+    read_fugacities_table,
+    read_lines,
+)
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
-
-## The header of the fugacities
-FUGACITIES_HEADER = "Fugacities"
 
 ## The column header of the fugacities, as `prtfug` writes it (format 1000)
 COLUMN_LINES = [
@@ -68,23 +72,6 @@ def fugacities_section(*lines: str) -> Section[Eq3Data]:
     )
 
 
-def assert_gases_match(gases: list[Fugacity], expected: list[Fugacity]) -> None:
-    """
-    Assert that gases match the expected gases, in order, to a relative tolerance of `1e-12`.
-
-    NaN matches NaN.
-
-    @param gases    The gases
-    @param expected The expected gases
-    """
-    assert [gas.name for gas in gases] == [gas.name for gas in expected]
-    for gas, expected_gas in zip(gases, expected, strict=True):
-        for field in ("fugacity", "log_fugacity"):
-            value = getattr(gas, field)
-            assert type(value) is float, (gas.name, field)
-            assert value == pytest.approx(getattr(expected_gas, field), rel=1e-12, nan_ok=True), (gas.name, field)
-
-
 @pytest.mark.parametrize("trailing", [TRAILING_LINES, []], ids=["with-trailing-lines", "at-section-end"])
 def test_read_fugacities(trailing: list[str]) -> None:
     """
@@ -96,7 +83,7 @@ def test_read_fugacities(trailing: list[str]) -> None:
     """
     output = read_fugacities(fugacities_section(*COLUMN_LINES, *ROW_LINES, *trailing))
     assert list(output) == ["fugacities"]
-    assert_gases_match(output.get("fugacities"), GASES)
+    assert_fugacities_match(output.get("fugacities"), GASES)
 
 
 @pytest.mark.parametrize("trailing", [TRAILING_LINES, []], ids=["with-trailing-lines", "at-section-end"])
@@ -114,7 +101,7 @@ def test_read_fugacities_keeps_names_with_spaces() -> None:
     line = f"   {'Gas with spaces(g)':<24}   {-3.44761:10.5f}    3.56770E-04\n"
     output = read_fugacities(fugacities_section(*COLUMN_LINES, line, *TRAILING_LINES))
     expected = Fugacity(name="Gas with spaces(g)", fugacity=3.56770e-04, log_fugacity=(-3.44761))
-    assert_gases_match(output.get("fugacities"), [expected])
+    assert_fugacities_match(output.get("fugacities"), [expected])
 
 
 @pytest.mark.parametrize(
@@ -143,7 +130,7 @@ def test_read_fugacities_skips_blank_lines_after_column_header(blanks: int) -> N
     """
     head = [*COLUMN_LINES[:2], *["\n"] * blanks]
     output = read_fugacities(fugacities_section(*head, *ROW_LINES, *TRAILING_LINES))
-    assert_gases_match(output.get("fugacities"), GASES)
+    assert_fugacities_match(output.get("fugacities"), GASES)
     assert read_fugacities(fugacities_section(*head, NONE_LINE, *TRAILING_LINES)) == {"fugacities": []}
 
 
@@ -160,37 +147,6 @@ def test_read_fugacities_rejects_short_row(row: int) -> None:
         _ = read_fugacities(fugacities_section(*COLUMN_LINES, *lines, *TRAILING_LINES))
 
 
-## A three-digit exponent written without the `E`, as `1pe12.5` writes it
-FORTRAN_EXPONENT = re.compile(r"(?<=\d)([-+]\d{3})$")
-
-
-def read_fugacities_table(lines: list[str]) -> list[Fugacity] | None:
-    """
-    Read the fugacities of an EQ3 output independently of the parser.
-
-    An overflowed value is read as NaN.
-
-    @param lines The lines of the output
-
-    @return The gases, in the order printed, or `None` if the section is absent
-    """
-    header = header_text(FUGACITIES_HEADER).strip()
-    start = next((i for i, line in enumerate(lines) if line.strip() == header), None)
-    if start is None:
-        return None
-    gases: list[Fugacity] = []
-    for line in lines[start + 4 :]:
-        if not line.strip() or line.strip() == "None":
-            break
-        name, log_fugacity, fugacity = line.rsplit(maxsplit=2)
-        log_value, value = (
-            float("nan") if "*" in field else float(FORTRAN_EXPONENT.sub(r"E\1", field))
-            for field in (log_fugacity, fugacity)
-        )
-        gases.append(Fugacity(name=name.strip(), fugacity=value, log_fugacity=log_value))
-    return gases
-
-
 @pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
 def test_parse_eq3_reads_fugacities(output: str) -> None:
     """
@@ -205,4 +161,4 @@ def test_parse_eq3_reads_fugacities(output: str) -> None:
         if expected is None:
             assert parsed.fugacities is None
         else:
-            assert_gases_match(cast("list[Fugacity]", parsed.fugacities), expected)
+            assert_fugacities_match(cast("list[Fugacity]", parsed.fugacities), expected)
