@@ -13,12 +13,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to check that a file path can be passed to the EQ3/6 binaries.
 - **`Polynomial` and `PiecewisePolynomial`** in `eq36.polynomials`: a polynomial
   on a domain, and a continuous piecewise polynomial built from them.
+- **`parse_eq3` and `parse_eq6`** in the new `eq36.outputs` package, to parse
+  EQ3 and EQ6 output files into an `Output` of `Eq3Step`s or `Eq6Step`s.
+- **`msgspec`** runtime dependency.
 
 ### Changed
 
 - **`eq36.curves`** renamed to `eq36.polynomials`.
 - **`eq36.libpyeq36`** renamed to `eq36.lib`.
-- **`eq36.data1`** moved to `eq36.parsers.data1`.
+- **`eq36.data1`** moved to `eq36.outputs.data1`, with `Data1` also exported
+  from `eq36.outputs`.
+- **`typing_extensions`** minimum version raised from 4.6 to 4.12.
 - **`eqpt`, `eq3nr`, `eq6` and their shims** reject filenames that the Windows
   ANSI code page cannot represent, rather than letting Windows silently
   substitute a different filename.
