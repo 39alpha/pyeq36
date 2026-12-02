@@ -93,7 +93,7 @@ OUTPUTS = sorted(path.relative_to(DATA_DIR).as_posix() for path in DATA_DIR.rglo
 ## The EQ6 output files in which EQ6 reports an error, relative to `DATA_DIR`, with the message and line number of the
 ## error reported by each failed step, by its problem and step numbers, counted from 1
 REPORTED_ERRORS: dict[str, dict[tuple[int, int], tuple[str, int]]] = {
-    "eq36/eq6/ymp/heatsw.6o": {
+    "compact/eq6/ymp/heatsw.6o": {
         (1, 13): (
             (
                 "(EQ6/path) Reaction path tracing has failed at Xi= 1.5000. Will try to go back to Xi= 1.5000, the last"

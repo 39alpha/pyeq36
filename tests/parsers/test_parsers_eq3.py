@@ -65,7 +65,7 @@ if TYPE_CHECKING:
 ## The EQ3 output files, relative to `DATA_DIR`.
 OUTPUTS = sorted(path.relative_to(DATA_DIR).as_posix() for path in DATA_DIR.rglob("*.3o"))
 
-MULTIPLE_PROBLEMS = {"eq36/eq3nr/cmp/bo3bufs.3o", "eq36/eq3nr/ymp/bo3bufs.3o"}
+MULTIPLE_PROBLEMS = {"compact/eq3nr/cmp/bo3bufs.3o", "compact/eq3nr/ymp/bo3bufs.3o"}
 """Files with more than one problem, which `split_sections` does not support."""
 
 ## The EQ3 output files in which EQ3NR reports an error, relative to `DATA_DIR`, with the message and line number of
@@ -201,7 +201,7 @@ def test_parse_eq3_locates_invalid_data(
     @param filename    The file name passed to `parse_eq3`
     @param expected    The expected file name of the error, with `"PATH"` standing for the path of the file
     """
-    output = "eq36/eq3nr/ymp/swtst.3o"
+    output = "compact/eq3nr/ymp/swtst.3o"
     path = DATA_DIR / output
     lines = read_lines(output)
     start = next(i for i, line in enumerate(lines) if line.startswith(" Reading problem"))
@@ -235,7 +235,7 @@ def test_parse_eq3_reports_errors(filename: Path | None) -> None:
 
     @param filename The file name passed to `parse_eq3`
     """
-    lines = read_lines("eq36/eq3nr/ymp/swtst.3o")
+    lines = read_lines("compact/eq3nr/ymp/swtst.3o")
     index = next(i for i, line in enumerate(lines) if "Elemental Composition of the Aqueous Solution" in line)
     lines[index:index] = ["\n", *ERROR_LINES, "\n"]
     parsed = parse_eq3(lines, filename=filename)

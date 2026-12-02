@@ -30,9 +30,9 @@ if TYPE_CHECKING:
 DATA_DIR = Path(__file__).parent.parent / "data" / "parsers"
 
 ## The EQ3NR output files of the EQ3/6 test suite, rerun from compact-format inputs
-EQ36_OUTPUTS = sorted((DATA_DIR / "eq36").rglob("*.3o"))
+EQ36_OUTPUTS = sorted((DATA_DIR / "compact").rglob("*.3o"))
 
-## The outputs that `Eq3OutputParser` cannot parse, relative to `DATA_DIR / "eq36"`, by the reason (see `PARSERS`)
+## The outputs that `Eq3OutputParser` cannot parse, relative to `DATA_DIR / "compact"`, by the reason (see `PARSERS`)
 EQ36_XFAILS = {
     "no electrical balancing block, which read_charge_balance requires": {
         "eq3nr/cmp/acidmwb.3o",
@@ -548,7 +548,7 @@ def eq36_output_params() -> list[object]:
     """
     params: list[object] = []
     for file in EQ36_OUTPUTS:
-        name = file.relative_to(DATA_DIR / "eq36").as_posix()
+        name = file.relative_to(DATA_DIR / "compact").as_posix()
         reasons = [reason for reason, names in EQ36_XFAILS.items() if name in names]
         marks = [pytest.mark.xfail(strict=True, reason=reasons[0])] if reasons else []
         params.append(pytest.param(file, marks=marks, id=name))
