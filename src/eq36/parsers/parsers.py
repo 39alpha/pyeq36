@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Generic, TypeAlias
 
 import msgspec
-from typing_extensions import ReadOnly, TypedDict, TypeVar
+from typing_extensions import NotRequired, ReadOnly, TypedDict, TypeVar
 
 from eq36.parsers.exceptions import ParserError
 from eq36.parsers.utils import FORTRAN_FLOAT_RE, NUMERIC_FALLBACK_RE
@@ -1640,18 +1640,32 @@ class SummaryOfSolidPhasesESData(TypedDict, closed=True, total=True):
     """Summary of solid phases (ES)."""
 
     summary_of_solid_phases_es: ReadOnly[list[SolidPhase]]
+    solid_mass_balance: NotRequired[ReadOnly[SolidMassBalance]]
+
+
+class SolidMassBalance(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """Solid mass balance."""
+
+    mass_created: float
+    mass_destroyed: float
+    mass_change: float
+    volume_created: float
+    volume_destroyed: float
+    volume_change: float
 
 
 class SummaryOfSolidPhasesESPRSData(TypedDict, closed=True, total=True):
     """Summary of solid phases (ES + PRS)."""
 
     summary_of_solid_phases_es_prs: ReadOnly[list[SolidPhase]]
+    solid_mass_balance: NotRequired[ReadOnly[SolidMassBalance]]
 
 
 class GrandSummaryOfSolidPhasesData(TypedDict, closed=True, total=True):
     """Grand summary of solid phases."""
 
     grand_summary_of_solid_phases: ReadOnly[list[SolidPhase]]
+    solid_mass_balance: NotRequired[ReadOnly[SolidMassBalance]]
 
 
 class SolidSolutionProductPhaseData(TypedDict, closed=True, total=True):
@@ -1687,6 +1701,7 @@ class Eq6Data(TypedDict, closed=True, total=False):
     summary_of_solid_phases_es: ReadOnly[list[SolidPhase]]
     summary_of_solid_phases_es_prs: ReadOnly[list[SolidPhase]]
     grand_summary_of_solid_phases: ReadOnly[list[SolidPhase]]
+    solid_mass_balance: ReadOnly[SolidMassBalance]
     unfixed_reactions: ReadOnly[list[UnfixedReaction]]
     pure_solid_saturation_states: ReadOnly[list[PhaseSaturation]]
     pure_liquid_saturation_states: ReadOnly[list[PhaseSaturation]]
@@ -1723,6 +1738,7 @@ class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     summary_of_solid_phases_es: list[SolidPhase] | None = None
     summary_of_solid_phases_es_prs: list[SolidPhase] | None = None
     grand_summary_of_solid_phases: list[SolidPhase] | None = None
+    solid_mass_balance: SolidMassBalance | None = None
     unfixed_reactions: list[UnfixedReaction] | None = None
     pure_solid_saturation_states: list[PhaseSaturation] | None = None
     pure_liquid_saturation_states: list[PhaseSaturation] | None = None
@@ -1970,7 +1986,32 @@ PHASE_INDENT = 1
 END_MEMBER_INDENT = 3
 
 
-def read_solid_phases(section: Section[S]) -> list[SolidPhase]:
+def read_solid_mass_balance(section: Section[S], start: int) -> SolidMassBalance:
+    """Read solid mass balance."""
+    start = block_begin(section.lines, start + 1)
+    _, table = read_table_block(section, start, ["mass", "volume"])
+
+    missing_rows = sorted({"Created", "Destroyed", "Net"} - {row for row, _ in table})
+    if missing_rows:
+        msg = f"failed to find solid mass balance rows: {missing_rows!r}"
+        raise ParserError(msg, section.filename, linenum=section.start + start + 1)
+
+    props = {
+        f"{prop}_{name.lower() if name != 'Net' else 'change'}": value
+        for name, props in table
+        for prop, value in props.items()
+    }
+    return SolidMassBalance(
+        mass_created=props["mass_created"],
+        mass_destroyed=props["mass_destroyed"],
+        mass_change=props["mass_change"],
+        volume_created=props["volume_created"],
+        volume_destroyed=props["volume_destroyed"],
+        volume_change=props["volume_change"],
+    )
+
+
+def read_solid_phases(section: Section[S]) -> tuple[list[SolidPhase], SolidMassBalance | None]:
     """Read solid phases."""
     for start, line in enumerate(section.lines):
         if line.strip().endswith("Volume, cm3"):
@@ -1980,16 +2021,19 @@ def read_solid_phases(section: Section[S]) -> list[SolidPhase]:
         msg = "no solid phase data found"
         raise ParserError(msg, section.filename, linenum=section.start + 1)
 
+    solid_mass_balance: SolidMassBalance | None = None
     groups: list[tuple[str, dict[str, float], list[SimpleSolidPhase] | None]] = []
-    while block_start < len(section.lines) and not section.lines[block_start].strip().startswith("Mass, grams"):
+    while block_start < len(section.lines):
+        if section.lines[block_start].strip().startswith("Mass, grams"):
+            solid_mass_balance = read_solid_mass_balance(section, block_start)
+            break
+
         _, block_stop, phase_data = read_indented_table_block(
             section,
             block_start,
             indent,
             ["log_moles", "moles", "mass", "volume"],
         )
-        if not phase_data:
-            break
 
         if indent == PHASE_INDENT:
             groups.extend((name, props, None) for name, props in phase_data)
@@ -2006,22 +2050,50 @@ def read_solid_phases(section: Section[S]) -> list[SolidPhase]:
 
         block_start, indent = indented_block_begin(section.lines, block_stop)
 
-    return [SolidPhase(name=name, **props, end_members=end_members) for name, props, end_members in groups]
+    return [
+        SolidPhase(
+            name=name,
+            **props,
+            end_members=end_members,
+        )
+        for name, props, end_members in groups
+    ], solid_mass_balance
 
 
 def read_solid_phases_es(section: Section[S]) -> SummaryOfSolidPhasesESData:
     """Read summary of solid phases (ES)."""
-    return {"summary_of_solid_phases_es": read_solid_phases(section)}
+    phases, mass_balance = read_solid_phases(section)
+    if mass_balance is not None:
+        return {
+            "summary_of_solid_phases_es": phases,
+            "solid_mass_balance": mass_balance,
+        }
+
+    return {"summary_of_solid_phases_es": phases}
 
 
 def read_solid_phases_es_prs(section: Section[S]) -> SummaryOfSolidPhasesESPRSData:
     """Read summary of solid phases (ES, PRS)."""
-    return {"summary_of_solid_phases_es_prs": read_solid_phases(section)}
+    phases, mass_balance = read_solid_phases(section)
+    if mass_balance is not None:
+        return {
+            "summary_of_solid_phases_es_prs": phases,
+            "solid_mass_balance": mass_balance,
+        }
+
+    return {"summary_of_solid_phases_es_prs": phases}
 
 
 def read_grand_summary(section: Section[S]) -> GrandSummaryOfSolidPhasesData:
     """Read grand summary of solid phases (ES + PRS + Reactants)."""
-    return {"grand_summary_of_solid_phases": read_solid_phases(section)}
+    phases, mass_balance = read_solid_phases(section)
+    if mass_balance is not None:
+        return {
+            "grand_summary_of_solid_phases": phases,
+            "solid_mass_balance": mass_balance,
+        }
+
+    return {"grand_summary_of_solid_phases": phases}
 
 
 def read_solid_solution_product_phases(section: Section[S]) -> SolidSolutionProductPhaseData:

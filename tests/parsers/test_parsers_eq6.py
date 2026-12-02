@@ -24,6 +24,7 @@ from eq36.parsers.parsers import (
     SaturationState,
     Section,
     SimpleSolidPhase,
+    SolidMassBalance,
     SolidPhase,
     SolidSolutionProductPhase,
     Timepoint,
@@ -33,6 +34,7 @@ from eq36.parsers.parsers import (
     read_eq6_ph,
     read_more_precise_masses,
     read_reactants,
+    read_solid_mass_balance,
     read_solid_phases,
     read_solid_phases_es,
     read_solid_solution_product_phases,
@@ -1091,7 +1093,20 @@ MASS_TABLE_LINES = [
     "           Created         4.41867E-02       0.00000E+00\n",
     "           Destroyed       0.00000E+00       0.00000E+00\n",
     "           Net             4.41867E-02       0.00000E+00\n",
+    "\n",
+    "          These volume totals may be incomplete because of missing\n",
+    "          partial molar volume data in the data base.\n",
 ]
+
+## The solid mass balance in `MASS_TABLE_LINES`
+MASS_BALANCE = SolidMassBalance(
+    mass_created=4.41867e-02,
+    mass_destroyed=0.0,
+    mass_change=4.41867e-02,
+    volume_created=0.0,
+    volume_destroyed=0.0,
+    volume_change=0.0,
+)
 
 
 def phase(name: str, values: tuple[float, float, float, float]) -> SimpleSolidPhase:
@@ -1164,24 +1179,34 @@ def test_read_solid_phases(trailing: list[str]) -> None:
     """
     Ensure that `read_solid_phases` reads pure phases, and solid solutions and exchangers with their end members.
 
-    The end members of an exchanger continue after the blank line between its sites. The table ends at the masses
-    created and destroyed, if they follow it, or at the end of the section.
+    The end members of an exchanger continue after the blank line between its sites. The table ends at the solid mass
+    balance, which is read if it follows the table, or at the end of the section.
 
     @param trailing The lines after the table
     """
-    assert read_solid_phases(solid_phases_section(*SOLID_PHASE_TABLE, *trailing)) == SOLID_PHASES
+    mass_balance = MASS_BALANCE if trailing is MASS_TABLE_LINES else None
+    assert read_solid_phases(solid_phases_section(*SOLID_PHASE_TABLE, *trailing)) == (SOLID_PHASES, mass_balance)
 
 
 def test_read_solid_phases_of_none_table() -> None:
-    """Ensure that `read_solid_phases` returns no phases if the table is `None` (format 1650)."""
+    """Ensure that `read_solid_phases` returns no phases if the table is `None` (format 1650), and the mass balance."""
     section = solid_phases_section("\n", SOLID_PHASE_COLUMNS, "\n", " None\n", *MASS_TABLE_LINES)
-    assert read_solid_phases(section) == []
+    assert read_solid_phases(section) == ([], MASS_BALANCE)
 
 
-def test_read_solid_phases_es() -> None:
-    """Ensure that `read_solid_phases_es` returns the phases of the summary of solid phases (ES)."""
-    output = read_solid_phases_es(solid_phases_section(*SOLID_PHASE_TABLE))
-    assert output == {"summary_of_solid_phases_es": SOLID_PHASES}
+@pytest.mark.parametrize("mass_table", [True, False], ids=["mass-table", "no-mass-table"])
+def test_read_solid_phases_es(mass_table: bool) -> None:
+    """
+    Ensure that `read_solid_phases_es` returns the phases of the summary of solid phases (ES).
+
+    The solid mass balance is returned only if it follows the phases.
+
+    @param mass_table Whether the solid mass balance follows the table
+    """
+    trailing = MASS_TABLE_LINES if mass_table else []
+    output = read_solid_phases_es(solid_phases_section(*SOLID_PHASE_TABLE, *trailing))
+    expected = {"summary_of_solid_phases_es": SOLID_PHASES}
+    assert output == ({**expected, "solid_mass_balance": MASS_BALANCE} if mass_table else expected)
 
 
 def test_read_solid_phases_rejects_missing_column_header() -> None:
@@ -1449,3 +1474,47 @@ def test_parse_eq6_reads_fugacities(output: str) -> None:
         else:
             assert step.fugacities is not None
             assert_fugacities_match(step.fugacities, expected)
+
+
+def test_read_solid_mass_balance() -> None:
+    """Ensure that `read_solid_mass_balance` reads the mass and volume created, destroyed and net, from its header."""
+    section = solid_phases_section(*MASS_TABLE_LINES)
+    start = next(i for i, line in enumerate(section.lines) if "Mass, grams" in line)
+    assert read_solid_mass_balance(section, start) == MASS_BALANCE
+
+
+@pytest.mark.parametrize("row", ["Created", "Destroyed", "Net"])
+def test_read_solid_mass_balance_rejects_missing_row(row: str) -> None:
+    """
+    Ensure that `read_solid_mass_balance` raises a `ParserError`, located at its first row, without one of its rows.
+
+    @param row The name of the row that is removed
+    """
+    section = solid_phases_section(*(line for line in MASS_TABLE_LINES if line.split()[:1] != [row]))
+    start = next(i for i, line in enumerate(section.lines) if "Mass, grams" in line)
+    first = next(i for i in range(start + 1, len(section.lines)) if section.lines[i].strip())
+    message = f"failed to find solid mass balance rows: {[row]!r} at line {100 + first + 1}"
+    with pytest.raises(ParserError, match=re.escape(message)):
+        _ = read_solid_mass_balance(section, start)
+
+
+## The rows of the solid mass balance in an EQ6 output, as `scripz` writes them (format 1820)
+MASS_BALANCE_ROW = re.compile(r"^\s+(Created|Destroyed|Net)\s+(\S+)\s+(\S+)\s*$")
+
+
+@pytest.mark.parametrize("output", OUTPUTS)
+def test_parse_eq6_reads_solid_mass_balance(output: str) -> None:
+    """
+    Ensure that `parse_eq6` reads the solid mass balance of each step, whichever summary of solid phases it follows.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    for step, lines in step_lines(output):
+        rows = {m[1]: (float(m[2]), float(m[3])) for line in lines if (m := MASS_BALANCE_ROW.match(line.rstrip("\n")))}
+        balance = step.solid_mass_balance
+        assert balance is not None
+        assert rows == {
+            "Created": pytest.approx((balance.mass_created, balance.volume_created), rel=1e-12),
+            "Destroyed": pytest.approx((balance.mass_destroyed, balance.volume_destroyed), rel=1e-12),
+            "Net": pytest.approx((balance.mass_change, balance.volume_change), rel=1e-12),
+        }
