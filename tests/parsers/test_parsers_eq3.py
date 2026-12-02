@@ -14,7 +14,7 @@ from eq36.parsers.parsers import (
     CAPTURE_HEADER_PATTERN,
     EQ3_HEADERS,
     Eq3Data,
-    Eq3Output,
+    Eq3Step,
     Output,
     Problem,
     ReportedError,
@@ -123,7 +123,7 @@ def test_split_sections_finds_problem_summary(output: str) -> None:
 
 
 @functools.cache
-def parse_output(output: str) -> Output[Eq3Output]:
+def parse_output(output: str) -> Output[Eq3Step]:
     """
     Parse an EQ3 output with `parse_eq3`, once, so that the tests of each section share the result.
 
@@ -134,19 +134,19 @@ def parse_output(output: str) -> Output[Eq3Output]:
     return parse_eq3(DATA_DIR / output)
 
 
-def parse_outputs(output: str) -> list[Eq3Output]:
+def parse_outputs(output: str) -> list[Eq3Step]:
     """
     Parse an output file with `parse_eq3`, asserting that no problem reports an error.
 
     @param output The path of the output file, relative to `DATA_DIR`
 
-    @return The output of each problem, in order
+    @return The step of each problem, in order
     """
     parsed = parse_output(output)
     assert all(len(problem.steps) == 1 for problem in parsed.problems)
-    outputs = [step for problem in parsed.problems for step in problem.steps if isinstance(step, Eq3Output)]
-    assert len(outputs) == len(parsed.problems)
-    return outputs
+    steps = [step for problem in parsed.problems for step in problem.steps if isinstance(step, Eq3Step)]
+    assert len(steps) == len(parsed.problems)
+    return steps
 
 
 @pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
@@ -158,7 +158,7 @@ def test_parse_eq3(output: str) -> None:
     """
     parsed = parse_output(output)
     assert len(parsed.problems) == len(problem_lines(read_lines(output)))
-    assert all(len(problem.steps) == 1 and isinstance(problem.steps[0], Eq3Output) for problem in parsed.problems)
+    assert all(len(problem.steps) == 1 and isinstance(problem.steps[0], Eq3Step) for problem in parsed.problems)
 
 
 @pytest.mark.parametrize(
@@ -175,7 +175,7 @@ def test_parse_eq3_locates_invalid_data(
     monkeypatch: pytest.MonkeyPatch, kind: str, filename: str | None, expected: str | None
 ) -> None:
     """
-    Ensure that `parse_eq3` raises a `ParserError` at the start of the problem if its data are not a valid `Eq3Output`.
+    Ensure that `parse_eq3` raises a `ParserError` at the start of the problem if its data are not a valid `Eq3Step`.
 
     The file name defaults to the path of the file. The handler of the problem statement is removed, so that the data
     lack the required conditions.
@@ -205,7 +205,7 @@ def test_parse_eq3_round_trips_msgpack(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     encoded = msgspec.msgpack.encode(parse_output(output))
-    decoded = msgspec.msgpack.decode(encoded, type=Output[Eq3Output])
+    decoded = msgspec.msgpack.decode(encoded, type=Output[Eq3Step])
     assert msgspec.msgpack.encode(decoded) == encoded
 
 
@@ -225,7 +225,7 @@ def test_parse_eq3_reports_errors(filename: Path | None) -> None:
     parsed = parse_eq3(lines, filename=filename)
     error = ReportedError(msg=ERROR_MESSAGE, filename=None if filename is None else str(filename), linenum=index + 2)
     assert parsed == Output(problems=[Problem(steps=[error])])
-    assert msgspec.msgpack.decode(msgspec.msgpack.encode(parsed), type=Output[Eq3Output]) == parsed
+    assert msgspec.msgpack.decode(msgspec.msgpack.encode(parsed), type=Output[Eq3Step]) == parsed
 
 
 @pytest.mark.parametrize("output", sorted(REPORTED_ERRORS))
@@ -242,13 +242,13 @@ def test_parse_eq3_reads_reported_errors(output: str) -> None:
     for problem, expected in zip(parsed.problems, REPORTED_ERRORS[output], strict=True):
         [step] = problem.steps
         if expected is None:
-            assert isinstance(step, Eq3Output)
+            assert isinstance(step, Eq3Step)
         else:
             msg, linenum = expected
             assert lines[linenum - 1].startswith(" * Error - ")
             assert step == ReportedError(msg=msg, filename=str(path), linenum=linenum)
 
 
-def test_eq3_data_matches_eq3_output() -> None:
-    """Ensure that the keys of `Eq3Data`, which the handlers return, are the fields of `Eq3Output`."""
-    assert set(Eq3Data.__annotations__) == set(Eq3Output.__struct_fields__)
+def test_eq3_data_matches_eq3_step() -> None:
+    """Ensure that the keys of `Eq3Data`, which the handlers return, are the fields of `Eq3Step`."""
+    assert set(Eq3Data.__annotations__) == set(Eq3Step.__struct_fields__)

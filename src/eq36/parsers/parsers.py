@@ -467,7 +467,7 @@ class Eq3Data(TypedDict, closed=True, total=False):
     fugacities: ReadOnly[list[Fugacity]]
 
 
-class Eq3Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
+class Eq3Step(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
     """The output of Eq3."""
 
     conditions: Conditions
@@ -1522,9 +1522,9 @@ EQ3_HEADERS: list[Header[Eq3Data]] = [
 ]
 
 
-def parse_eq3(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> Output[Eq3Output]:
+def parse_eq3(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> Output[Eq3Step]:
     """Parse an EQ3 output file."""
-    return parse(file, EQ3_HEADERS, Eq3Output, filename=filename)
+    return parse(file, EQ3_HEADERS, Eq3Step, filename=filename)
 
 
 class Timepoint(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
@@ -1712,8 +1712,8 @@ class Eq6Data(TypedDict, closed=True, total=False):
     fugacities: ReadOnly[list[Fugacity]]
 
 
-class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
-    """The output of Eq3."""
+class Eq6Step(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
+    """The output of Eq6."""
 
     conditions: Eq6Conditions
     reactants: list[Reactant] | None = None
@@ -2155,6 +2155,6 @@ EQ6_HEADERS: list[Header[Eq6Data]] = [
 ]
 
 
-def parse_eq6(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> Output[Eq6Output]:
+def parse_eq6(file: str | Path | io.TextIOBase | list[str], *, filename: str | Path | None = None) -> Output[Eq6Step]:
     """Parse an EQ6 output file."""
-    return parse(file, EQ6_HEADERS, Eq6Output, filename=filename)
+    return parse(file, EQ6_HEADERS, Eq6Step, filename=filename)

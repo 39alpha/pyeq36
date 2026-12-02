@@ -12,7 +12,7 @@ from eq36.parsers.exceptions import ParserError
 from eq36.parsers.parsers import (
     EQ6_HEADERS,
     Eq6Data,
-    Eq6Output,
+    Eq6Step,
     Output,
     Problem,
     ReportedError,
@@ -60,7 +60,7 @@ def step_starts(lines: list[str]) -> list[int]:
 
 
 @functools.cache
-def parse_output(output: str) -> Output[Eq6Output]:
+def parse_output(output: str) -> Output[Eq6Step]:
     """
     Parse an EQ6 output with `parse_eq6`, once, so that the tests of each section share the result.
 
@@ -72,7 +72,7 @@ def parse_output(output: str) -> Output[Eq6Output]:
 
 
 @functools.cache
-def step_lines(output: str) -> list[tuple[Eq6Output, list[str]]]:
+def step_lines(output: str) -> list[tuple[Eq6Step, list[str]]]:
     """
     Parse an EQ6 output with `parse_eq6`, once, pairing each step that reports no error with its lines.
 
@@ -81,7 +81,7 @@ def step_lines(output: str) -> list[tuple[Eq6Output, list[str]]]:
     @return The output and the lines of each step without an error, in order
     """
     lines = read_lines(output)
-    steps: list[tuple[Eq6Output, list[str]]] = []
+    steps: list[tuple[Eq6Step, list[str]]] = []
     for problem, chunk in zip(parse_output(output).problems, problem_lines(lines), strict=True):
         starts = step_starts(chunk)
         for step, start, end in zip(problem.steps, starts, [*starts[1:], len(chunk)], strict=True):
@@ -95,14 +95,14 @@ def test_parse_eq6(output: str) -> None:
     """
     Ensure that `parse_eq6` parses each problem of an EQ6 output into one step per `Xi=` line.
 
-    A step is either an `Eq6Output` or the error that EQ6 reports for it.
+    A step is either an `Eq6Step` or the error that EQ6 reports for it.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
     parsed = parse_output(output)
     problems = problem_lines(read_lines(output))
     assert [len(problem.steps) for problem in parsed.problems] == [len(step_starts(lines)) for lines in problems]
-    assert all(isinstance(step, Eq6Output | ReportedError) for problem in parsed.problems for step in problem.steps)
+    assert all(isinstance(step, Eq6Step | ReportedError) for problem in parsed.problems for step in problem.steps)
 
 
 @pytest.mark.parametrize("output", OUTPUTS)
@@ -113,7 +113,7 @@ def test_parse_eq6_round_trips_msgpack(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     encoded = msgspec.msgpack.encode(parse_output(output))
-    decoded = msgspec.msgpack.decode(encoded, type=Output[Eq6Output])
+    decoded = msgspec.msgpack.decode(encoded, type=Output[Eq6Step])
     assert msgspec.msgpack.encode(decoded) == encoded
 
 
@@ -142,7 +142,7 @@ def test_parse_eq6_reads_reported_errors(output: str) -> None:
                 assert starts[step_num - 1] < linenum <= ends[step_num - 1]
                 assert step == ReportedError(msg=msg, filename=str(path), linenum=linenum)
             else:
-                assert isinstance(step, Eq6Output)
+                assert isinstance(step, Eq6Step)
 
 
 def prints(lines: list[str], header: str) -> bool:
@@ -157,9 +157,9 @@ def prints(lines: list[str], header: str) -> bool:
     return any(line.strip() == header_text(header).strip() for line in lines)
 
 
-def test_eq6_data_matches_eq6_output() -> None:
-    """Ensure that the keys of `Eq6Data`, which the handlers return, are the fields of `Eq6Output`."""
-    assert set(Eq6Data.__annotations__) == set(Eq6Output.__struct_fields__)
+def test_eq6_data_matches_eq6_step() -> None:
+    """Ensure that the keys of `Eq6Data`, which the handlers return, are the fields of `Eq6Step`."""
+    assert set(Eq6Data.__annotations__) == set(Eq6Step.__struct_fields__)
 
 
 ## A small EQ6 output with one problem of several steps, in which to insert errors
@@ -215,7 +215,7 @@ def test_parse_eq6_reports_errors() -> None:
     parsed = parse_eq6(lines, filename="given.6o")
     [problem] = parsed.problems
     assert problem.steps[1] == ReportedError(msg=ERROR_MESSAGE, filename="given.6o", linenum=index + 2)
-    assert all(isinstance(step, Eq6Output) for i, step in enumerate(problem.steps) if i != 1)
-    assert msgspec.msgpack.decode(msgspec.msgpack.encode(parsed), type=Output[Eq6Output]) == Output(
+    assert all(isinstance(step, Eq6Step) for i, step in enumerate(problem.steps) if i != 1)
+    assert msgspec.msgpack.decode(msgspec.msgpack.encode(parsed), type=Output[Eq6Step]) == Output(
         problems=[Problem(steps=problem.steps)]
     )
