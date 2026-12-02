@@ -1363,7 +1363,7 @@ def read_value_list(
         try:
             output[entry.key] = float(value)
         except ValueError:
-            output[entry.key] = field_as_float(value, section.filename, linenum=section.start + start + i + 1)
+            output[entry.key] = field_as_float(value, section.filename, linenum=section.start + i + 1)
     return stop, output
 
 
