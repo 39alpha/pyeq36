@@ -61,7 +61,7 @@ SENSIBLE_LINES = [
 
 def test_read_eq6_sensible_composition() -> None:
     """Ensure that `read_eq6_sensible_composition` reads the table of the sensible composition, and nothing after it."""
-    header = Header[Eq6Data](pattern=SENSIBLE_HEADER)
+    header: Header[Eq6Data] = Header(pattern=SENSIBLE_HEADER)
     section = Section(header, 100, [header_text(SENSIBLE_HEADER), *SENSIBLE_LINES], SENSIBLE_HEADER, None)
     assert read_eq6_sensible_composition(section) == {
         "sensible_composition": [

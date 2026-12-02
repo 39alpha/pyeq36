@@ -61,7 +61,7 @@ def eq6_ph_section(
     volume = VOLUME_LINES if density else []
     tds = DENSITY_LINES if density else []
     lines = [*ph.lines[:-1], *oxygen, *aqueous, *volume, *FRACTION_LINES, *tds, *TRAILING_LINES]
-    header = Header[Eq6Data](pattern=ph.header_text)
+    header: Header[Eq6Data] = Header(pattern=ph.header_text)
     return Section(header, 100, lines, header_text=ph.header_text, filename=None)
 
 

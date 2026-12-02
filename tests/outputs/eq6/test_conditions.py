@@ -59,7 +59,7 @@ def step_section(*lines: str) -> Section[Eq6Data]:
 
     @return The section
     """
-    header = Header[Eq6Data](pattern="_problem_statement_")
+    header: Header[Eq6Data] = Header(pattern="_problem_statement_")
     return Section(header, 100, list(lines), header_text="_problem_statement_", filename=None)
 
 

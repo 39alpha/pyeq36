@@ -64,7 +64,7 @@ def reactants_section(*lines: str) -> Section[Eq6Data]:
 
     @return The section
     """
-    header = Header[Eq6Data](pattern="Reactant Summary")
+    header: Header[Eq6Data] = Header(pattern="Reactant Summary")
     return Section(header, 100, [REACTANTS_HEADER, *lines], header_text="Reactant Summary", filename=None)
 
 
