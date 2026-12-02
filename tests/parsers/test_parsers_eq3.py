@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -150,6 +151,18 @@ def test_split_sections_finds_problem_summary(output: str) -> None:
     assert summary.lines[-1].strip() == "Normal exit"
 
 
+@functools.cache
+def parse_output(output: str) -> Output[Eq3Output]:
+    """
+    Parse an EQ3 output with `parse_eq3`, once, so that the tests of each section share the result.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+
+    @return The parsed output
+    """
+    return parse_eq3(DATA_DIR / output)
+
+
 def parse_outputs(output: str) -> list[Eq3Output]:
     """
     Parse an output file with `parse_eq3`, asserting that no problem reports an error.
@@ -158,7 +171,7 @@ def parse_outputs(output: str) -> list[Eq3Output]:
 
     @return The output of each problem, in order
     """
-    parsed = parse_eq3(DATA_DIR / output)
+    parsed = parse_output(output)
     assert all(len(problem.steps) == 1 for problem in parsed.problems)
     outputs = [step for problem in parsed.problems for step in problem.steps if isinstance(step, Eq3Output)]
     assert len(outputs) == len(parsed.problems)
@@ -172,7 +185,7 @@ def test_parse_eq3(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    parsed = parse_eq3(DATA_DIR / output)
+    parsed = parse_output(output)
     assert len(parsed.problems) == len(problem_lines(read_lines(output)))
     assert all(len(problem.steps) == 1 and isinstance(problem.steps[0], Eq3Output) for problem in parsed.problems)
 
@@ -220,7 +233,7 @@ def test_parse_eq3_round_trips_msgpack(output: str) -> None:
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
-    encoded = msgspec.msgpack.encode(parse_eq3(DATA_DIR / output))
+    encoded = msgspec.msgpack.encode(parse_output(output))
     decoded = msgspec.msgpack.decode(encoded, type=Output[Eq3Output])
     assert msgspec.msgpack.encode(decoded) == encoded
 
@@ -252,7 +265,7 @@ def test_parse_eq3_reads_reported_errors(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     path = DATA_DIR / output
-    parsed = parse_eq3(path)
+    parsed = parse_output(output)
     lines = read_lines(output)
     assert len(parsed.problems) == len(REPORTED_ERRORS[output])
     for problem, expected in zip(parsed.problems, REPORTED_ERRORS[output], strict=True):
