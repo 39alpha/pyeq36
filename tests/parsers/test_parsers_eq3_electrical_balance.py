@@ -1,4 +1,4 @@
-"""Test the electrical balance handlers of the section-based EQ3 output parser, `eq36.parsers.eq3`."""
+"""Test the electrical balance handlers of the section-based EQ3 output parser, `eq36.outputs.eq3`."""
 
 from __future__ import annotations
 
@@ -8,14 +8,14 @@ from typing import TYPE_CHECKING
 import pytest
 from msgspec.structs import fields
 
-from eq36.parsers.eq3 import Eq3Data, read_electrical_balance_totals
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import ElectricalBalanceTotals
+from eq36.outputs.eq3 import Eq3Data, read_electrical_balance_totals
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import ElectricalBalanceTotals
 from tests.parsers.common import header_text, make_section, problem_lines, read_lines
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 if TYPE_CHECKING:
-    from eq36.parsers.sections import Section
+    from eq36.outputs.sections import Section
 
 ## The header of the electrical balance totals
 TOTALS_HEADER = "Electrical Balance Totals"

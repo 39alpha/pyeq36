@@ -1,4 +1,4 @@
-"""Test the pH handler of the section-based EQ6 output parser, `eq36.parsers.eq6`."""
+"""Test the pH handler of the section-based EQ6 output parser, `eq36.outputs.eq6`."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING
 import msgspec
 import pytest
 
-from eq36.parsers.eq6 import Eq6Data, read_eq6_ph
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.sections import Header, Section
+from eq36.outputs.eq6 import Eq6Data, read_eq6_ph
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.sections import Header, Section
 from tests.parsers.common import (
     AQUEOUS,
     AQUEOUS_LINES,
@@ -33,7 +33,7 @@ from tests.parsers.common import (
 from tests.parsers.test_parsers_eq6 import OUTPUTS, step_lines
 
 if TYPE_CHECKING:
-    from eq36.parsers.models import AqueousProperties
+    from eq36.outputs.models import AqueousProperties
 
 
 def eq6_ph_section(

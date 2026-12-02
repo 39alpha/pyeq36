@@ -6,12 +6,12 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypeAlias
 
-from eq36.parsers.exceptions import ParserError
+from eq36.outputs.exceptions import ParserError
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from eq36.parsers.sections import S, Section
+    from eq36.outputs.sections import S, Section
 
 FORTRAN_FLOAT_RE: re.Pattern[str] = re.compile(r"([-\+]?\d+(\.\d+)?)([-\+]\d+)")
 NUMERIC_FALLBACK_RE: re.Pattern[str] = re.compile(r"[0-9Ee\+\.-]+")

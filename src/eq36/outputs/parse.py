@@ -9,10 +9,10 @@ from pathlib import Path
 
 import msgspec
 
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import Output, Problem, ReportedError, T
-from eq36.parsers.sections import CAPTURE_HEADER_PATTERN, Header, S, Section
-from eq36.parsers.text import block_end
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import Output, Problem, ReportedError, T
+from eq36.outputs.sections import CAPTURE_HEADER_PATTERN, Header, S, Section
+from eq36.outputs.text import block_end
 
 SEPARATOR_PATTERN = re.compile(r"^(\s-)+$")
 

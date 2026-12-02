@@ -1,4 +1,4 @@
-"""Test the exceptions raised by the EQ3/6 output parsers, `eq36.parsers.exceptions`."""
+"""Test the exceptions raised by the EQ3/6 output parsers, `eq36.outputs.exceptions`."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from eq36.parsers.exceptions import ParserError
+from eq36.outputs.exceptions import ParserError
 
 
 @pytest.mark.parametrize(

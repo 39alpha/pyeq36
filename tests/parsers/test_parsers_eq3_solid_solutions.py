@@ -1,4 +1,4 @@
-"""Test the hypothetical solid solutions handler of the section-based EQ3 output parser, `eq36.parsers.eq3`."""
+"""Test the hypothetical solid solutions handler of the section-based EQ3 output parser, `eq36.outputs.eq3`."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 import pytest
 
-from eq36.parsers.eq3 import Eq3Data, read_hypothetical_solid_solution_saturations
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import EndMemberSaturation, SaturationState, SolidSolutionProductPhase
+from eq36.outputs.eq3 import Eq3Data, read_hypothetical_solid_solution_saturations
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import EndMemberSaturation, SaturationState, SolidSolutionProductPhase
 from tests.parsers.common import (
     SATURATION_HEADERS,
     assert_saturation_states_match,
@@ -24,7 +24,7 @@ from tests.parsers.common import (
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 if TYPE_CHECKING:
-    from eq36.parsers.sections import Section
+    from eq36.outputs.sections import Section
 
 ## The header of the saturation states of hypothetical solid solutions
 SOLID_SOLUTIONS_HEADER = "Saturation States of Hypothetical Solid Solutions"

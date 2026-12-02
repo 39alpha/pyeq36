@@ -1,4 +1,4 @@
-"""Test the more precise aqueous phase masses handler of the section-based EQ6 output parser, `eq36.parsers.eq6`."""
+"""Test the more precise aqueous phase masses handler of the section-based EQ6 output parser, `eq36.outputs.eq6`."""
 
 from __future__ import annotations
 
@@ -8,16 +8,16 @@ from typing import TYPE_CHECKING
 import msgspec
 import pytest
 
-from eq36.parsers.eq6 import Eq6Data, read_more_precise_masses
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import MorePreciseAqueousPhaseMasses
+from eq36.outputs.eq6 import Eq6Data, read_more_precise_masses
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import MorePreciseAqueousPhaseMasses
 from tests.parsers.common import (
     make_section,
 )
 from tests.parsers.test_parsers_eq6 import OUTPUTS, step_lines
 
 if TYPE_CHECKING:
-    from eq36.parsers.sections import Section
+    from eq36.outputs.sections import Section
 
 ## The header of the more precise aqueous phase masses
 MASSES_HEADER = "More Precise Aqueous Phase Masses"

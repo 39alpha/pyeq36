@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, TypeVar
 import pytest
 from msgspec.structs import fields
 
-from eq36.parsers.models import (
+from eq36.outputs.models import (
     Alkalinity,
     AqueousProperties,
     AqueousSpecies,
@@ -27,11 +27,11 @@ from eq36.parsers.models import (
     UnfixedReaction,
     VolumetricProperties,
 )
-from eq36.parsers.parse import split_sections
-from eq36.parsers.sections import Header, Section
+from eq36.outputs.parse import split_sections
+from eq36.outputs.sections import Header, Section
 
 if TYPE_CHECKING:
-    from eq36.parsers.eq3 import Eq3Data
+    from eq36.outputs.eq3 import Eq3Data
 
 ## The prefix of the line that starts a step of a problem
 XI_PREFIX = " " * 20 + "Xi="

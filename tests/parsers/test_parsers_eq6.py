@@ -1,4 +1,4 @@
-"""Test the section-based EQ6 output parser, `eq36.parsers.eq6.parse_eq6`, against the output files on disk."""
+"""Test the section-based EQ6 output parser, `eq36.outputs.eq6.parse_eq6`, against the output files on disk."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ from dataclasses import replace
 import msgspec
 import pytest
 
-from eq36.parsers.eq6 import EQ6_HEADERS, Eq6Data, parse_eq6
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import Eq6Step, Output, Problem, ReportedError
+from eq36.outputs.eq6 import EQ6_HEADERS, Eq6Data, parse_eq6
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import Eq6Step, Output, Problem, ReportedError
 from tests.parsers.common import (
     DATA_DIR,
     ERROR_LINES,
@@ -186,7 +186,7 @@ def test_parse_eq6_locates_invalid_data(
     path = DATA_DIR / SMALL_OUTPUT
     lines = read_lines(SMALL_OUTPUT)
     start = next(i for i, line in enumerate(lines) if line.startswith(XI_PREFIX))
-    monkeypatch.setattr("eq36.parsers.eq6.EQ6_HEADERS", [replace(EQ6_HEADERS[0], handler=None), *EQ6_HEADERS[1:]])
+    monkeypatch.setattr("eq36.outputs.eq6.EQ6_HEADERS", [replace(EQ6_HEADERS[0], handler=None), *EQ6_HEADERS[1:]])
     with pytest.raises(ParserError, match="parser produced invalid data while parsing problem 1, step 1") as info:
         _ = parse_eq6(lines if kind == "lines" else path, filename=filename)
     assert isinstance(info.value.__cause__, msgspec.ValidationError)

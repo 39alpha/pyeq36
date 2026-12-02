@@ -1,4 +1,4 @@
-"""Test the aqueous redox reactions handler of the section-based EQ3 output parser, `eq36.parsers.common`."""
+"""Test the aqueous redox reactions handler of the section-based EQ3 output parser, `eq36.outputs.common`."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from eq36.parsers.common import read_redox_reactions
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import RedoxReaction
+from eq36.outputs.common import read_redox_reactions
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import RedoxReaction
 from tests.parsers.common import (
     REDOX_HEADER,
     assert_redox_reactions_match,
@@ -21,8 +21,8 @@ from tests.parsers.common import (
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 if TYPE_CHECKING:
-    from eq36.parsers.eq3 import Eq3Data
-    from eq36.parsers.sections import Section
+    from eq36.outputs.eq3 import Eq3Data
+    from eq36.outputs.sections import Section
 
 ## The column header of the aqueous redox reactions, as `prtrdx` writes it (format 1000)
 COLUMN_LINES = [

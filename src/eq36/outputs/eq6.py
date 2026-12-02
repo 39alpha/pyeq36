@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from typing_extensions import NotRequired, ReadOnly, TypedDict
 
-from eq36.parsers.common import (
+from eq36.outputs.common import (
     read_aqueous_species,
     read_elemental_composition,
     read_elements_table,
@@ -28,8 +28,8 @@ from eq36.parsers.common import (
     read_stoichiometric_ionic_props,
     read_unfixed_reactions,
 )
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import (
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import (
     Alkalinity,
     AqueousProperties,
     AqueousSolutionChargeBalance,
@@ -53,9 +53,9 @@ from eq36.parsers.models import (
     Timepoint,
     UnfixedReaction,
 )
-from eq36.parsers.parse import parse
-from eq36.parsers.sections import Header, S, Section
-from eq36.parsers.text import (
+from eq36.outputs.parse import parse
+from eq36.outputs.sections import Header, S, Section
+from eq36.outputs.text import (
     Property,
     block_begin,
     indented_block_begin,

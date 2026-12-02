@@ -1,8 +1,8 @@
 """
 Test the section-based parsing machinery.
 
-This covers `eq36.parsers.text`, `eq36.parsers.sections` and `eq36.parsers.parse`, along with the saturation table
-readers shared by the EQ3 and EQ6 parsers in `eq36.parsers.common`.
+This covers `eq36.outputs.text`, `eq36.outputs.sections` and `eq36.outputs.parse`, along with the saturation table
+readers shared by the EQ3 and EQ6 parsers in `eq36.outputs.common`.
 """
 
 from __future__ import annotations
@@ -19,12 +19,12 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from eq36.parsers.common import read_saturation_table, read_saturation_table_block
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import Output, PhaseSaturation, Problem, ReportedError, SaturationState
-from eq36.parsers.parse import FileChunk, _location, parse, parse_step, split_sections
-from eq36.parsers.sections import Header, Section
-from eq36.parsers.text import (
+from eq36.outputs.common import read_saturation_table, read_saturation_table_block
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import Output, PhaseSaturation, Problem, ReportedError, SaturationState
+from eq36.outputs.parse import FileChunk, _location, parse, parse_step, split_sections
+from eq36.outputs.sections import Header, Section
+from eq36.outputs.text import (
     Property,
     Value,
     block_begin,
@@ -44,7 +44,7 @@ from tests.parsers.common import ERROR_LINES, ERROR_MESSAGE, XI_PREFIX, header_t
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from eq36.parsers.eq3 import Eq3Data
+    from eq36.outputs.eq3 import Eq3Data
 
 SEPARATOR = " - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -\n"
 

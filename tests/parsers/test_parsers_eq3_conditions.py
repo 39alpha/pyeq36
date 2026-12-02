@@ -1,4 +1,4 @@
-"""Test the problem statement handler of the section-based EQ3 output parser, `eq36.parsers.eq3`."""
+"""Test the problem statement handler of the section-based EQ3 output parser, `eq36.outputs.eq3`."""
 
 from __future__ import annotations
 
@@ -6,10 +6,10 @@ import re
 
 import pytest
 
-from eq36.parsers.eq3 import read_problem_statement
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import Conditions, ReferenceCurve
-from eq36.parsers.sections import Header, Section
+from eq36.outputs.eq3 import read_problem_statement
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import Conditions, ReferenceCurve
+from eq36.outputs.sections import Header, Section
 from tests.parsers.common import (
     problem_lines,
     read_lines,

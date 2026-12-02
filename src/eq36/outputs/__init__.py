@@ -1,10 +1,10 @@
 """Provide parsers for EQ3/6 output files and data1 files."""
 
-from eq36.parsers.data1 import Data1
-from eq36.parsers.eq3 import parse_eq3
-from eq36.parsers.eq6 import parse_eq6
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import (
+from eq36.outputs.data1 import Data1
+from eq36.outputs.eq3 import parse_eq3
+from eq36.outputs.eq6 import parse_eq6
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import (
     Alkalinity,
     AqueousProperties,
     AqueousSolutionChargeBalance,

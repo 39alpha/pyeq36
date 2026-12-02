@@ -1,1 +1,1 @@
-"""Tests for the `eq36.parsers` package."""
+"""Tests for the `eq36.outputs` package."""

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing_extensions import ReadOnly, TypedDict
 
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import (
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import (
     Alkalinity,
     AqueousProperties,
     AqueousSpecies,
@@ -22,8 +22,8 @@ from eq36.parsers.models import (
     UnfixedReaction,
     VolumetricProperties,
 )
-from eq36.parsers.sections import CAPTURE_HEADER_PATTERN, Header, S, Section
-from eq36.parsers.text import (
+from eq36.outputs.sections import CAPTURE_HEADER_PATTERN, Header, S, Section
+from eq36.outputs.text import (
     Property,
     Table,
     Value,

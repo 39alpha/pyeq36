@@ -1,16 +1,16 @@
 """
 Test the composition handlers of the section-based EQ6 output parser.
 
-The handlers are in `eq36.parsers.common` and `eq36.parsers.eq6`.
+The handlers are in `eq36.outputs.common` and `eq36.outputs.eq6`.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from eq36.parsers.eq6 import Eq6Data, read_eq6_sensible_composition
-from eq36.parsers.models import Element
-from eq36.parsers.sections import Header, Section
+from eq36.outputs.eq6 import Eq6Data, read_eq6_sensible_composition
+from eq36.outputs.models import Element
+from eq36.outputs.sections import Header, Section
 from tests.parsers.common import (
     COMPOSITION_HEADERS,
     assert_elements_match,

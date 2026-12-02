@@ -1,4 +1,4 @@
-"""Test the fugacities handler of the section-based EQ6 output parser, `eq36.parsers.common`."""
+"""Test the fugacities handler of the section-based EQ6 output parser, `eq36.outputs.common`."""
 
 from __future__ import annotations
 

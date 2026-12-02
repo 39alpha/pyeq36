@@ -1,4 +1,4 @@
-"""Test the pure solids handler of the section-based EQ3 output parser, `eq36.parsers.common`."""
+"""Test the pure solids handler of the section-based EQ3 output parser, `eq36.outputs.common`."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from eq36.parsers.common import read_pure_solid_saturations
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import PhaseSaturation, SaturationState
+from eq36.outputs.common import read_pure_solid_saturations
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import PhaseSaturation, SaturationState
 from tests.parsers.common import (
     SATURATION_COLUMN_LINES,
     SATURATION_NONE_LINE,
@@ -23,8 +23,8 @@ from tests.parsers.common import (
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 if TYPE_CHECKING:
-    from eq36.parsers.eq3 import Eq3Data
-    from eq36.parsers.sections import Section
+    from eq36.outputs.eq3 import Eq3Data
+    from eq36.outputs.sections import Section
 
 ## The header of the saturation states of pure solids
 SOLIDS_HEADER = "Saturation States of Pure Solids"

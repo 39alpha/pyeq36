@@ -1,5 +1,5 @@
 """
-Test `eq36.parsers.data1.Data1.from_file` against the `eqpt` test data.
+Test `eq36.outputs.data1.Data1.from_file` against the `eqpt` test data.
 
 Each data1 file is parsed and compared with the reference values in the
 corresponding `.d1f` file. The temperature-pressure curve is also compared
@@ -16,14 +16,14 @@ import pytest
 
 from eq36 import eqpt
 from eq36.lib import Data1Error
-from eq36.parsers.data1 import Data1
+from eq36.outputs.data1 import Data1
 from tests.eqpt_reference import D1F, DATA_DIR, ENCODING, REL_10SF, TOL_3DP, TOL_4DP, TOL_5DP
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from pathlib import Path
 
-    from eq36.parsers.data1 import Species
+    from eq36.outputs.data1 import Species
 
 
 @pytest.fixture(scope="module")

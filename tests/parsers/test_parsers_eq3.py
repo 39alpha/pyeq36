@@ -1,4 +1,4 @@
-"""Test the section-based EQ3 output parser, `eq36.parsers.eq3.parse_eq3`, against the output files on disk."""
+"""Test the section-based EQ3 output parser, `eq36.outputs.eq3.parse_eq3`, against the output files on disk."""
 
 from __future__ import annotations
 
@@ -9,10 +9,10 @@ from pathlib import Path
 import msgspec
 import pytest
 
-from eq36.parsers.eq3 import EQ3_HEADERS, Eq3Data, parse_eq3
-from eq36.parsers.exceptions import ParserError
-from eq36.parsers.models import Eq3Step, Output, Problem, ReportedError
-from eq36.parsers.sections import CAPTURE_HEADER_PATTERN
+from eq36.outputs.eq3 import EQ3_HEADERS, Eq3Data, parse_eq3
+from eq36.outputs.exceptions import ParserError
+from eq36.outputs.models import Eq3Step, Output, Problem, ReportedError
+from eq36.outputs.sections import CAPTURE_HEADER_PATTERN
 from tests.parsers.common import (
     DATA_DIR,
     ERROR_LINES,
@@ -182,7 +182,7 @@ def test_parse_eq3_locates_invalid_data(
     path = DATA_DIR / output
     lines = read_lines(output)
     start = next(i for i, line in enumerate(lines) if line.startswith(" Reading problem"))
-    monkeypatch.setattr("eq36.parsers.eq3.EQ3_HEADERS", [replace(EQ3_HEADERS[0], handler=None), *EQ3_HEADERS[1:]])
+    monkeypatch.setattr("eq36.outputs.eq3.EQ3_HEADERS", [replace(EQ3_HEADERS[0], handler=None), *EQ3_HEADERS[1:]])
     with pytest.raises(ParserError, match="parser produced invalid data while parsing problem 1, step 1") as info:
         _ = parse_eq3(lines if kind == "lines" else path, filename=filename)
     assert isinstance(info.value.__cause__, msgspec.ValidationError)
