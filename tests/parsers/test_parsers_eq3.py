@@ -65,7 +65,7 @@ if TYPE_CHECKING:
 ## The EQ3 output files, relative to `DATA_DIR`.
 OUTPUTS = sorted(path.relative_to(DATA_DIR).as_posix() for path in DATA_DIR.rglob("*.3o"))
 
-MULTIPLE_PROBLEMS = {"compact/eq3nr/cmp/bo3bufs.3o", "compact/eq3nr/ymp/bo3bufs.3o"}
+MULTIPLE_PROBLEMS = {f"{style}/eq3nr/{data}/bo3bufs.3o" for style in ("compact", "menu") for data in ("cmp", "ymp")}
 """Files with more than one problem, which `split_sections` does not support."""
 
 ## The EQ3 output files in which EQ3NR reports an error, relative to `DATA_DIR`, with the message and line number of
