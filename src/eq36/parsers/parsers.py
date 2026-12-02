@@ -290,7 +290,7 @@ class EndMemberSaturation(PhaseSaturation, frozen=True, kw_only=True, omit_defau
     log_activity: float
 
 
-class SolidSolutionSaturation(PhaseSaturation, frozen=True, kw_only=True, omit_defaults=True):
+class SolidSolutionProductPhase(PhaseSaturation, frozen=True, kw_only=True, omit_defaults=True):
     """A solid solution."""
 
     model: str
@@ -413,16 +413,22 @@ class PureLiquidSaturationStatesData(TypedDict, closed=True, total=True):
     pure_liquid_saturation_states: ReadOnly[list[PhaseSaturation]]
 
 
+class SolidSolutionSaturationStatesData(TypedDict, closed=True, total=True):
+    """Solid solution saturation data."""
+
+    solid_solution_saturation_states: ReadOnly[list[PhaseSaturation]]
+
+
 class GenericIonExchangerSaturationStatesData(TypedDict, closed=True, total=True):
     """Generic ion exchanger saturation data."""
 
     generic_ion_exchanger_saturation_states: ReadOnly[list[PhaseSaturation]]
 
 
-class SolidSolutionSaturationStatesData(TypedDict, closed=True, total=True):
-    """Solid solution saturation data."""
+class HypotheticalSolidSolutionSaturationStatesData(TypedDict, closed=True, total=True):
+    """Hypothetical solid solution saturation states."""
 
-    hypothetical_solid_solution_saturation_states: ReadOnly[list[SolidSolutionSaturation]]
+    hypothetical_solid_solution_saturation_states: ReadOnly[list[SolidSolutionProductPhase]]
 
 
 class FugacityData(TypedDict, closed=True, total=True):
@@ -454,8 +460,9 @@ class Eq3Data(TypedDict, closed=True, total=False):
     unfixed_reactions: ReadOnly[list[UnfixedReaction]]
     pure_solid_saturation_states: ReadOnly[list[PhaseSaturation]]
     pure_liquid_saturation_states: ReadOnly[list[PhaseSaturation]]
+    solid_solution_saturation_states: ReadOnly[list[PhaseSaturation]]
     generic_ion_exchanger_saturation_states: ReadOnly[list[PhaseSaturation]]
-    hypothetical_solid_solution_saturation_states: ReadOnly[list[SolidSolutionSaturation]]
+    hypothetical_solid_solution_saturation_states: ReadOnly[list[SolidSolutionProductPhase]]
     fugacities: ReadOnly[list[Fugacity]]
 
 
@@ -483,7 +490,8 @@ class Eq3Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     pure_solid_saturation_states: list[PhaseSaturation] | None = None
     pure_liquid_saturation_states: list[PhaseSaturation] | None = None
     generic_ion_exchanger_saturation_states: list[PhaseSaturation] | None = None
-    hypothetical_solid_solution_saturation_states: list[SolidSolutionSaturation] | None = None
+    solid_solution_saturation_states: list[PhaseSaturation] | None = None
+    hypothetical_solid_solution_saturation_states: list[SolidSolutionProductPhase] | None = None
     fugacities: list[Fugacity] | None = None
 
 
@@ -1128,12 +1136,17 @@ def read_pure_liquid_saturations(section: Section[S]) -> PureLiquidSaturationSta
     return {"pure_liquid_saturation_states": read_saturation_table(section)}
 
 
+def read_solid_solution_saturations(section: Section[S]) -> SolidSolutionSaturationStatesData:
+    """Read the saturation states of solid solutions."""
+    return {"solid_solution_saturation_states": read_saturation_table(section)}
+
+
 def read_ion_exchanger_saturations(section: Section[S]) -> GenericIonExchangerSaturationStatesData:
     """Read the saturation states of generic ion exchangers."""
     return {"generic_ion_exchanger_saturation_states": read_saturation_table(section)}
 
 
-def read_solid_solution(section: Section[S]) -> SolidSolutionSaturation:
+def read_solid_solution(section: Section[S]) -> SolidSolutionProductPhase:
     """Read a solid solution."""
     start = block_begin(section.lines, 1)
     stop = block_end(section.lines, start)
@@ -1181,7 +1194,7 @@ def read_solid_solution(section: Section[S]) -> SolidSolutionSaturation:
         for em in table[1:]
     ]
 
-    return SolidSolutionSaturation(
+    return SolidSolutionProductPhase(
         name=section.header_text,
         model=model,
         log_qk=phase_sat.log_qk,
@@ -1191,7 +1204,12 @@ def read_solid_solution(section: Section[S]) -> SolidSolutionSaturation:
     )
 
 
-def read_solid_solution_saturations(section: Section[S]) -> SolidSolutionSaturationStatesData:
+def is_solid_solution_phase_header(line: str) -> bool:
+    """Determine if a header is a solid solution phase."""
+    return "---" in line and "no longer precipitating" not in line
+
+
+def read_solid_solution_products(section: Section[S]) -> list[SolidSolutionProductPhase]:
     """Read saturation states of solid solutions."""
     start = block_begin(section.lines, 1)
     if start >= len(section.lines):
@@ -1199,16 +1217,20 @@ def read_solid_solution_saturations(section: Section[S]) -> SolidSolutionSaturat
         raise ParserError(msg, section.filename, linenum=section.start + 1)
 
     if section.lines[start].strip() == "None":
-        return {"hypothetical_solid_solution_saturation_states": []}
+        return []
 
     matches = [
         (i, m[1].strip())
         for i in range(start, len(section.lines))
-        if (m := CAPTURE_HEADER_PATTERN.match(section.lines[i]) if "---" in section.lines[i] else None)
+        if (
+            m := CAPTURE_HEADER_PATTERN.match(section.lines[i])
+            if is_solid_solution_phase_header(section.lines[i])
+            else None
+        )
     ]
 
     if not matches:
-        return {"hypothetical_solid_solution_saturation_states": []}
+        return []
 
     ends = [j for j, _ in matches[1:]] + [len(section.lines)]
 
@@ -1223,7 +1245,12 @@ def read_solid_solution_saturations(section: Section[S]) -> SolidSolutionSaturat
         for (i, header_text), j in zip(matches, ends, strict=True)
     )
 
-    return {"hypothetical_solid_solution_saturation_states": [read_solid_solution(s) for s in subsections]}
+    return [read_solid_solution(s) for s in subsections]
+
+
+def read_hypothetical_solid_solution_saturations(section: Section[S]) -> HypotheticalSolidSolutionSaturationStatesData:
+    """Read hypothetical solid solution saturation states."""
+    return {"hypothetical_solid_solution_saturation_states": read_solid_solution_products(section)}
 
 
 def read_fugacities(section: Section[S]) -> FugacityData:
@@ -1478,14 +1505,14 @@ EQ3_HEADERS: list[Header[Eq3Data]] = [
     Header(pattern="Saturation States of Aqueous Reactions Not Fixed at Equilibrium", handler=read_unfixed_reactions),
     Header(pattern="Saturation States of Pure Solids", handler=read_pure_solid_saturations),
     Header(pattern="Saturation States of Pure Liquids", handler=read_pure_liquid_saturations),
-    Header(pattern="Saturation States of Solid Solutions"),
+    Header(pattern="Saturation States of Solid Solutions", handler=read_solid_solution_saturations),
     Header(pattern="Saturation States of Generic Ion Exchangers", handler=read_ion_exchanger_saturations),
     Header(pattern="Summary of Saturated and Supersaturated Phases"),
     Header(pattern="Saturation States of Input Solid Solutions", is_container=True),
     Header(
         pattern="Saturation States of Hypothetical Solid Solutions",
         is_container=True,
-        handler=read_solid_solution_saturations,
+        handler=read_hypothetical_solid_solution_saturations,
     ),
     Header(pattern="Saturation States of Input Generic Ion Exchangers"),
     Header(pattern="Generic Ion Exchangers", is_container=True),
@@ -1627,6 +1654,12 @@ class GrandSummaryOfSolidPhasesData(TypedDict, closed=True, total=True):
     grand_summary_of_solid_phases: ReadOnly[list[SolidPhase]]
 
 
+class SolidSolutionProductPhaseData(TypedDict, closed=True, total=True):
+    """Solid solution product phases."""
+
+    solid_solution_product_phases: ReadOnly[list[SolidSolutionProductPhase]]
+
+
 class Eq6Data(TypedDict, closed=True, total=False):
     """The raw data read while parsing Eq3 output."""
 
@@ -1657,7 +1690,9 @@ class Eq6Data(TypedDict, closed=True, total=False):
     unfixed_reactions: ReadOnly[list[UnfixedReaction]]
     pure_solid_saturation_states: ReadOnly[list[PhaseSaturation]]
     pure_liquid_saturation_states: ReadOnly[list[PhaseSaturation]]
+    solid_solution_saturation_states: ReadOnly[list[PhaseSaturation]]
     generic_ion_exchanger_saturation_states: ReadOnly[list[PhaseSaturation]]
+    solid_solution_product_phases: ReadOnly[list[SolidSolutionProductPhase]]
 
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
@@ -1690,7 +1725,9 @@ class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, t
     unfixed_reactions: list[UnfixedReaction] | None = None
     pure_solid_saturation_states: list[PhaseSaturation] | None = None
     pure_liquid_saturation_states: list[PhaseSaturation] | None = None
+    solid_solution_saturation_states: list[PhaseSaturation] | None = None
     generic_ion_exchanger_saturation_states: list[PhaseSaturation] | None = None
+    solid_solution_product_phases: list[SolidSolutionProductPhase] | None = None
 
 
 CONDITION_PROPS = [
@@ -1985,6 +2022,11 @@ def read_grand_summary(section: Section[S]) -> GrandSummaryOfSolidPhasesData:
     return {"grand_summary_of_solid_phases": read_solid_phases(section)}
 
 
+def read_solid_solution_product_phases(section: Section[S]) -> SolidSolutionProductPhaseData:
+    """Read solid solution product phases."""
+    return {"solid_solution_product_phases": read_solid_solution_products(section)}
+
+
 EQ6_HEADERS: list[Header[Eq6Data]] = [
     Header(pattern="_problem_statement_", handler=read_eq6_conditions),
     Header(pattern="Reactant Summary", handler=read_reactants),
@@ -2024,14 +2066,14 @@ EQ6_HEADERS: list[Header[Eq6Data]] = [
     ),
     Header(pattern="Saturation States of Pure Solids", handler=read_pure_solid_saturations, is_container=True),
     Header(pattern="Saturation States of Pure Liquids", handler=read_pure_liquid_saturations, is_container=True),
-    Header(pattern="Saturation States of Solid Solutions", is_container=True),
+    Header(pattern="Saturation States of Solid Solutions", handler=read_solid_solution_saturations, is_container=True),
     Header(
         pattern="Saturation States of Generic Ion Exchangers",
         handler=read_ion_exchanger_saturations,
         is_container=True,
     ),
     Header(pattern="Summary of Saturated and Supersaturated Phases", is_container=True),
-    Header(pattern="Solid Solution Product Phases", is_container=True),
+    Header(pattern="Solid Solution Product Phases", handler=read_solid_solution_product_phases, is_container=True),
     Header(pattern="Generic Ion Exchange Phases", is_container=True),
     Header(pattern="Fugacities", is_container=True),
     Header(pattern="_problem_summary_"),

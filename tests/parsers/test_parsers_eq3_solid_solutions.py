@@ -15,10 +15,19 @@ from eq36.parsers.parsers import (
     Header,
     SaturationState,
     Section,
-    SolidSolutionSaturation,
-    read_solid_solution_saturations,
+    SolidSolutionProductPhase,
+    read_hypothetical_solid_solution_saturations,
 )
-from tests.parsers.common import STATUSES, header_text, problem_lines, read_lines
+from tests.parsers.common import (
+    SATURATION_HEADERS,
+    assert_saturation_states_match,
+    assert_solid_solutions_match,
+    header_text,
+    problem_lines,
+    read_lines,
+    read_saturation_states_table,
+    read_solid_solutions_table,
+)
 from tests.parsers.test_parsers_eq3 import SUCCESSFUL_OUTPUTS, parse_outputs
 
 ## The header of the saturation states of hypothetical solid solutions
@@ -162,7 +171,7 @@ U, S, SS = SaturationState.UNDERSATURATED, SaturationState.SATURATED, Saturation
 
 ## The solid solutions in `BLOCK_LINES`
 SOLID_SOLUTIONS = [
-    SolidSolutionSaturation(
+    SolidSolutionProductPhase(
         name="biotite-ss",
         model="Ideal solution",
         log_qk=(-58.3379),
@@ -173,7 +182,7 @@ SOLID_SOLUTIONS = [
         ],
         saturation_state=U,
     ),
-    SolidSolutionSaturation(
+    SolidSolutionProductPhase(
         name="feld_bin_marg2-ss",
         model="Binary, cubic Maclaurin (P,T)",
         log_qk=(-26.8535),
@@ -184,7 +193,7 @@ SOLID_SOLUTIONS = [
         ],
         saturation_state=U,
     ),
-    SolidSolutionSaturation(
+    SolidSolutionProductPhase(
         name="plagioclase_ternary_regular-ss",
         model="Ternary, regular",
         log_qk=0.0,
@@ -234,46 +243,10 @@ def solid_solutions_section(*lines: str) -> Section[Eq3Data]:
     )
 
 
-def assert_solid_solutions_match(
-    solid_solutions: list[SolidSolutionSaturation], expected: list[SolidSolutionSaturation]
-) -> None:
-    """
-    Assert that solid solutions match the expected solid solutions, in order, to a relative tolerance of `1e-12`.
-
-    NaN matches NaN.
-
-    @param solid_solutions The solid solutions
-    @param expected        The expected solid solutions
-    """
-
-    def summary(solution: SolidSolutionSaturation) -> tuple[object, ...]:
-        members = [(member.name, member.saturation_state) for member in solution.end_members]
-        return (solution.name, solution.model, solution.saturation_state, members)
-
-    assert [summary(solution) for solution in solid_solutions] == [summary(solution) for solution in expected]
-    for solution, expected_solution in zip(solid_solutions, expected, strict=True):
-        for field in ("log_qk", "affinity"):
-            value = getattr(solution, field)
-            assert type(value) is float, (solution.name, field)
-            assert value == pytest.approx(getattr(expected_solution, field), rel=1e-12, nan_ok=True), (
-                solution.name,
-                field,
-            )
-        for member, expected_member in zip(solution.end_members, expected_solution.end_members, strict=True):
-            for field in ("x", "log_x", "log_lambda", "log_activity", "log_qk", "affinity"):
-                value = getattr(member, field)
-                assert type(value) is float, (solution.name, member.name, field)
-                assert value == pytest.approx(getattr(expected_member, field), rel=1e-12, nan_ok=True), (
-                    solution.name,
-                    member.name,
-                    field,
-                )
-
-
 @pytest.mark.parametrize("trailing", [2, 0], ids=["with-trailing-lines", "at-section-end"])
 def test_read_solid_solution_saturations(trailing: int) -> None:
     """
-    Ensure that `read_solid_solution_saturations` reads each solid solution, in order, however the section ends.
+    Ensure that `read_hypothetical_solid_solution_saturations` reads each solid solution, in order, however it ends.
 
     The name of a solid solution is taken whole from its header, though its saturation row truncates it. The model is
     the whole line, end members are listed in the order of their table, values may have three-digit exponents, and an
@@ -283,7 +256,7 @@ def test_read_solid_solution_saturations(trailing: int) -> None:
     """
     lines = [*LEADING_LINES, *(line for lines in BLOCK_LINES for line in lines)]
     lines = lines[: len(lines) - 2 + trailing]
-    output = read_solid_solution_saturations(solid_solutions_section(*lines))
+    output = read_hypothetical_solid_solution_saturations(solid_solutions_section(*lines))
     assert list(output) == ["hypothetical_solid_solution_saturation_states"]
     assert_solid_solutions_match(
         output.get("hypothetical_solid_solution_saturation_states"),
@@ -294,52 +267,54 @@ def test_read_solid_solution_saturations(trailing: int) -> None:
 @pytest.mark.parametrize("model", MODELS)
 def test_read_solid_solution_saturations_keeps_whole_model(model: str) -> None:
     """
-    Ensure that `read_solid_solution_saturations` reads the whole name of each model, with its commas and spaces.
+    Ensure that `read_hypothetical_solid_solution_saturations` reads the whole name of each model.
 
     @param model The name of the model
     """
     lines = [subheader("biotite-ss"), "\n", f"   {model}\n", *BIOTITE_LINES[3:]]
-    output = read_solid_solution_saturations(solid_solutions_section(*LEADING_LINES, *lines))
+    output = read_hypothetical_solid_solution_saturations(solid_solutions_section(*LEADING_LINES, *lines))
     assert [solution.model for solution in output.get("hypothetical_solid_solution_saturation_states")] == [model]
 
 
 @pytest.mark.parametrize("trailing", [["\n"], []], ids=["with-trailing-lines", "at-section-end"])
 def test_read_solid_solution_saturations_of_none(trailing: list[str]) -> None:
     """
-    Ensure that `read_solid_solution_saturations` reads no solid solutions if the section is `None`.
+    Ensure that `read_hypothetical_solid_solution_saturations` reads no solid solutions if the section is `None`.
 
     @param trailing The lines that follow the row
     """
     section = solid_solutions_section("\n", NONE_LINE, *trailing)
-    assert read_solid_solution_saturations(section) == {"hypothetical_solid_solution_saturation_states": []}
+    assert read_hypothetical_solid_solution_saturations(section) == {
+        "hypothetical_solid_solution_saturation_states": []
+    }
 
 
 @pytest.mark.parametrize("lines", [[], LEADING_LINES], ids=["header-only", "blank-lines-only"])
 def test_read_solid_solution_saturations_without_solid_solutions(lines: list[str]) -> None:
     """
-    Ensure that `read_solid_solution_saturations` raises a `ParserError` at the section's header if it is empty.
+    Ensure that `read_hypothetical_solid_solution_saturations` raises a `ParserError` at the header if empty.
 
     @param lines The lines of the section after its header
     """
     with pytest.raises(ParserError, match=re.escape("no solid solutions found at line 101")):
-        _ = read_solid_solution_saturations(solid_solutions_section(*lines))
+        _ = read_hypothetical_solid_solution_saturations(solid_solutions_section(*lines))
 
 
 def test_read_solid_solution_saturations_of_warnings_only() -> None:
     """
-    Ensure that `read_solid_solution_saturations` reads no solid solutions if every affinity calculation failed.
+    Ensure that `read_hypothetical_solid_solution_saturations` reads none if every affinity calculation failed.
 
     `scripx` writes a warning, but no header, in place of each solid solution whose calculation failed.
     """
     lines = [*LEADING_LINES, *warning_lines("biotite-ss"), *warning_lines("olivine-ss"), "\n"]
-    assert read_solid_solution_saturations(solid_solutions_section(*lines)) == {
+    assert read_hypothetical_solid_solution_saturations(solid_solutions_section(*lines)) == {
         "hypothetical_solid_solution_saturation_states": []
     }
 
 
 def test_read_solid_solution_saturations_skips_warnings() -> None:
     """
-    Ensure that `read_solid_solution_saturations` ignores the warnings written in place of failed solid solutions.
+    Ensure that `read_hypothetical_solid_solution_saturations` skips the warnings for failed solid solutions.
 
     A warning may precede the first solid solution or follow any other.
     """
@@ -354,7 +329,7 @@ def test_read_solid_solution_saturations_skips_warnings() -> None:
         *PLAGIOCLASE_LINES,
         *warning_lines("epidote-ss"),
     ]
-    output = read_solid_solution_saturations(solid_solutions_section(*lines))
+    output = read_hypothetical_solid_solution_saturations(solid_solutions_section(*lines))
     assert_solid_solutions_match(
         output.get("hypothetical_solid_solution_saturation_states"),
         SOLID_SOLUTIONS,
@@ -378,7 +353,7 @@ def test_read_solid_solution_saturations_rejects_malformed_solid_solution(
     lines: list[str], message: str, position: int
 ) -> None:
     """
-    Ensure that `read_solid_solution_saturations` raises a `ParserError` at the header of a malformed solid solution.
+    Ensure that `read_hypothetical_solid_solution_saturations` raises a located `ParserError` if malformed.
 
     The error is located in the file, whichever solid solution is malformed.
 
@@ -391,7 +366,7 @@ def test_read_solid_solution_saturations_rejects_malformed_solid_solution(
     header_index = 1 + len(LEADING_LINES) + sum(len(block_lines) for block_lines in blocks[:position])
     section = solid_solutions_section(*LEADING_LINES, *(line for block_lines in blocks for line in block_lines))
     with pytest.raises(ParserError, match=re.escape(f"{message} at line {100 + header_index + 1}")):
-        _ = read_solid_solution_saturations(section)
+        _ = read_hypothetical_solid_solution_saturations(section)
 
 
 @pytest.mark.parametrize(
@@ -401,7 +376,7 @@ def test_read_solid_solution_saturations_rejects_malformed_solid_solution(
 )
 def test_read_solid_solution_saturations_rejects_short_row(row: int, message: str) -> None:
     """
-    Ensure that `read_solid_solution_saturations` raises a `ParserError` at the line of a row with too few values.
+    Ensure that `read_hypothetical_solid_solution_saturations` raises a `ParserError` for a short row.
 
     @param row     The index of the short row in the lines of the second solid solution
     @param message The expected error message, without its location
@@ -411,105 +386,7 @@ def test_read_solid_solution_saturations_rejects_short_row(row: int, message: st
     section = solid_solutions_section(*LEADING_LINES, *BIOTITE_LINES, *lines)
     line_number = 100 + 1 + len(LEADING_LINES) + len(BIOTITE_LINES) + row + 1
     with pytest.raises(ParserError, match=re.escape(f"{message} at line {line_number}")):
-        _ = read_solid_solution_saturations(section)
-
-
-## The header of a solid solution
-SUBHEADER = re.compile(r"^\s*--- (.*) ---\s*$")
-
-## A three-digit exponent written without the `E`, as `1pe11.4` writes it
-FORTRAN_EXPONENT = re.compile(r"(?<=\d)([-+]\d{3})$")
-
-## The headers of the sections that may follow the saturation states of hypothetical solid solutions
-FOLLOWING_HEADERS = {"Saturation States of Input Generic Ion Exchangers", "Generic Ion Exchangers", "Fugacities"}
-
-
-def as_float(field: str) -> float:
-    """
-    Read a value of an EQ3 output independently of the parser.
-
-    @param field The value as written
-
-    @return The value, or NaN if it overflowed
-    """
-    return float("nan") if "*" in field else float(FORTRAN_EXPONENT.sub(r"E\1", field))
-
-
-def rows_after(lines: list[str], suffix: str) -> list[str]:
-    """
-    Find the rows of the table whose column header ends with the given suffix.
-
-    @param lines  The lines of a solid solution
-    @param suffix The end of the column header
-
-    @return The rows of the table
-    """
-    start = next(i for i, line in enumerate(lines) if line.rstrip().endswith(suffix)) + 2
-    stop = next((i for i in range(start, len(lines)) if not lines[i].strip()), len(lines))
-    return lines[start:stop]
-
-
-def read_solid_solution_block(name: str, lines: list[str]) -> SolidSolutionSaturation:
-    """
-    Read a solid solution of an EQ3 output independently of the parser.
-
-    @param name  The name of the solid solution, from its header
-    @param lines The lines of the solid solution after its header
-
-    @return The solid solution
-    """
-    model = next(line.strip() for line in lines if line.strip())
-    saturations: list[tuple[str, list[float], SaturationState]] = []
-    for row in rows_after(lines, "State"):
-        tokens = row.split()
-        state = STATUSES.get(tokens[-1], SaturationState.UNDERSATURATED)
-        if tokens[-1] in STATUSES:
-            tokens = tokens[:-1]
-        saturations.append((" ".join(tokens[:-2]), [as_float(value) for value in tokens[-2:]], state))
-    (_, (log_qk, affinity), state), *member_saturations = saturations
-    members: list[EndMemberSaturation] = []
-    for row, (_, (member_qk, member_affinity), member_state) in zip(
-        rows_after(lines, "Log activity"), member_saturations, strict=True
-    ):
-        member, *values = row.rsplit(maxsplit=4)
-        x, log_x, log_lambda, log_activity = (as_float(value) for value in values)
-        members.append(
-            EndMemberSaturation(
-                name=member.strip(),
-                x=x,
-                log_x=log_x,
-                log_lambda=log_lambda,
-                log_activity=log_activity,
-                log_qk=member_qk,
-                affinity=member_affinity,
-                saturation_state=member_state,
-            )
-        )
-    return SolidSolutionSaturation(
-        name=name, model=model, log_qk=log_qk, affinity=affinity, end_members=members, saturation_state=state
-    )
-
-
-def read_solid_solutions_table(lines: list[str]) -> list[SolidSolutionSaturation] | None:
-    """
-    Read the saturation states of hypothetical solid solutions of an EQ3 output independently of the parser.
-
-    @param lines The lines of the output
-
-    @return The solid solutions, in the order printed, or `None` if the section is absent
-    """
-    header = header_text(SOLID_SOLUTIONS_HEADER).strip()
-    start = next((i for i, line in enumerate(lines) if line.strip() == header), None)
-    if start is None:
-        return None
-    stop = next(
-        i
-        for i in range(start + 1, len(lines))
-        if lines[i].startswith(" - - -") or ((m := SUBHEADER.match(lines[i])) and m[1] in FOLLOWING_HEADERS)
-    )
-    headers = [(i, m[1]) for i in range(start + 1, stop) if (m := SUBHEADER.match(lines[i]))]
-    ends = [i for i, _ in headers[1:]] + [stop]
-    return [read_solid_solution_block(name, lines[i + 1 : end]) for (i, name), end in zip(headers, ends, strict=True)]
+        _ = read_hypothetical_solid_solution_saturations(section)
 
 
 @pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
@@ -522,10 +399,27 @@ def test_parse_eq3_reads_hypothetical_solid_solutions(output: str) -> None:
     @param output The path of the output file, relative to `DATA_DIR`
     """
     for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
-        expected = read_solid_solutions_table(lines)
+        expected = read_solid_solutions_table(lines, SOLID_SOLUTIONS_HEADER)
         if expected is None:
             assert parsed.hypothetical_solid_solution_saturation_states is None
         else:
             assert_solid_solutions_match(
-                cast("list[SolidSolutionSaturation]", parsed.hypothetical_solid_solution_saturation_states), expected
+                cast("list[SolidSolutionProductPhase]", parsed.hypothetical_solid_solution_saturation_states), expected
             )
+
+
+@pytest.mark.parametrize("output", SUCCESSFUL_OUTPUTS)
+def test_parse_eq3_reads_solid_solution_saturation_states(output: str) -> None:
+    """
+    Ensure that `parse_eq3` reads the table of saturation states of solid solutions, and none if it is absent.
+
+    @param output The path of the output file, relative to `DATA_DIR`
+    """
+    header = SATURATION_HEADERS["solid_solution_saturation_states"]
+    for parsed, lines in zip(parse_outputs(output), problem_lines(read_lines(output)), strict=True):
+        expected = read_saturation_states_table(lines, header)
+        if expected is None:
+            assert parsed.solid_solution_saturation_states is None
+        else:
+            assert parsed.solid_solution_saturation_states is not None
+            assert_saturation_states_match(parsed.solid_solution_saturation_states, expected)

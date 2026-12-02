@@ -13,6 +13,7 @@ from eq36.parsers.parsers import (
     AqueousProperties,
     AqueousSpecies,
     Element,
+    EndMemberSaturation,
     Eq3Data,
     Header,
     IonicProperty,
@@ -22,6 +23,7 @@ from eq36.parsers.parsers import (
     RedoxReaction,
     SaturationState,
     Section,
+    SolidSolutionProductPhase,
     UnfixedReaction,
     VolumetricProperties,
     split_sections,
@@ -729,6 +731,7 @@ SATURATION_HEADERS = {
     "pure_solid_saturation_states": "Saturation States of Pure Solids",
     "pure_liquid_saturation_states": "Saturation States of Pure Liquids",
     "generic_ion_exchanger_saturation_states": "Saturation States of Generic Ion Exchangers",
+    "solid_solution_saturation_states": "Saturation States of Solid Solutions",
 }
 
 
@@ -827,3 +830,146 @@ def assert_unfixed_reactions_match(reactions: list[UnfixedReaction], expected: l
                 reaction.species,
                 field.name,
             )
+
+
+## The header of a solid solution
+SUBHEADER = re.compile(r"^\s*--- (.*) ---\s*$")
+
+
+## The headers of the sections that may follow a section of solid solutions, i.e. the saturation states of hypothetical
+## solid solutions of EQ3 or the solid solution product phases of EQ6
+FOLLOWING_HEADERS = {
+    "Saturation States of Input Generic Ion Exchangers",
+    "Generic Ion Exchangers",
+    "Generic Ion Exchange Phases",
+    "Fugacities",
+}
+
+
+def as_float(field: str) -> float:
+    """
+    Read a value of an EQ3 or EQ6 output independently of the parser.
+
+    @param field The value as written
+
+    @return The value, or NaN if it overflowed
+    """
+    return float("nan") if "*" in field else float(FORTRAN_EXPONENT.sub(r"E\1", field))
+
+
+def rows_after(lines: list[str], suffix: str) -> list[str]:
+    """
+    Find the rows of the table whose column header ends with the given suffix.
+
+    @param lines  The lines of a solid solution
+    @param suffix The end of the column header
+
+    @return The rows of the table
+    """
+    start = next(i for i, line in enumerate(lines) if line.rstrip().endswith(suffix)) + 2
+    stop = next((i for i in range(start, len(lines)) if not lines[i].strip()), len(lines))
+    return lines[start:stop]
+
+
+def read_solid_solution_block(name: str, lines: list[str]) -> SolidSolutionProductPhase:
+    """
+    Read a solid solution of an EQ3 or EQ6 output independently of the parser.
+
+    @param name  The name of the solid solution, from its header
+    @param lines The lines of the solid solution after its header
+
+    @return The solid solution
+    """
+    model = next(line.strip() for line in lines if line.strip())
+    saturations: list[tuple[str, list[float], SaturationState]] = []
+    for row in rows_after(lines, "State"):
+        tokens = row.split()
+        state = STATUSES.get(tokens[-1], SaturationState.UNDERSATURATED)
+        if tokens[-1] in STATUSES:
+            tokens = tokens[:-1]
+        saturations.append((" ".join(tokens[:-2]), [as_float(value) for value in tokens[-2:]], state))
+    (_, (log_qk, affinity), state), *member_saturations = saturations
+    members: list[EndMemberSaturation] = []
+    for row, (_, (member_qk, member_affinity), member_state) in zip(
+        rows_after(lines, "Log activity"), member_saturations, strict=True
+    ):
+        member, *values = row.rsplit(maxsplit=4)
+        x, log_x, log_lambda, log_activity = (as_float(value) for value in values)
+        members.append(
+            EndMemberSaturation(
+                name=member.strip(),
+                x=x,
+                log_x=log_x,
+                log_lambda=log_lambda,
+                log_activity=log_activity,
+                log_qk=member_qk,
+                affinity=member_affinity,
+                saturation_state=member_state,
+            )
+        )
+    return SolidSolutionProductPhase(
+        name=name, model=model, log_qk=log_qk, affinity=affinity, end_members=members, saturation_state=state
+    )
+
+
+def read_solid_solutions_table(lines: list[str], header: str) -> list[SolidSolutionProductPhase] | None:
+    """
+    Read a section of solid solutions of an EQ3 or EQ6 output independently of the parser.
+
+    The section ends at the next separator, or at the header of a section that may follow it.
+
+    @param lines  The lines of the output
+    @param header The text of the header of the section
+
+    @return The solid solutions, in the order printed, or `None` if the section is absent
+    """
+    text = header_text(header).strip()
+    start = next((i for i, line in enumerate(lines) if line.strip() == text), None)
+    if start is None:
+        return None
+    stop = next(
+        i
+        for i in range(start + 1, len(lines))
+        if lines[i].startswith(" - - -") or ((m := SUBHEADER.match(lines[i])) and m[1] in FOLLOWING_HEADERS)
+    )
+    headers = [(i, m[1]) for i in range(start + 1, stop) if (m := SUBHEADER.match(lines[i]))]
+    if not headers:
+        return []
+    ends = [i for i, _ in headers[1:]] + [stop]
+    return [read_solid_solution_block(name, lines[i + 1 : end]) for (i, name), end in zip(headers, ends, strict=True)]
+
+
+def assert_solid_solutions_match(
+    solid_solutions: list[SolidSolutionProductPhase], expected: list[SolidSolutionProductPhase]
+) -> None:
+    """
+    Assert that solid solutions match the expected solid solutions, in order, to a relative tolerance of `1e-12`.
+
+    NaN matches NaN.
+
+    @param solid_solutions The solid solutions
+    @param expected        The expected solid solutions
+    """
+
+    def summary(solution: SolidSolutionProductPhase) -> tuple[object, ...]:
+        members = [(member.name, member.saturation_state) for member in solution.end_members]
+        return (solution.name, solution.model, solution.saturation_state, members)
+
+    assert [summary(solution) for solution in solid_solutions] == [summary(solution) for solution in expected]
+    for solution, expected_solution in zip(solid_solutions, expected, strict=True):
+        for field in ("log_qk", "affinity"):
+            value = getattr(solution, field)
+            assert type(value) is float, (solution.name, field)
+            assert value == pytest.approx(getattr(expected_solution, field), rel=1e-12, nan_ok=True), (
+                solution.name,
+                field,
+            )
+        for member, expected_member in zip(solution.end_members, expected_solution.end_members, strict=True):
+            for field in ("x", "log_x", "log_lambda", "log_activity", "log_qk", "affinity"):
+                value = getattr(member, field)
+                assert type(value) is float, (solution.name, member.name, field)
+                assert value == pytest.approx(getattr(expected_member, field), rel=1e-12, nan_ok=True), (
+                    solution.name,
+                    member.name,
+                    field,
+                )
