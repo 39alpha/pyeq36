@@ -14,13 +14,14 @@ import msgspec
 from typing_extensions import NotRequired, ReadOnly, TypedDict, TypeVar
 
 from eq36.parsers.exceptions import ParserError
-from eq36.parsers.utils import FORTRAN_FLOAT_RE, NUMERIC_FALLBACK_RE
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
 CAPTURE_HEADER_PATTERN = re.compile(r"^\s*---\s*(.+)\s*---\s*$")
 SEPARATOR_PATTERN = re.compile(r"^(\s-)+$")
+FORTRAN_FLOAT_RE: re.Pattern[str] = re.compile(r"([-\+]?\d+(\.\d+)?)([-\+]\d+)")
+NUMERIC_FALLBACK_RE: re.Pattern[str] = re.compile(r"[0-9Ee\+\.-]+")
 
 
 def field_as_float(field: str, filename: str | Path | None, linenum: int | None) -> float:
