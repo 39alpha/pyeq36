@@ -156,6 +156,10 @@ take, details about how code units should be documented, etc...
   6. `@throws`, one per exception (or distinct cause of an exception)
   7. `@note` and `@warning`
   8. `@todo` at the user's direction
+- Doxygen ends the brief at the first full stop, so avoid abbreviations such as
+  "e.g.", "i.e." and "etc." in docstrings and `##` comments; rephrase instead.
+- Keep docstring lines in the source to 80 characters or fewer, except for the
+  one-line summary. This does not apply to the tests.
 - Private helpers are documented as fully as public functions.
 - Document the code as it is. If the code appears to be wrong, document its
   current behavior and flag the discrepancy rather than documenting the
