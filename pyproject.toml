@@ -131,6 +131,10 @@ include = ["src/eq36/**/*.py", "tests/**/*.py"]
 [tool.ruff.lint.isort]
 known-first-party = ["eq36"]
 
+[tool.ruff.lint.flake8-type-checking]
+exempt-modules = ["typing", "typing_extensions"]
+runtime-evaluated-base-classes = ["msgspec.Struct"]
+
 [tool.ruff.lint]
 extend-select = [
   "ANN",
