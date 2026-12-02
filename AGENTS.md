@@ -94,6 +94,13 @@ Run the test suite and report code coverage.
 just coverage
 ```
 
+Run tests and coverage reporting in parallel when possible
+```sh
+just -- test -n auto
+
+just -- coverage -n auto
+```
+
 Run only the Hypothesis (property-based) tests, optionally with a settings
 profile (`dev`, `default` or `thorough`; see `tests/conftest.py`).
 ```sh
