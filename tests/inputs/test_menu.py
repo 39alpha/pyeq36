@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from eq36.inputs.menu import render_eq3
-from tests.inputs.problems import J13WSF
+from tests.inputs.problems import BO3BUFS, CALNACL, J13WSF
 from tests.outputs.helpers import DATA_DIR
 
 if TYPE_CHECKING:
@@ -24,6 +24,8 @@ MENU_DIR = DATA_DIR / "menu"
 ## The EQ3NR models and the corpus files they reproduce, relative to `MENU_DIR`
 EQ3_GOLDEN = [
     pytest.param(J13WSF, "eq3nr/cmp/j13wsf.3i", id="j13wsf"),
+    pytest.param(CALNACL, "eq3nr/hmw/calnacl.3i", id="calnacl"),
+    pytest.param(BO3BUFS, "eq3nr/cmp/bo3bufs.3i", id="bo3bufs"),
 ]
 
 
