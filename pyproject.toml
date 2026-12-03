@@ -111,6 +111,7 @@ test = [
   "pytest",
   "pytest-mock",
   "pytest-xdist>=3.8.0",
+  "pyyaml",
 ]
 
 [tool.uv]

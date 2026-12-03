@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
-from dataclasses import dataclass
+import math
 from itertools import pairwise
-from typing import TYPE_CHECKING, TypeAlias, TypeVar, overload
+from typing import TypeAlias, TypeVar, overload
 
 import numpy as np
-import numpy.typing as npt
+from msgspec import Struct
+from msgspec.structs import force_setattr
 from numpy.polynomial.polynomial import polyval
-
-if TYPE_CHECKING:
-    from collections.abc import Sequence
 
 ## A numpy floating-point type
 FloatT = TypeVar("FloatT", bound=np.floating)
@@ -26,7 +23,7 @@ def _format_interval(interval: FloatRange) -> str:
     Format an interval for use in error messages.
 
     A finite bound is enclosed by a square bracket and an infinite bound by a
-    parenthesis, e.g. `[0.0, inf)`.
+    parenthesis, as in `[0.0, inf)`.
 
     @private
 
@@ -40,98 +37,69 @@ def _format_interval(interval: FloatRange) -> str:
     return f"{left_bracket}{left}, {right}{right_bracket}"
 
 
-@dataclass(init=False)
-class Polynomial:
+## The unbounded interval, `(-inf, inf)`, the default domain of a `Polynomial`
+INF_RANGE: FloatRange = (-float("inf"), float("inf"))
+
+
+class Polynomial(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     A polynomial restricted to a domain.
 
     The domain is a closed interval, `[x_min, x_max]`, whose bounds may be
     infinite. The polynomial cannot be evaluated outside of its domain, nor at
     an infinite value even if the domain is unbounded.
+
+    A polynomial is constructed from keyword arguments, and is immutable. The
+    bounds and coefficients may be numpy values, including a numpy array of
+    coefficients, but are stored as Python `float`s, with the coefficients in
+    a `tuple`. The domain defaults to `INF_RANGE`.
     """
 
     ## The bounds of the domain, `(x_min, x_max)`
-    _domain: FloatRange
+    domain: FloatRange = INF_RANGE
     ## The polynomial coefficients, in increasing order of degree
     coeffs: tuple[float, ...]
 
-    def __init__(
-        self,
-        domain: tuple[float | np.floating, float | np.floating] | None,
-        coeffs: Sequence[float | np.floating] | npt.NDArray[np.floating],
-    ) -> None:
+    def __post_init__(self) -> None:
         """
-        Construct a polynomial from its domain and coefficients.
+        Validate the domain and coefficients, and convert them to Python `float`s.
 
-        The bounds are stored as Python `float`s, and the coefficients as a
-        `tuple` of Python `float`s.
+        This runs when a polynomial is constructed or decoded.
 
-        @param domain The bounds of the domain, `(x_min, x_max)`, or `None` for
-                      an unbounded domain, `(-inf, inf)`
-        @param coeffs The polynomial coefficients, in increasing order of
-                      degree
+        @private
 
         @throws ValueError    if `coeffs` is empty
         @throws ValueError    if any coefficient is not finite
         @throws ValueError    if either bound of `domain` is NaN
         @throws ValueError    if the bounds of `domain` are not ordered, that
                               is if `x_min > x_max`
-        @throws TypeError     if a coefficient is an `int` too large to
-                              convert to a `float`
-        @throws OverflowError if a bound of `domain` is an `int` too large to
-                              convert to a `float`
+        @throws OverflowError if a bound or coefficient is an `int` too large
+                              to convert to a `float`
+
+        @note When decoding, msgspec raises a `ValueError` from this method as
+              a `msgspec.ValidationError`.
         """
-        if len(coeffs) == 0:
+        x_min, x_max = (float(bound) for bound in self.domain)
+        coeffs = tuple(float(c) for c in self.coeffs)
+
+        if not coeffs:
             msg = "polynomial has no coefficients"
             raise ValueError(msg)
-        if any(not np.isfinite(c) for c in coeffs):
+        if not all(math.isfinite(c) for c in coeffs):
             msg = "polynomial has a non-finite coefficient"
             raise ValueError(msg)
-
-        self._domain = (-float("inf"), float("inf"))
-        if domain is not None:
-            self.domain = (float(domain[0]), float(domain[1]))
-        self.coeffs = tuple(float(c) for c in coeffs)
-
-    @property
-    def domain(self) -> FloatRange:
-        """
-        Get the domain.
-
-        @return The bounds of the domain, `(x_min, x_max)`
-        """
-        return self._domain
-
-    @domain.setter
-    def domain(self, domain: tuple[float, float]) -> None:
-        """
-        Set the domain.
-
-        The bounds are stored as Python `float`s. The domain is left unchanged
-        if the bounds are invalid.
-
-        @param domain The bounds of the domain, `(x_min, x_max)`, which may be
-                      infinite
-
-        @throws ValueError if either bound is NaN
-        @throws ValueError if the bounds are not ordered, that is if
-                `x_min > x_max`
-        @throws TypeError  if either bound is an `int` too large to convert to
-                a `float`
-        """
-        x_min, x_max = domain
-
-        if np.isnan(x_min):
+        if math.isnan(x_min):
             msg = "x_min must be a number"
             raise ValueError(msg)
-        if np.isnan(x_max):
+        if math.isnan(x_max):
             msg = "x_max must be a number"
             raise ValueError(msg)
         if x_min > x_max:
             msg = "bounds on the independent variable are not properly ordered (x_min > x_max)"
             raise ValueError(msg)
 
-        self._domain = (float(x_min), float(x_max))
+        force_setattr(self, "domain", (x_min, x_max))
+        force_setattr(self, "coeffs", coeffs)
 
     def in_domain(self, x: float | np.floating) -> bool:
         """
@@ -145,9 +113,11 @@ class Polynomial:
         """
         return bool(np.isfinite(x) and self.domain[0] <= x <= self.domain[1])
 
+    ## Evaluate the polynomial at a numpy floating-point value, returning a value of the same type.
     @overload
     def __call__(self, x: FloatT) -> FloatT: ...
 
+    ## Evaluate the polynomial at a Python `float` or `int`, returning a `float`.
     @overload
     def __call__(self, x: float) -> float: ...
 
@@ -186,44 +156,50 @@ class Polynomial:
         return result
 
 
-@dataclass(init=False)
-class PiecewisePolynomial:
+class PiecewisePolynomial(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     A continuous piecewise polynomial.
 
-    The pieces are polynomials whose domains are contiguous, i.e. each piece's
-    domain ends where the next begins, and which agree where they meet.
+    The pieces are polynomials whose domains are contiguous, so that each
+    piece's domain ends where the next begins, and which agree where they meet.
+
+    A piecewise polynomial is constructed from keyword arguments, and is
+    immutable. The pieces may be given in any order, and are stored as a
+    `tuple` sorted by domain. Pieces with zero-width domains are allowed.
     """
 
     ## The pieces, sorted by domain
-    pieces: list[Polynomial]
+    pieces: tuple[Polynomial, ...]
 
-    def __init__(self, pieces: Sequence[Polynomial]) -> None:
+    def __post_init__(self) -> None:
         """
-        Construct a piecewise polynomial from its pieces.
+        Validate the pieces, and store them as a `tuple` sorted by domain.
 
-        The pieces are copied (with `deepcopy`) and sorted by domain, so they
-        may be given in any order. Pieces with zero-width domains are allowed.
+        This runs when a piecewise polynomial is constructed or decoded.
 
-        @param pieces The polynomial pieces
+        @private
 
         @throws ValueError if `pieces` is empty
         @throws ValueError if the upper bound of a piece's domain is not equal
-                to the lower bound of the next, i.e. if the domains have a gap
-                or overlap
+                to the lower bound of the next, that is if the domains have a
+                gap or overlap
         @throws ValueError if two consecutive pieces are not close
                 (`np.isclose`, with its default tolerances) at their common
                 bound
         @throws ValueError if a piece cannot be evaluated at a common bound
-                (see `Polynomial.__call__`), e.g. if the bound is infinite
+                (see `Polynomial.__call__`), for example if the bound is
+                infinite
+
+        @note When decoding, msgspec raises a `ValueError` from this method as
+              a `msgspec.ValidationError`.
         """
-        if not pieces:
+        if not self.pieces:
             msg = "no polynomial pieces provided"
             raise ValueError(msg)
 
-        self.pieces = sorted(deepcopy(pieces), key=lambda p: p.domain)
+        pieces = tuple(sorted(self.pieces, key=lambda p: p.domain))
 
-        for i, (left, right) in enumerate(pairwise(self.pieces)):
+        for i, (left, right) in enumerate(pairwise(pieces)):
             if left.domain[1] != right.domain[0]:
                 msg = f"polynomials {i} and {i + 1} do not share a boundary"
                 raise ValueError(msg)
@@ -232,6 +208,8 @@ class PiecewisePolynomial:
             if not np.isclose(y_left, y_right):
                 msg = f"polynomials {i} and {i + 1} do not agree at their boundary"
                 raise ValueError(msg)
+
+        force_setattr(self, "pieces", pieces)
 
     @property
     def domain(self) -> FloatRange:
@@ -256,9 +234,11 @@ class PiecewisePolynomial:
         """
         return any(piece.in_domain(x) for piece in self.pieces)
 
+    ## Evaluate the piecewise polynomial at a numpy floating-point value, returning a value of the same type.
     @overload
     def __call__(self, x: FloatT) -> FloatT: ...
 
+    ## Evaluate the piecewise polynomial at a Python `float` or `int`, returning a `float`.
     @overload
     def __call__(self, x: float) -> float: ...
 
@@ -291,3 +271,9 @@ class PiecewisePolynomial:
 
         msg = f"the provided value ({x}) is not in the domain {_format_interval(self.domain)}"
         raise ValueError(msg)
+
+
+__all__ = [
+    "PiecewisePolynomial",
+    "Polynomial",
+]

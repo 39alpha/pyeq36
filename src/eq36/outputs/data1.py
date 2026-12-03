@@ -653,15 +653,20 @@ class Data1:
         filename = Path(filename)
         try:
             data = read_data1(filename)
-            tp_curve = PiecewisePolynomial(
-                [
-                    Polynomial((data.min_temperature, data.max_temperature_range[0]), data.pressure_coefficients[:, 0]),
-                    *(
-                        Polynomial(tuple(data.max_temperature_range[i - 1 : i + 1]), data.pressure_coefficients[:, i])
-                        for i in range(1, len(data.max_temperature_range))
-                    ),
-                ]
+            pieces = (
+                Polynomial(
+                    domain=(data.min_temperature, data.max_temperature_range[0]),
+                    coeffs=tuple(data.pressure_coefficients[:, 0]),
+                ),
+                *(
+                    Polynomial(
+                        domain=tuple(data.max_temperature_range[i - 1 : i + 1]),
+                        coeffs=tuple(data.pressure_coefficients[:, i]),
+                    )
+                    for i in range(1, len(data.max_temperature_range))
+                ),
             )
+            tp_curve = PiecewisePolynomial(pieces=pieces)
             elements, element_names = _make_elements(data, filename)
             return cls(
                 filename=filename,

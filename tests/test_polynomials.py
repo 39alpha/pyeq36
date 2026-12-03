@@ -7,6 +7,7 @@ from fractions import Fraction
 from itertools import pairwise
 from typing import TYPE_CHECKING
 
+import msgspec
 import numpy as np
 import pytest
 from hypothesis import given
@@ -17,6 +18,7 @@ from eq36.polynomials import FloatRange, PiecewisePolynomial, Polynomial, _forma
 if TYPE_CHECKING:
     from collections.abc import Callable
     from random import Random
+    from types import ModuleType
 
     import numpy.typing as npt
 
@@ -31,12 +33,25 @@ def poly(domain: tuple[float, float] | None, *coeffs: float) -> Polynomial:
     """
     Construct a polynomial.
 
-    @param domain The bounds of the domain, or `None` for an unbounded domain
+    @param domain The bounds of the domain, or `None` for the default (unbounded) domain
     @param coeffs The polynomial coefficients, in increasing order of degree
 
     @return The polynomial
     """
-    return Polynomial(domain, coeffs)
+    if domain is None:
+        return Polynomial(coeffs=coeffs)
+    return Polynomial(domain=domain, coeffs=coeffs)
+
+
+def piecewise(*pieces: Polynomial) -> PiecewisePolynomial:
+    """
+    Construct a piecewise polynomial.
+
+    @param pieces The polynomial pieces
+
+    @return The piecewise polynomial
+    """
+    return PiecewisePolynomial(pieces=pieces)
 
 
 def interval(lower: float, upper: float) -> FloatRange:
@@ -100,7 +115,8 @@ def test_init_converts_numpy_bounds_to_float(ftype: type[np.floating]) -> None:
 
     @param ftype The numpy floating-point type of the bounds
     """
-    p = Polynomial((ftype(0.0), ftype(1.0)), (1.0,))
+    # pyrefly: ignore[bad-argument-type]
+    p = Polynomial(domain=(ftype(0.0), ftype(1.0)), coeffs=(1.0,))
     assert p.domain == (0.0, 1.0)
     assert all(type(bound) is float for bound in p.domain)
 
@@ -122,7 +138,8 @@ def test_init_converts_coefficients_to_float_tuple(coeffs: tuple[float, ...] | n
 
     @param coeffs The polynomial coefficients
     """
-    p = Polynomial(None, coeffs)
+    # pyrefly: ignore[bad-argument-type]
+    p = Polynomial(coeffs=coeffs)
     assert type(p.coeffs) is tuple
     assert all(type(c) is float for c in p.coeffs)
     assert p.coeffs == (1.0, 2.0, 3.0)
@@ -131,7 +148,8 @@ def test_init_converts_coefficients_to_float_tuple(coeffs: tuple[float, ...] | n
 def test_init_copies_coefficient_array() -> None:
     """Ensure that changing a numpy array of coefficients after construction does not affect the polynomial."""
     coeffs = np.array([1.0, 2.0, 3.0])
-    p = Polynomial(None, coeffs)
+    # pyrefly: ignore[bad-argument-type]
+    p = Polynomial(coeffs=coeffs)
     coeffs[0] = 99.0
     assert p.coeffs == (1.0, 2.0, 3.0)
 
@@ -161,29 +179,83 @@ def test_init_rejects_invalid_arguments(domain: tuple[float, float], coeffs: lis
         _ = poly(domain, *coeffs)
 
 
-def test_domain_setter_updates_domain() -> None:
-    """Ensure that setting the domain replaces it."""
+@pytest.mark.parametrize("field", ["domain", "coeffs"])
+def test_polynomial_is_frozen(field: str) -> None:
+    """
+    Ensure that the fields of a polynomial cannot be reassigned.
+
+    @param field The name of the field to reassign
+    """
     p = poly((0.0, 1.0), 1.0)
-    p.domain = (2.0, INF)
-    assert p.domain == (2.0, INF)
+    with pytest.raises(AttributeError):
+        setattr(p, field, getattr(p, field))
+
+
+def test_polynomial_is_hashable() -> None:
+    """Ensure that equal polynomials, however constructed, are equal and hash equally."""
+    p = poly((0.0, 1.0), 1.0, 2.0)
+    # pyrefly: ignore[bad-argument-type]
+    q = Polynomial(domain=(np.float32(0.0), np.float64(1.0)), coeffs=np.array([1, 2], dtype=np.float32))
+    assert p == q
+    assert hash(p) == hash(q)
+
+
+## The serialization formats that polynomials must round trip through (JSON cannot represent infinite bounds)
+FORMATS = [
+    pytest.param(msgspec.msgpack, id="msgpack"),
+    pytest.param(msgspec.yaml, id="yaml"),
+]
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize(
+    "domain",
+    [(0.0, 1.0), (-INF, 1.0), (0.0, INF), None],
+    ids=["finite", "unbounded-below", "unbounded-above", "default"],
+)
+def test_polynomial_round_trip(fmt: ModuleType, domain: tuple[float, float] | None) -> None:
+    """
+    Ensure that a polynomial, including one with an infinite bound, round trips through a serialization format.
+
+    @param fmt    The msgspec module of the serialization format
+    @param domain The bounds of the domain, or `None` for the default (unbounded) domain
+    """
+    p = poly(domain, 1.0, -2.0, 0.5)
+    decoded = fmt.decode(fmt.encode(p), type=Polynomial)
+    assert decoded == p
+    assert all(type(v) is float for v in (*decoded.domain, *decoded.coeffs))
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_piecewise_round_trip(fmt: ModuleType) -> None:
+    """
+    Ensure that a piecewise polynomial with unbounded outer pieces survives a round trip through a serialization format.
+
+    @param fmt The msgspec module of the serialization format
+    """
+    pp = piecewise(poly((-INF, 0.0), 1.0, -1.0), poly((0.0, 1.0), 1.0, -1.0, 0.5), poly((1.0, INF), 0.5))
+    assert fmt.decode(fmt.encode(pp), type=PiecewisePolynomial) == pp
 
 
 @pytest.mark.parametrize(
-    ("domain", "match"),
-    [((NAN, 1.0), "x_min"), ((0.0, NAN), "x_max"), ((2.0, 1.0), "not properly ordered")],
-    ids=["nan-min", "nan-max", "unordered"],
+    ("data", "match"),
+    [
+        ({"coeffs": []}, "no coefficients"),
+        ({"coeffs": [NAN]}, "non-finite coefficient"),
+        ({"domain": [NAN, 1.0], "coeffs": [1.0]}, "x_min must be a number"),
+        ({"domain": [1.0, 0.0], "coeffs": [1.0]}, "not properly ordered"),
+    ],
+    ids=["empty", "nan-coefficient", "nan-min", "unordered"],
 )
-def test_domain_setter_rejects_invalid_bounds(domain: tuple[float, float], match: str) -> None:
+def test_polynomial_decode_validates(data: dict[str, object], match: str) -> None:
     """
-    Ensure that setting invalid bounds raises a `ValueError` and leaves the domain unchanged.
+    Ensure that decoding an invalid polynomial raises a `msgspec.ValidationError`.
 
-    @param domain The invalid bounds
-    @param match  A pattern matching the expected error message
+    @param data  The encoded fields of the polynomial
+    @param match A pattern matching the expected error message
     """
-    p = poly((0.0, 1.0), 1.0)
-    with pytest.raises(ValueError, match=match):
-        p.domain = domain
-    assert p.domain == (0.0, 1.0)
+    with pytest.raises(msgspec.ValidationError, match=match):
+        _ = msgspec.msgpack.decode(msgspec.msgpack.encode(data), type=Polynomial)
 
 
 @pytest.mark.parametrize(
@@ -253,7 +325,7 @@ def test_call_evaluates_polynomial(coeffs: list[float], x: float, expected: floa
 EVALUATORS = [
     pytest.param(lambda: poly(None, 1.0, 2.0, 3.0), id="polynomial"),
     pytest.param(
-        lambda: PiecewisePolynomial([poly((-INF, 0.0), 1.0, 2.0, 3.0), poly((0.0, INF), 1.0, 2.0, 3.0)]),
+        lambda: piecewise(poly((-INF, 0.0), 1.0, 2.0, 3.0), poly((0.0, INF), 1.0, 2.0, 3.0)),
         id="piecewise",
     ),
 ]
@@ -361,34 +433,57 @@ def test_piecewise_init_rejects_invalid_pieces(pieces: list[Polynomial], match: 
     @param match  A pattern matching the expected error message
     """
     with pytest.raises(ValueError, match=match):
-        _ = PiecewisePolynomial(pieces)
+        _ = piecewise(*pieces)
 
 
 def test_piecewise_init_sorts_pieces() -> None:
     """Ensure that the pieces are sorted by domain."""
-    pp = PiecewisePolynomial([poly((2.0, 3.0), 3.0), poly((0.0, 1.0), 0.0, 1.0), poly((1.0, 2.0), -1.0, 2.0)])
+    pp = piecewise(poly((2.0, 3.0), 3.0), poly((0.0, 1.0), 0.0, 1.0), poly((1.0, 2.0), -1.0, 2.0))
     assert [piece.domain for piece in pp.pieces] == [(0.0, 1.0), (1.0, 2.0), (2.0, 3.0)]
 
 
-def test_piecewise_init_copies_pieces() -> None:
-    """Ensure that the pieces are copied, so that changing the originals does not affect the piecewise polynomial."""
+def test_piecewise_init_stores_pieces_as_tuple() -> None:
+    """Ensure that pieces given as a `list` are stored, sorted, as a `tuple`."""
     left, right = poly((0.0, 1.0), 1.0), poly((1.0, 2.0), 1.0)
-    pp = PiecewisePolynomial([left, right])
-    left.domain = (-2.0, -1.0)
-    right.domain = (5.0, 6.0)
-    assert [piece.domain for piece in pp.pieces] == [(0.0, 1.0), (1.0, 2.0)]
+    # pyrefly: ignore[bad-argument-type]
+    pp = PiecewisePolynomial(pieces=[right, left])
+    assert type(pp.pieces) is tuple
+    assert pp.pieces == (left, right)
+
+
+def test_piecewise_is_frozen_and_hashable() -> None:
+    """Ensure that the pieces cannot be reassigned, and that equal piecewise polynomials hash equally."""
+    left, right = poly((0.0, 1.0), 1.0), poly((1.0, 2.0), 1.0)
+    pp = piecewise(left, right)
+    with pytest.raises(AttributeError):
+        pp.pieces = (left,)  # pyrefly: ignore[read-only]
+    assert hash(pp) == hash(piecewise(right, left))
+
+
+def test_piecewise_decode_sorts_pieces() -> None:
+    """Ensure that decoding a piecewise polynomial sorts its pieces."""
+    left, right = poly((0.0, 1.0), 1.0), poly((1.0, 2.0), 1.0)
+    encoded = msgspec.msgpack.encode({"pieces": [right, left]})
+    assert msgspec.msgpack.decode(encoded, type=PiecewisePolynomial).pieces == (left, right)
+
+
+def test_piecewise_decode_validates() -> None:
+    """Ensure that decoding a discontinuous piecewise polynomial raises a `msgspec.ValidationError`."""
+    encoded = msgspec.msgpack.encode({"pieces": [poly((0.0, 1.0), 1.0), poly((1.0, 2.0), 2.0)]})
+    with pytest.raises(msgspec.ValidationError, match="do not agree"):
+        _ = msgspec.msgpack.decode(encoded, type=PiecewisePolynomial)
 
 
 def test_piecewise_init_accepts_zero_width_pieces() -> None:
     """Ensure that pieces with zero-width domains are accepted."""
-    pp = PiecewisePolynomial([poly((0.0, 1.0), 1.0), poly((1.0, 1.0), 1.0), poly((1.0, 2.0), 1.0)])
+    pp = piecewise(poly((0.0, 1.0), 1.0), poly((1.0, 1.0), 1.0), poly((1.0, 2.0), 1.0))
     assert pp.domain == (0.0, 2.0)
     assert pp(1.0) == 1.0
 
 
 def test_piecewise_init_accepts_unbounded_pieces() -> None:
     """Ensure that the outermost pieces may be unbounded."""
-    pp = PiecewisePolynomial([poly((0.0, INF), 0.0, 1.0), poly((-INF, 0.0), 0.0, -1.0)])
+    pp = piecewise(poly((0.0, INF), 0.0, 1.0), poly((-INF, 0.0), 0.0, -1.0))
     assert pp.domain == (-INF, INF)
     assert [pp(-2.0), pp(2.0)] == [2.0, 2.0]
 
@@ -404,25 +499,25 @@ def test_piecewise_in_domain(x: float, *, expected: bool) -> None:
     @param x        The value to check
     @param expected Whether `x` is in the domain
     """
-    pp = PiecewisePolynomial([poly((0.0, 1.0), 1.0), poly((1.0, 2.0), 1.0)])
+    pp = piecewise(poly((0.0, 1.0), 1.0), poly((1.0, 2.0), 1.0))
     assert pp.in_domain(x) is expected
 
 
 def test_piecewise_call_evaluates_containing_piece() -> None:
     """Ensure that calling a piecewise polynomial evaluates the piece whose domain contains the value."""
-    pp = PiecewisePolynomial([poly((0.0, 1.0), 0.0, 1.0), poly((1.0, 2.0), 2.0, -1.0)])
+    pp = piecewise(poly((0.0, 1.0), 0.0, 1.0), poly((1.0, 2.0), 2.0, -1.0))
     assert [pp(0.5), pp(1.5)] == [0.5, 0.5]
 
 
 def test_piecewise_call_uses_left_piece_at_boundary() -> None:
     """Ensure that the left piece is evaluated at a boundary shared by two pieces."""
-    pp = PiecewisePolynomial([poly((0.0, 1.0), 1.0), poly((1.0, 2.0), 1.0 + 1e-9)])
+    pp = piecewise(poly((0.0, 1.0), 1.0), poly((1.0, 2.0), 1.0 + 1e-9))
     assert pp(1.0) == 1.0
 
 
 def test_piecewise_call_rejects_value_outside_domain() -> None:
     """Ensure that calling a piecewise polynomial raises a `ValueError` for a value outside of its domain."""
-    pp = PiecewisePolynomial([poly((0.0, 1.0), 1.0), poly((1.0, 2.0), 1.0)])
+    pp = piecewise(poly((0.0, 1.0), 1.0), poly((1.0, 2.0), 1.0))
     with pytest.raises(ValueError, match=r"\(3.0\) is not in the domain \[0.0, 2.0\]"):
         _ = pp(3.0)
 
@@ -522,9 +617,11 @@ def test_piecewise_evaluates_piece_containing_point(
     breaks, pieces = case
     shuffled = list(pieces)
     rng.shuffle(shuffled)
-    pp = PiecewisePolynomial(shuffled)
+    pp = piecewise(*shuffled)
 
-    assert [piece.domain for piece in pp.pieces] == [piece.domain for piece in pieces]
+    assert pp.pieces == tuple(pieces)
+    for fmt in (msgspec.msgpack, msgspec.yaml):
+        assert fmt.decode(fmt.encode(pp), type=PiecewisePolynomial) == pp
     assert pp.domain == (breaks[0], breaks[-1])
     assert pp.in_domain(x) is (breaks[0] <= x <= breaks[-1])
     if pp.in_domain(x):
