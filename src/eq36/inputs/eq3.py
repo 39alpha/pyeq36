@@ -39,7 +39,7 @@ class BasisConstraint(Struct, frozen=True, kw_only=True):
     """A basis species and the constraint on it."""
 
     ## The basis species, `uspeci(n)`
-    species: Name
+    species: Name48
     ## The constraint on the species, `jflgi(n)`, `covali(n)` and `ucospi(n)`
     constraint: Constraint
 
@@ -97,7 +97,7 @@ class LogFO2(Struct, frozen=True, kw_only=True, tag=True):
     """Constrain the redox state with the log oxygen fugacity, `irdxc3 = 0`."""
 
     ## The log oxygen fugacity in log bars, `fo2lgi`
-    value: float
+    log_bars: float
 
 
 class MakeNonBasis(Struct, frozen=True, kw_only=True, tag=True):

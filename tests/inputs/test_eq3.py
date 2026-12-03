@@ -155,7 +155,7 @@ OPTIONS: list[tuple[type[msgspec.Struct], dict[str, object]]] = [
     (O2Line, {}),
     (Pe, {"value": 5.75}),
     (Eh, {"volts": 0.34}),
-    (LogFO2, {"value": -0.7}),
+    (LogFO2, {"log_bars": -0.7}),
     (Couple, {"species": "Fe+++"}),
     (Suppressed, {}),
     (MakeNonBasis, {}),
@@ -294,7 +294,7 @@ def test_option_is_keyword_only(cls: type[msgspec.Struct], values: dict[str, obj
         pytest.param(ElectricalBalance, [NoBalance(), BalanceOn(species="Cl-")], id="ElectricalBalance"),
         pytest.param(
             Redox,
-            [O2Line(), Pe(value=0.0), Eh(volts=0.0), LogFO2(value=0.0), Couple(species="Fe+++")],
+            [O2Line(), Pe(value=0.0), Eh(volts=0.0), LogFO2(log_bars=0.0), Couple(species="Fe+++")],
             id="Redox",
         ),
         pytest.param(Constraint, [basis.constraint for basis in BASIS_SPECIES], id="Constraint"),
@@ -304,8 +304,7 @@ def test_union_round_trip(union: object, options: list[msgspec.Struct]) -> None:
     """
     Check that each member of a union decodes from JSON as the union to its own class.
 
-    Members with the same fields, such as `Pe` and `LogFO2`, or with no fields, such as `Suppressed` and
-    `MakeNonBasis`, can only be told apart by their tags.
+    Members with no fields, such as `Suppressed` and `MakeNonBasis`, can only be told apart by their tags.
 
     @param union   The union
     @param options An example of each member of the union
