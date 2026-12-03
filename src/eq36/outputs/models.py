@@ -5,13 +5,13 @@ from __future__ import annotations
 from enum import Enum
 from typing import Generic
 
-import msgspec
+from msgspec import Struct
 from typing_extensions import TypeVar
 
-T = TypeVar("T", bound=msgspec.Struct)
+T = TypeVar("T", bound=Struct)
 
 
-class ReferenceCurve(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class ReferenceCurve(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The data file's reference curve pressure, and the system's deviation from it.
 
@@ -24,7 +24,7 @@ class ReferenceCurve(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tr
     pressure_difference: float
 
 
-class Conditions(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class Conditions(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The physical conditions of an EQ3 problem.
 
@@ -38,7 +38,7 @@ class Conditions(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     reference_curve: ReferenceCurve | None = None
 
 
-class Element(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class Element(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The concentration of an element (or other basis) in the aqueous solution.
 
@@ -54,14 +54,14 @@ class Element(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     molarity: float | None = None
 
 
-class OxygenFugacity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class OxygenFugacity(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The oxygen fugacity (in bars) of the aqueous solution and its base-10 logarithm."""
 
     fo2: float
     log_fo2: float
 
 
-class VolumetricProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class VolumetricProperties(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The properties of the aqueous solution that depend on its density.
 
@@ -80,7 +80,7 @@ class VolumetricProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defau
     molality_over_molarity: float
 
 
-class AqueousProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class AqueousProperties(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The bulk properties of the aqueous solution, such as the activity of water and the ionic strength.
 
@@ -113,7 +113,7 @@ class AqueousProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults
     volumetric_properties: VolumetricProperties | None = None
 
 
-class RedoxProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class RedoxProperties(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The pH and, if reported, other redox properties of the solution on a given pH scale.
 
@@ -128,7 +128,7 @@ class RedoxProperties(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=T
     Ah: float | None = None
 
 
-class Alkalinity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class Alkalinity(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     An alkalinity of the aqueous solution.
 
@@ -145,7 +145,7 @@ class Alkalinity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     mg_per_l_hco3: float | None = None
 
 
-class ElectricalBalanceTotals(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class ElectricalBalanceTotals(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The totals used to assess the electrical balance of the aqueous solution.
 
@@ -160,7 +160,7 @@ class ElectricalBalanceTotals(msgspec.Struct, frozen=True, kw_only=True, omit_de
     charge_imbalance: float
 
 
-class AqueousSpecies(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class AqueousSpecies(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The concentration and activity of an aqueous species."""
 
     name: str
@@ -170,7 +170,7 @@ class AqueousSpecies(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tr
     log_activity: float
 
 
-class IonicProperty(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class IonicProperty(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The mean ionic properties of a pair of oppositely charged species.
 
@@ -185,7 +185,7 @@ class IonicProperty(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
     gamma: float
 
 
-class RedoxReaction(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class RedoxReaction(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The redox state of the aqueous solution as implied by a redox couple.
 
@@ -201,7 +201,7 @@ class RedoxReaction(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
     Ah: float
 
 
-class UnfixedReaction(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class UnfixedReaction(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The saturation state of an aqueous reaction that is not fixed at equilibrium.
 
@@ -222,7 +222,7 @@ class SaturationState(str, Enum):
     SUPERSATURATED = "SSATD"
 
 
-class PhaseSaturation(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class PhaseSaturation(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The saturation state of a phase with respect to the aqueous solution.
 
@@ -261,7 +261,7 @@ class SolidSolutionProductPhase(PhaseSaturation, frozen=True, kw_only=True, omit
     end_members: list[EndMemberSaturation]
 
 
-class Fugacity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class Fugacity(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The fugacity of a gas species (in bars) and its base-10 logarithm."""
 
     name: str
@@ -269,7 +269,7 @@ class Fugacity(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     log_fugacity: float
 
 
-class Timepoint(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class Timepoint(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A point in time, expressed in various units."""
 
     seconds: float
@@ -279,7 +279,7 @@ class Timepoint(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     years: float
 
 
-class Eq6Conditions(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class Eq6Conditions(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The physical conditions of an EQ6 step.
 
@@ -295,7 +295,7 @@ class Eq6Conditions(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
     time: Timepoint | None = None
 
 
-class Reactant(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class Reactant(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The amount of a reactant remaining, and its change since the start of the run.
 
@@ -310,7 +310,7 @@ class Reactant(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     delta_mass: float
 
 
-class MorePreciseAqueousPhaseMasses(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class MorePreciseAqueousPhaseMasses(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The masses (in grams) of the aqueous solution's components, reported to more significant figures."""
 
     solvent_mass: float
@@ -318,7 +318,7 @@ class MorePreciseAqueousPhaseMasses(msgspec.Struct, frozen=True, kw_only=True, o
     solution_mass: float
 
 
-class AqueousSolutionChargeBalance(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class AqueousSolutionChargeBalance(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The charge balance of the aqueous solution.
 
@@ -338,7 +338,7 @@ class AqueousSolutionChargeBalance(msgspec.Struct, frozen=True, kw_only=True, om
     relative_charge_discrepancy: float
 
 
-class SimpleSolidPhase(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class SimpleSolidPhase(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     A simple solid phase, such as an end member or pure solid.
 
@@ -362,7 +362,7 @@ class SolidPhase(SimpleSolidPhase, frozen=True, kw_only=True, omit_defaults=True
     end_members: list[SimpleSolidPhase] | None = None
 
 
-class SolidMassBalance(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+class SolidMassBalance(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The mass and volume of solids created and destroyed.
 
@@ -377,7 +377,7 @@ class SolidMassBalance(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=
     volume_change: float
 
 
-class ReportedError(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
+class ReportedError(Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
     """
     An error reported by EQ3/6 in its output, in lieu of a step's results.
 
@@ -390,7 +390,7 @@ class ReportedError(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=Tru
     linenum: int
 
 
-class Eq3Step(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
+class Eq3Step(Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
     """
     The speciation of an aqueous solution computed in a single EQ3 step.
 
@@ -424,7 +424,7 @@ class Eq3Step(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag
     fugacities: list[Fugacity] | None = None
 
 
-class Eq6Step(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
+class Eq6Step(Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
     """
     The state of the system at a given reaction progress, computed in a single EQ6 step.
 
@@ -466,7 +466,7 @@ class Eq6Step(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True, tag
     fugacities: list[Fugacity] | None = None
 
 
-class Problem(msgspec.Struct, Generic[T], frozen=True, kw_only=True, omit_defaults=True):
+class Problem(Struct, Generic[T], frozen=True, kw_only=True, omit_defaults=True):
     """
     A single problem in an EQ3/6 output file.
 
@@ -476,7 +476,7 @@ class Problem(msgspec.Struct, Generic[T], frozen=True, kw_only=True, omit_defaul
     steps: list[T | ReportedError]
 
 
-class Output(msgspec.Struct, Generic[T], frozen=True, kw_only=True, omit_defaults=True):
+class Output(Struct, Generic[T], frozen=True, kw_only=True, omit_defaults=True):
     """A fully parsed EQ3/6 output file, consisting of one or more problems."""
 
     problems: list[Problem[T]]
