@@ -5,15 +5,20 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import dataclass
 from itertools import pairwise
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeAlias, TypeVar, overload
 
 import numpy as np
+import numpy.typing as npt
 from numpy.polynomial.polynomial import polyval
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from eq36.typing import Array1D, FloatRange
+## A numpy floating-point type
+FloatT = TypeVar("FloatT", bound=np.floating)
+
+## A closed interval `(lower, upper)`
+FloatRange: TypeAlias = tuple[float, float]
 
 
 def _format_interval(interval: FloatRange) -> str:
@@ -48,28 +53,33 @@ class Polynomial:
     ## The bounds of the domain, `(x_min, x_max)`
     _domain: FloatRange
     ## The polynomial coefficients, in increasing order of degree
-    coeffs: Array1D[np.float64]
+    coeffs: tuple[float, ...]
 
     def __init__(
         self,
         domain: tuple[float | np.floating, float | np.floating] | None,
-        coeffs: Array1D[np.float64],
+        coeffs: Sequence[float | np.floating] | npt.NDArray[np.floating],
     ) -> None:
         """
         Construct a polynomial from its domain and coefficients.
 
-        The coefficients are copied into a new `np.float64` array.
+        The bounds are stored as Python `float`s, and the coefficients as a
+        `tuple` of Python `float`s.
 
         @param domain The bounds of the domain, `(x_min, x_max)`, or `None` for
                       an unbounded domain, `(-inf, inf)`
         @param coeffs The polynomial coefficients, in increasing order of
                       degree
 
-        @throws ValueError if `coeffs` is empty
-        @throws ValueError if any coefficient is not finite
-        @throws ValueError if either bound of `domain` is NaN
-        @throws ValueError if the bounds of `domain` are not ordered, i.e.
-                `x_min > x_max`
+        @throws ValueError    if `coeffs` is empty
+        @throws ValueError    if any coefficient is not finite
+        @throws ValueError    if either bound of `domain` is NaN
+        @throws ValueError    if the bounds of `domain` are not ordered, that
+                              is if `x_min > x_max`
+        @throws TypeError     if a coefficient is an `int` too large to
+                              convert to a `float`
+        @throws OverflowError if a bound of `domain` is an `int` too large to
+                              convert to a `float`
         """
         if len(coeffs) == 0:
             msg = "polynomial has no coefficients"
@@ -78,9 +88,10 @@ class Polynomial:
             msg = "polynomial has a non-finite coefficient"
             raise ValueError(msg)
 
-        self._domain = (-np.float64(np.inf), np.float64(np.inf))
-        self.domain = domain if domain is not None else (-np.inf, np.inf)
-        self.coeffs = np.array(coeffs, dtype=np.float64)
+        self._domain = (-float("inf"), float("inf"))
+        if domain is not None:
+            self.domain = (float(domain[0]), float(domain[1]))
+        self.coeffs = tuple(float(c) for c in coeffs)
 
     @property
     def domain(self) -> FloatRange:
@@ -92,22 +103,23 @@ class Polynomial:
         return self._domain
 
     @domain.setter
-    def domain(self, domain: tuple[float | np.floating, float | np.floating]) -> None:
+    def domain(self, domain: tuple[float, float]) -> None:
         """
         Set the domain.
 
-        The domain is left unchanged if the bounds are invalid.
+        The bounds are stored as Python `float`s. The domain is left unchanged
+        if the bounds are invalid.
 
         @param domain The bounds of the domain, `(x_min, x_max)`, which may be
                       infinite
 
         @throws ValueError if either bound is NaN
-        @throws ValueError if the bounds are not ordered, i.e. `x_min > x_max`
+        @throws ValueError if the bounds are not ordered, that is if
+                `x_min > x_max`
+        @throws TypeError  if either bound is an `int` too large to convert to
+                a `float`
         """
         x_min, x_max = domain
-
-        x_min = np.float64(x_min)
-        x_max = np.float64(x_max)
 
         if np.isnan(x_min):
             msg = "x_min must be a number"
@@ -119,7 +131,7 @@ class Polynomial:
             msg = "bounds on the independent variable are not properly ordered (x_min > x_max)"
             raise ValueError(msg)
 
-        self._domain = (x_min, x_max)
+        self._domain = (float(x_min), float(x_max))
 
     def in_domain(self, x: float | np.floating) -> bool:
         """
@@ -128,30 +140,50 @@ class Polynomial:
         @param x The value to check
 
         @return Whether `x` is finite and lies in the (closed) domain
+
+        @throws TypeError if `x` is an `int` too large to convert to a `float`
         """
         return bool(np.isfinite(x) and self.domain[0] <= x <= self.domain[1])
 
-    def __call__(self, x: float | np.floating) -> np.float64:
+    @overload
+    def __call__(self, x: FloatT) -> FloatT: ...
+
+    @overload
+    def __call__(self, x: float) -> float: ...
+
+    def __call__(self, x: float | np.floating) -> float | np.floating:
         """
         Evaluate the polynomial at a point in its domain.
 
+        The polynomial is evaluated in `np.float64`, and the value is converted
+        to the type of `x` if `x` is a numpy floating-point type, or to a
+        Python `float` otherwise.
+
         @param x The point at which to evaluate the polynomial
 
-        @return The value of the polynomial at `x`
+        @return The value of the polynomial at `x`, of the same type as `x` if
+                `x` is a numpy floating-point type, and a `float` otherwise
 
         @throws ValueError if `x` is not in the domain (see `in_domain`)
-        @throws ValueError if the value is not finite, e.g. if it overflows
+        @throws ValueError if the value is not finite, for example if it
+                overflows, including when it is converted to the type of `x`
+        @throws TypeError  if `x` is an `int` too large to convert to a
+                `float`
+
+        @note A value of a type more precise than `np.float64`, such as
+              `np.longdouble`, is evaluated at `np.float64` precision.
         """
         if not self.in_domain(x):
             msg = f"the provided value ({x}) is not in the domain {_format_interval(self.domain)}"
             raise ValueError(msg)
 
-        value = np.float64(polyval(x, self.coeffs))
-        if not np.isfinite(value):
+        value = np.float64(polyval(np.float64(x), self.coeffs))
+        result = type(x)(value) if isinstance(x, np.floating) else float(value)
+        if not np.isfinite(result):
             msg = f"the polynomial did not evaluate to a finite number at {x}"
             raise ValueError(msg)
 
-        return value
+        return result
 
 
 @dataclass(init=False)
@@ -211,7 +243,7 @@ class PiecewisePolynomial:
         """
         return (self.pieces[0].domain[0], self.pieces[-1].domain[1])
 
-    def in_domain(self, x: float | np.float64) -> bool:
+    def in_domain(self, x: float | np.floating) -> bool:
         """
         Determine whether a value is in the piecewise polynomial's domain.
 
@@ -219,22 +251,39 @@ class PiecewisePolynomial:
 
         @return Whether `x` is in the domain of any piece (see
                 `Polynomial.in_domain`)
+
+        @throws TypeError if `x` is an `int` too large to convert to a `float`
         """
         return any(piece.in_domain(x) for piece in self.pieces)
 
-    def __call__(self, x: float | np.float64) -> np.float64:
+    @overload
+    def __call__(self, x: FloatT) -> FloatT: ...
+
+    @overload
+    def __call__(self, x: float) -> float: ...
+
+    def __call__(self, x: float | np.floating) -> float | np.floating:
         """
         Evaluate the piecewise polynomial at a point in its domain.
 
         The first piece whose domain contains `x` is evaluated, so at a bound
-        shared by two pieces the left piece is used.
+        shared by two pieces the left piece is used. The value has the type
+        described in `Polynomial.__call__`.
 
         @param x The point at which to evaluate the piecewise polynomial
 
-        @return The value of the piecewise polynomial at `x`
+        @return The value of the piecewise polynomial at `x`, of the same type
+                as `x` if `x` is a numpy floating-point type, and a `float`
+                otherwise
 
         @throws ValueError if `x` is not in the domain (see `in_domain`)
-        @throws ValueError if the value is not finite, e.g. if it overflows
+        @throws ValueError if the value is not finite (see
+                `Polynomial.__call__`)
+        @throws TypeError  if `x` is an `int` too large to convert to a
+                `float`
+
+        @note A value of a type more precise than `np.float64`, such as
+              `np.longdouble`, is evaluated at `np.float64` precision.
         """
         for piece in self.pieces:
             if piece.in_domain(x):

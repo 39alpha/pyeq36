@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`eq36.libpyeq36`** renamed to `eq36.lib`.
 - **`eq36.data1`** moved to `eq36.outputs.data1`, with `Data1` also exported
   from `eq36.outputs`.
+- **`FloatRange`** moved from `eq36.typing` to `eq36.polynomials`, and is now a
+  `tuple[float, float]` rather than a pair of `np.float64`s.
 - **`typing_extensions`** minimum version raised from 4.6 to 4.12.
 - **`eqpt`, `eq3nr`, `eq6` and their shims** reject filenames that the Windows
   ANSI code page cannot represent, rather than letting Windows silently

@@ -197,7 +197,7 @@ def test_tp_curve_has_pressure_polynomial_per_range(parsed: Data1, d1f: D1F) -> 
     @param d1f    The reference values
     """
     assert parsed.tp_curve is not None
-    actual = [piece.coeffs.tolist() for piece in parsed.tp_curve.pieces]
+    actual = [list(piece.coeffs) for piece in parsed.tp_curve.pieces]
     expected = [c + [0.0] * (len(actual[0]) - len(c)) for c in d1f.pressure_coefficients]
     assert actual == [pytest.approx(c, rel=REL_10SF) for c in expected]
 

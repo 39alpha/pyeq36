@@ -12,12 +12,13 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from eq36.polynomials import PiecewisePolynomial, Polynomial, _format_interval
+from eq36.polynomials import FloatRange, PiecewisePolynomial, Polynomial, _format_interval
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from random import Random
 
-    from eq36.typing import FloatRange
+    import numpy.typing as npt
 
 ## Positive infinity
 INF = float("inf")
@@ -35,7 +36,7 @@ def poly(domain: tuple[float, float] | None, *coeffs: float) -> Polynomial:
 
     @return The polynomial
     """
-    return Polynomial(domain, np.array(coeffs, dtype=np.float64))
+    return Polynomial(domain, coeffs)
 
 
 def interval(lower: float, upper: float) -> FloatRange:
@@ -47,7 +48,7 @@ def interval(lower: float, upper: float) -> FloatRange:
 
     @return The interval
     """
-    return (np.float64(lower), np.float64(upper))
+    return (lower, upper)
 
 
 @pytest.mark.parametrize(
@@ -89,16 +90,50 @@ def test_init_sets_domain(domain: tuple[float, float] | None, expected: tuple[fl
     """
     p = poly(domain, 1.0)
     assert p.domain == expected
-    assert all(isinstance(bound, np.float64) for bound in p.domain)
+    assert all(type(bound) is float for bound in p.domain)
 
 
-def test_init_copies_coefficients() -> None:
-    """Ensure that the coefficients are copied into a new `np.float64` array."""
-    coeffs = np.array([1, 2, 3])
+@pytest.mark.parametrize("ftype", [np.float64, np.float32, np.longdouble])
+def test_init_converts_numpy_bounds_to_float(ftype: type[np.floating]) -> None:
+    """
+    Ensure that numpy bounds are accepted and stored as Python `float`s.
+
+    @param ftype The numpy floating-point type of the bounds
+    """
+    p = Polynomial((ftype(0.0), ftype(1.0)), (1.0,))
+    assert p.domain == (0.0, 1.0)
+    assert all(type(bound) is float for bound in p.domain)
+
+
+@pytest.mark.parametrize(
+    "coeffs",
+    [
+        (1.0, 2.0, 3.0),
+        (1, 2, 3),
+        (np.float64(1.0), np.float64(2.0), np.float64(3.0)),
+        np.array([1.0, 2.0, 3.0], dtype=np.float64),
+        np.array([1.0, 2.0, 3.0], dtype=np.float32),
+    ],
+    ids=["floats", "ints", "float64s", "float64-array", "float32-array"],
+)
+def test_init_converts_coefficients_to_float_tuple(coeffs: tuple[float, ...] | npt.NDArray[np.floating]) -> None:
+    """
+    Ensure that the coefficients, including numpy scalars and arrays, are stored as a `tuple` of Python `float`s.
+
+    @param coeffs The polynomial coefficients
+    """
     p = Polynomial(None, coeffs)
-    coeffs[0] = 99
-    assert p.coeffs.dtype == np.float64
-    assert p.coeffs.tolist() == [1.0, 2.0, 3.0]
+    assert type(p.coeffs) is tuple
+    assert all(type(c) is float for c in p.coeffs)
+    assert p.coeffs == (1.0, 2.0, 3.0)
+
+
+def test_init_copies_coefficient_array() -> None:
+    """Ensure that changing a numpy array of coefficients after construction does not affect the polynomial."""
+    coeffs = np.array([1.0, 2.0, 3.0])
+    p = Polynomial(None, coeffs)
+    coeffs[0] = 99.0
+    assert p.coeffs == (1.0, 2.0, 3.0)
 
 
 @pytest.mark.parametrize(
@@ -210,8 +245,48 @@ def test_call_evaluates_polynomial(coeffs: list[float], x: float, expected: floa
     @param expected The expected value
     """
     value = poly(None, *coeffs)(x)
-    assert isinstance(value, np.float64)
+    assert type(value) is float
     assert value == expected
+
+
+## Constructors of a `Polynomial` and a two-piece `PiecewisePolynomial`, both of which evaluate 1 + 2x + 3x**2
+EVALUATORS = [
+    pytest.param(lambda: poly(None, 1.0, 2.0, 3.0), id="polynomial"),
+    pytest.param(
+        lambda: PiecewisePolynomial([poly((-INF, 0.0), 1.0, 2.0, 3.0), poly((0.0, INF), 1.0, 2.0, 3.0)]),
+        id="piecewise",
+    ),
+]
+
+
+@pytest.mark.parametrize("make", EVALUATORS)
+@pytest.mark.parametrize(
+    ("x", "expected_type"),
+    [
+        (2.0, float),
+        (2, float),
+        (np.float64(2.0), np.float64),
+        (np.float32(2.0), np.float32),
+        (np.float16(2.0), np.float16),
+        (np.longdouble(2.0), np.longdouble),
+    ],
+    ids=["float", "int", "float64", "float32", "float16", "longdouble"],
+)
+def test_call_preserves_floating_type(
+    make: Callable[[], Polynomial | PiecewisePolynomial],
+    x: float | np.floating,
+    expected_type: type,
+) -> None:
+    """
+    Ensure that calling a polynomial returns the type of a numpy floating-point argument, and a `float` otherwise.
+
+    @param make          Construct the polynomial or piecewise polynomial to evaluate
+    @param x             The point at which to evaluate it
+    @param expected_type The expected type of the value
+    """
+    value = make()(x)
+    assert type(value) is expected_type
+    assert value == 17.0
 
 
 def test_call_does_not_overflow_integers() -> None:
@@ -246,10 +321,22 @@ def test_call_rejects_value_outside_domain(domain: tuple[float, float] | None, x
         _ = poly(domain, 1.0)(x)
 
 
-def test_call_rejects_non_finite_value() -> None:
-    """Ensure that calling a polynomial raises a `ValueError` if its value overflows."""
+@pytest.mark.parametrize(
+    "x",
+    [1e200, np.float64(1e200), np.float32(1e20)],
+    ids=["float", "float64", "float32-narrowing"],
+)
+def test_call_rejects_non_finite_value(x: float | np.floating) -> None:
+    """
+    Ensure that calling a polynomial warns and raises a `ValueError` if its value overflows.
+
+    For `np.float32(1e20)`, the value (1e40) is finite as an `np.float64` but
+    overflows when converted back to `np.float32`.
+
+    @param x The point at which to evaluate the polynomial
+    """
     with pytest.raises(ValueError, match="did not evaluate to a finite number"), pytest.warns(RuntimeWarning):
-        _ = poly(None, 0.0, 0.0, 1.0)(1e200)
+        _ = poly(None, 0.0, 0.0, 1.0)(x)
 
 
 @pytest.mark.parametrize(
@@ -287,10 +374,9 @@ def test_piecewise_init_copies_pieces() -> None:
     """Ensure that the pieces are copied, so that changing the originals does not affect the piecewise polynomial."""
     left, right = poly((0.0, 1.0), 1.0), poly((1.0, 2.0), 1.0)
     pp = PiecewisePolynomial([left, right])
-    left.coeffs[0] = 99.0
+    left.domain = (-2.0, -1.0)
     right.domain = (5.0, 6.0)
-    assert pp.pieces[0].coeffs.tolist() == [1.0]
-    assert pp.pieces[1].domain == (1.0, 2.0)
+    assert [piece.domain for piece in pp.pieces] == [(0.0, 1.0), (1.0, 2.0)]
 
 
 def test_piecewise_init_accepts_zero_width_pieces() -> None:
@@ -359,6 +445,21 @@ def test_call_matches_exact_evaluation(coeffs: list[float], x: float) -> None:
     scale = sum(abs(c) * abs(x) ** k for k, c in enumerate(coeffs))
     expected = float(sum(Fraction(c) * Fraction(x) ** k for k, c in enumerate(coeffs)))
     assert float(poly(None, *coeffs)(x)) == pytest.approx(expected, rel=0.0, abs=1e-12 * (1.0 + scale))
+
+
+@given(COEFFICIENTS, POINTS)
+def test_call_agrees_for_float_and_float64(coeffs: list[float], x: float) -> None:
+    """
+    Ensure that calling a polynomial at a `float` or the equal `np.float64` gives the same value, as the matching type.
+
+    @param coeffs The polynomial coefficients
+    @param x      The point at which to evaluate the polynomial
+    """
+    p = poly(None, *coeffs)
+    value, value64 = p(x), p(np.float64(x))
+    assert type(value) is float
+    assert type(value64) is np.float64
+    assert value == value64
 
 
 @given(st.tuples(POINTS, POINTS).map(sorted), POINTS)
