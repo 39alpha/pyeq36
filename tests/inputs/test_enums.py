@@ -30,7 +30,6 @@ from eq36.inputs.enums import (
     Eq6DebugOptions,
     Eq6ModelOptions,
     ExchangeModel,
-    InputFormat,
     IonPairKind,
     KineticMode,
     LogKUnits,
@@ -113,7 +112,6 @@ INT_ENUMS: list[tuple[type[IntEnum], dict[str, int]]] = [
 
 ## The string-valued enums and the names and file strings of their members
 STR_ENUMS: list[tuple[type[Enum], dict[str, str]]] = [
-    (InputFormat, {"MENU": "D", "COMPACT": "W"}),
     (ExchangeModel, {"VANSELOW": "Vanselow", "GAPON": "Gapon"}),
     (LogKUnits, {"LOG_K": "LogK/eq", "KCAL": "kcal/eq", "KJ": "kJ/eq"}),
     (EnthalpyUnits, {"KCAL": "kcal/eq", "KJ": "kJ/eq"}),

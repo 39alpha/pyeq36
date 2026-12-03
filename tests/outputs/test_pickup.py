@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 import msgspec
 import pytest
 
-from eq36.inputs.enums import InputFormat
+from eq36.format import InputFormat
 from eq36.outputs.exceptions import ParserError
 from eq36.outputs.pickup import RawBottomHalf
 from tests.outputs.helpers import DATA_DIR

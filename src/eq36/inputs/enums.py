@@ -366,15 +366,6 @@ class ExchangeModel(str, Enum):
     GAPON = "Gapon"
 
 
-class InputFormat(str, Enum):
-    """The format of an input or PICKUP file."""
-
-    ## Menu ("D") format
-    MENU = "D"
-    ## Compact ("W") format
-    COMPACT = "W"
-
-
 class LogKUnits(str, Enum):
     """The units of an ion exchange reaction's log K, `uxkgex`."""
 
@@ -535,7 +526,6 @@ __all__ = [
     "Eq6DebugOptions",
     "Eq6ModelOptions",
     "ExchangeModel",
-    "InputFormat",
     "IonPairKind",
     "KineticMode",
     "LogKUnits",

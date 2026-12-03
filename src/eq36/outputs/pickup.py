@@ -6,7 +6,7 @@ from pathlib import Path
 from msgspec import Struct
 from typing_extensions import Self
 
-from eq36.inputs.enums import InputFormat
+from eq36.format import InputFormat
 from eq36.outputs.exceptions import ParserError
 
 ## The comment that starts each bottom half in a PICKUP file, by format

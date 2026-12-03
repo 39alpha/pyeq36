@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from eq36.format import InputFormat
 from eq36.inputs import dump_eq3, dumps_eq3
-from eq36.inputs.enums import InputFormat
 from eq36.inputs.menu import render_eq3
 from tests.inputs.problems import J13WSF
 from tests.outputs.helpers import DATA_DIR

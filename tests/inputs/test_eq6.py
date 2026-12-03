@@ -13,12 +13,12 @@ from typing import TYPE_CHECKING
 import msgspec
 import pytest
 
+from eq36.format import InputFormat
 from eq36.inputs.common import ConstantPressure, DataFileCurve, SteamSaturationCurve
 from eq36.inputs.enums import (
     DebugGeneral,
     Eq6DebugOptions,
     Eq6ModelOptions,
-    InputFormat,
     KineticMode,
     PhysicalSystem,
     PrintOptions,

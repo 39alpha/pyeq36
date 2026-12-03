@@ -8,8 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-import eq36.inputs.menu
-from eq36.inputs.enums import InputFormat
+from eq36.format import InputFormat
 
 if TYPE_CHECKING:
     from _typeshed import SupportsWrite
@@ -30,7 +29,9 @@ def dumps_eq3(eq3: Eq3Input, fmt: InputFormat = InputFormat.MENU) -> str:
             yet supported
     """
     if fmt == InputFormat.MENU:
-        return eq36.inputs.menu.render_eq3(eq3)
+        from eq36.inputs.menu import render_eq3
+
+        return render_eq3(eq3)
 
     raise NotImplementedError(fmt)
 
