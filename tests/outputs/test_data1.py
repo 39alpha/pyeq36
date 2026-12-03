@@ -1,8 +1,8 @@
 """
 Test the parsed data1 file representation `eq36.outputs.data1.Data1`.
 
-`Data1.from_file` is tested against a small, hand-built `Data` payload rather
-than a data1 file by replacing `eq36.outputs.data1.read_data1`.
+`read_data1` is tested against a small, hand-built `Data` payload rather
+than a data1 file by replacing `eq36.outputs.data1.read_raw_data1`.
 """
 
 from __future__ import annotations
@@ -15,7 +15,17 @@ import pytest
 
 from eq36.lib import Data, Data1Error
 from eq36.outputs import data1
-from eq36.outputs.data1 import AqueousSpecies, BasisSpecies, Data1, Gas, Liquid, Mineral, SolidSolution, Species
+from eq36.outputs.data1 import (
+    AqueousSpecies,
+    BasisSpecies,
+    Data1,
+    Gas,
+    Liquid,
+    Mineral,
+    SolidSolution,
+    Species,
+    read_data1,
+)
 from eq36.polynomials import PiecewisePolynomial, Polynomial
 
 if TYPE_CHECKING:
@@ -52,13 +62,13 @@ OTHER_WEIGHTS = [
 @pytest.fixture
 def payload(mocker: MockerFixture) -> Data:
     """
-    Construct a small `Data` payload and make `eq36.outputs.data1.read_data1` return it.
+    Construct a small `Data` payload and make `eq36.outputs.data1.read_raw_data1` return it.
 
     The payload contains the basis (and aqueous) species `H+`, the minerals
     `Calcite`, `EM1` and `EM2`, the liquid `H2O(l)`, the gas `CO2(g)` and the
     solid solution `SOLID1`, whose end members are `EM1` and `EM2`. As in a
     real data1 file, the end members are also pure minerals. Tests may modify
-    the payload before calling `Data1.from_file`.
+    the payload before calling `read_data1`.
 
     @param mocker The pytest-mock mocker fixture
 
@@ -96,21 +106,21 @@ def payload(mocker: MockerFixture) -> Data:
         first_solid_solution_index=np.int32(7),
         last_solid_solution_index=np.int32(8),
     )
-    _ = mocker.patch.object(data1, "read_data1", return_value=data)
+    _ = mocker.patch.object(data1, "read_raw_data1", return_value=data)
     return data
 
 
 @pytest.fixture
 def parsed(payload: Data) -> Data1:
     """
-    Parse the unmodified `payload` with `Data1.from_file`.
+    Parse the unmodified `payload` with `read_data1`.
 
-    @param payload The payload returned by the mocked `read_data1`
+    @param payload The payload returned by the mocked `read_raw_data1`
 
     @return The parsed data
     """
     _ = payload
-    return Data1.from_file("fake.d1")
+    return read_data1("fake.d1")
 
 
 def basis_species(*species: BasisSpecies) -> Data1:
@@ -171,9 +181,9 @@ def test_get_basis_species_rejects_multiple_matches() -> None:
         _ = basis_species(H_PLUS, H2_PLUS).get_basis_species("H")
 
 
-def test_from_file_reads_metadata(parsed: Data1) -> None:
+def test_read_data1_reads_metadata(parsed: Data1) -> None:
     """
-    Ensure that `from_file` records the elements as `float`s in file order, and constructs the T-P curve.
+    Ensure that `read_data1` records the elements as `float`s in file order, and constructs the T-P curve.
 
     @param parsed The parsed data
     """
@@ -184,9 +194,9 @@ def test_from_file_reads_metadata(parsed: Data1) -> None:
     assert [piece.coeffs for piece in parsed.tp_curve.pieces] == [(1.0,), (1.0,)]
 
 
-def test_from_file_reads_basis_species(parsed: Data1) -> None:
+def test_read_data1_reads_basis_species(parsed: Data1) -> None:
     """
-    Ensure that `from_file` constructs the basis species.
+    Ensure that `read_data1` constructs the basis species.
 
     @param parsed The parsed data
     """
@@ -211,9 +221,9 @@ def test_from_file_reads_basis_species(parsed: Data1) -> None:
         ("gases", Gas(name="CO2(g)", molar_mass=np.float64(44.01))),
     ],
 )
-def test_from_file_reads_species(parsed: Data1, category: str, expected: Species | list[Species]) -> None:
+def test_read_data1_reads_species(parsed: Data1, category: str, expected: Species | list[Species]) -> None:
     """
-    Ensure that `from_file` constructs the species of each category.
+    Ensure that `read_data1` constructs the species of each category.
 
     @param parsed   The parsed data
     @param category The name of the attribute holding the category
@@ -225,9 +235,9 @@ def test_from_file_reads_species(parsed: Data1, category: str, expected: Species
     assert all(type(s.molar_mass) is float for s in actual)
 
 
-def test_from_file_reads_solid_solutions(parsed: Data1) -> None:
+def test_read_data1_reads_solid_solutions(parsed: Data1) -> None:
     """
-    Ensure that `from_file` constructs each solid solution from all of its end members, with `float` molar masses.
+    Ensure that `read_data1` constructs each solid solution from all of its end members, with `float` molar masses.
 
     @param parsed The parsed data
     """
@@ -242,7 +252,7 @@ def test_from_file_reads_solid_solutions(parsed: Data1) -> None:
         ("gases", "first_gas_index", "last_gas_index", "last_liquid_index"),
     ],
 )
-def test_from_file_returns_no_species_for_zero_range(
+def test_read_data1_returns_no_species_for_zero_range(
     payload: Data,
     category: str,
     start: str,
@@ -250,13 +260,13 @@ def test_from_file_returns_no_species_for_zero_range(
     previous_stop: str,
 ) -> None:
     """
-    Ensure that `from_file` constructs no species for a category whose range starts at zero.
+    Ensure that `read_data1` constructs no species for a category whose range starts at zero.
 
     For a data file with no species in the category, `EQLIB/indata` sets the
     start of its range to zero and leaves the end at the end of the preceding
     range.
 
-    @param payload       The payload returned by the mocked `read_data1`
+    @param payload       The payload returned by the mocked `read_raw_data1`
     @param category      The name of the attribute holding the category
     @param start         The name of the payload field holding the start of the range
     @param stop          The name of the payload field holding the end of the range
@@ -264,18 +274,18 @@ def test_from_file_returns_no_species_for_zero_range(
     """
     setattr(payload, start, np.int32(0))
     setattr(payload, stop, getattr(payload, previous_stop))
-    assert getattr(Data1.from_file("fake.d1"), category) == ()
+    assert getattr(read_data1("fake.d1"), category) == ()
 
 
-def test_from_file_returns_no_solid_solutions_for_zero_range(payload: Data) -> None:
+def test_read_data1_returns_no_solid_solutions_for_zero_range(payload: Data) -> None:
     """
-    Ensure that `from_file` constructs no solid solutions for a data file with neither gases nor solid solutions.
+    Ensure that `read_data1` constructs no solid solutions for a data file with neither gases nor solid solutions.
 
     For such a file, `EQLIB/indata` sets the start of the gas range to zero and
     both ends of the solid-solution range to zero. The payload is truncated
     after `H2O(l)` and its ranges set accordingly.
 
-    @param payload The payload returned by the mocked `read_data1`
+    @param payload The payload returned by the mocked `read_raw_data1`
     """
     num_species = int(payload.last_liquid_index)
     payload.species_names = payload.species_names[:num_species]
@@ -287,17 +297,17 @@ def test_from_file_returns_no_solid_solutions_for_zero_range(payload: Data) -> N
     payload.last_gas_index = payload.last_liquid_index
     payload.first_solid_solution_index = np.int32(0)
     payload.last_solid_solution_index = np.int32(0)
-    assert Data1.from_file("fake.d1").solid_solutions == ()
+    assert read_data1("fake.d1").solid_solutions == ()
 
 
-def test_from_file_reads_only_basis_species(payload: Data) -> None:
+def test_read_data1_reads_only_basis_species(payload: Data) -> None:
     """
-    Ensure that `from_file` reads the basis species of a data file in which every species is a basis species.
+    Ensure that `read_data1` reads the basis species of a data file in which every species is a basis species.
 
     The payload is truncated after `H+`, and the ranges of the minerals, liquids,
     gases and solid solutions set to start at zero.
 
-    @param payload The payload returned by the mocked `read_data1`
+    @param payload The payload returned by the mocked `read_raw_data1`
     """
     payload.species_names = payload.species_names[:1]
     payload.species_molar_weights = payload.species_molar_weights[:1]
@@ -308,22 +318,22 @@ def test_from_file_reads_only_basis_species(payload: Data) -> None:
     for category in ("mineral", "liquid", "gas", "solid_solution"):
         setattr(payload, f"first_{category}_index", np.int32(0))
     payload.last_solid_solution_index = np.int32(0)
-    parsed = Data1.from_file("fake.d1")
+    parsed = read_data1("fake.d1")
     assert [s.name for s in parsed.basis_species] == ["H+"]
     assert parsed.basis_species[0].composition == (("H", 2), ("O", 1))
     assert parsed.minerals == parsed.liquids == parsed.gases == ()
     assert parsed.solid_solutions == ()
 
 
-def test_from_file_preserves_nonzero_basis_species_volume(payload: Data) -> None:
+def test_read_data1_preserves_nonzero_basis_species_volume(payload: Data) -> None:
     """
-    Ensure that `from_file` preserves a nonzero basis-species volume.
+    Ensure that `read_data1` preserves a nonzero basis-species volume.
 
-    @param payload The payload returned by the mocked `read_data1`
+    @param payload The payload returned by the mocked `read_raw_data1`
     """
     volume = np.float64(1.5)
     payload.volumes = np.array([volume, *[0.0] * len(OTHER_NAMES)])
-    parsed_volume = Data1.from_file("fake.d1").basis_species[0].volume
+    parsed_volume = read_data1("fake.d1").basis_species[0].volume
     assert parsed_volume == volume
     assert type(parsed_volume) is float
 
@@ -337,16 +347,16 @@ def test_from_file_preserves_nonzero_basis_species_volume(payload: Data) -> None
     ],
     ids=["null-only", "null-first", "null-last"],
 )
-def test_from_file_skips_null_element(
+def test_read_data1_skips_null_element(
     payload: Data,
     composition_element_indices: list[int],
     composition_counts: list[float],
     expected: tuple[tuple[str, int], ...],
 ) -> None:
     """
-    Ensure that `from_file` skips the null element (index 0) in a basis species' composition.
+    Ensure that `read_data1` skips the null element (index 0) in a basis species' composition.
 
-    @param payload                     The payload returned by the mocked `read_data1`
+    @param payload                     The payload returned by the mocked `read_raw_data1`
     @param composition_element_indices The element indices of the composition of `H+`
     @param composition_counts          The element counts of the composition of `H+`
     @param expected                    The expected composition of `H+`
@@ -360,7 +370,7 @@ def test_from_file_skips_null_element(
     )
     payload.composition_element_indices = np.array(composition_element_indices, dtype=np.int32)
     payload.composition_counts = np.array(composition_counts)
-    assert Data1.from_file("fake.d1").basis_species[0].composition == expected
+    assert read_data1("fake.d1").basis_species[0].composition == expected
 
 
 def disable_species_ranges(payload: Data) -> None:
@@ -380,16 +390,16 @@ def disable_species_ranges(payload: Data) -> None:
     [(b"SEDH    ", "SEDH"), (b"Pitzer  ", "Pitzer")],
     ids=["sedh", "pitzer"],
 )
-def test_from_file_reads_activity_model(payload: Data, raw: bytes, expected: str) -> None:
+def test_read_data1_reads_activity_model(payload: Data, raw: bytes, expected: str) -> None:
     """
-    Ensure that `from_file` records the activity coefficient model keystring, stripped of its blank padding.
+    Ensure that `read_data1` records the activity coefficient model keystring, stripped of its blank padding.
 
-    @param payload  The payload returned by the mocked `read_data1`
+    @param payload  The payload returned by the mocked `read_raw_data1`
     @param raw      The blank-padded keystring, as read from the file
     @param expected The recorded keystring
     """
     payload.activity_model = raw
-    assert Data1.from_file("fake.d1").activity_model == expected
+    assert read_data1("fake.d1").activity_model == expected
 
 
 @pytest.mark.parametrize(
@@ -401,17 +411,17 @@ def test_from_file_reads_activity_model(payload: Data, raw: bytes, expected: str
     ],
     ids=["unknown", "blank", "non-ascii"],
 )
-def test_from_file_rejects_invalid_activity_model(payload: Data, raw: bytes, match: str) -> None:
+def test_read_data1_rejects_invalid_activity_model(payload: Data, raw: bytes, match: str) -> None:
     """
-    Ensure that `from_file` raises a `Data1Error`, naming the file once, for an unknown or non-ASCII activity model.
+    Ensure that `read_data1` raises a `Data1Error`, naming the file once, for an unknown or non-ASCII activity model.
 
-    @param payload The payload returned by the mocked `read_data1`
+    @param payload The payload returned by the mocked `read_raw_data1`
     @param raw     The invalid keystring, as read from the file
     @param match   A pattern matching the expected error message
     """
     payload.activity_model = raw
     with pytest.raises(Data1Error, match=match) as excinfo:
-        _ = Data1.from_file("fake.d1")
+        _ = read_data1("fake.d1")
     assert str(excinfo.value).count("fake.d1") == 1
 
 
@@ -449,13 +459,13 @@ def test_decode_rejects_unknown_activity_model(parsed: Data1) -> None:
     ],
     ids=["element-name", "species-name", "basis-species-name", "end-member-name", "solid-solution-name"],
 )
-def test_from_file_rejects_non_ascii_names(
+def test_read_data1_rejects_non_ascii_names(
     payload: Data, field: str, index: int, value: bytes, *, basis_only: bool
 ) -> None:
     """
-    Ensure that `from_file` raises a `Data1Error`, naming the file once, if a name is not ASCII.
+    Ensure that `read_data1` raises a `Data1Error`, naming the file once, if a name is not ASCII.
 
-    @param payload    The payload returned by the mocked `read_data1`
+    @param payload    The payload returned by the mocked `read_raw_data1`
     @param field      The name of the payload field to modify
     @param index      The index of the entry to replace
     @param value      The replacement entry, containing a non-ASCII byte
@@ -465,7 +475,7 @@ def test_from_file_rejects_non_ascii_names(
     if basis_only:
         disable_species_ranges(payload)
     with pytest.raises(Data1Error, match=r"fake\.d1") as excinfo:
-        _ = Data1.from_file("fake.d1")
+        _ = read_data1("fake.d1")
     assert str(excinfo.value).count("fake.d1") == 1
 
 
@@ -480,13 +490,13 @@ def test_from_file_rejects_non_ascii_names(
     ],
     ids=["negative-molar-mass", "nan-molar-mass", "nan-volume", "nan-end-member-molar-mass", "discontinuous-curve"],
 )
-def test_from_file_wraps_invalid_contents(
+def test_read_data1_wraps_invalid_contents(
     payload: Data, field: str, index: int | tuple[int, int], value: float, match: str
 ) -> None:
     """
-    Ensure that `from_file` raises a `Data1Error`, prefixed with the filename, if a constructed object is invalid.
+    Ensure that `read_data1` raises a `Data1Error`, prefixed with the filename, if a constructed object is invalid.
 
-    @param payload The payload returned by the mocked `read_data1`
+    @param payload The payload returned by the mocked `read_raw_data1`
     @param field   The name of the payload field to modify
     @param index   The index of the entry to replace
     @param value   The replacement entry, which makes the constructed object invalid
@@ -494,7 +504,7 @@ def test_from_file_wraps_invalid_contents(
     """
     cast("Array1D[np.float64]", getattr(payload, field))[index] = value
     with pytest.raises(Data1Error, match=rf"^fake\.d1: {match}") as excinfo:
-        _ = Data1.from_file("fake.d1")
+        _ = read_data1("fake.d1")
     assert isinstance(excinfo.value.__cause__, ValueError)
     assert not isinstance(excinfo.value.__cause__, Data1Error)
 
@@ -504,16 +514,16 @@ def test_from_file_wraps_invalid_contents(
     [Data1Error("bad.d1: not a data1 file"), UnicodeEncodeError("mbcs", "bad.d1", 0, 1, "unrepresentable")],
     ids=["data1-error", "unicode-encode-error"],
 )
-def test_from_file_does_not_wrap_read_errors(mocker: MockerFixture, error: ValueError) -> None:
+def test_read_data1_does_not_wrap_read_errors(mocker: MockerFixture, error: ValueError) -> None:
     """
-    Ensure that `from_file` re-raises a `Data1Error` or `UnicodeEncodeError` from `read_data1` unchanged.
+    Ensure that `read_data1` re-raises a `Data1Error` or `UnicodeEncodeError` from `read_raw_data1` unchanged.
 
     @param mocker The pytest-mock mocker fixture
-    @param error  The error raised by the mocked `read_data1`
+    @param error  The error raised by the mocked `read_raw_data1`
     """
-    _ = mocker.patch.object(data1, "read_data1", side_effect=error)
+    _ = mocker.patch.object(data1, "read_raw_data1", side_effect=error)
     with pytest.raises(type(error)) as excinfo:
-        _ = Data1.from_file("bad.d1")
+        _ = read_data1("bad.d1")
     assert excinfo.value is error
 
 
@@ -644,7 +654,7 @@ def test_is_frozen_and_hashable(parsed: Data1) -> None:
     """
     with pytest.raises(AttributeError):
         parsed.minerals = ()  # pyrefly: ignore[read-only]
-    assert hash(parsed) == hash(Data1.from_file("fake.d1"))
+    assert hash(parsed) == hash(read_data1("fake.d1"))
 
 
 @pytest.mark.parametrize("fmt", [pytest.param(msgspec.msgpack, id="msgpack"), pytest.param(msgspec.yaml, id="yaml")])

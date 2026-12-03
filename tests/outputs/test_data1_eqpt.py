@@ -1,5 +1,5 @@
 """
-Test `eq36.outputs.data1.Data1.from_file` against the `eqpt` test data.
+Test `eq36.outputs.data1.read_data1` against the `eqpt` test data.
 
 Each data1 file is parsed and compared with the reference values in the
 corresponding `.d1f` file. The temperature-pressure curve is also compared
@@ -17,7 +17,7 @@ import pytest
 
 from eq36 import eqpt
 from eq36.lib import Data1Error
-from eq36.outputs.data1 import Data1
+from eq36.outputs.data1 import Data1, read_data1
 from tests.eqpt_reference import D1F, DATA_DIR, ENCODING, REL_10SF, TOL_3DP, TOL_4DP, TOL_5DP
 
 if TYPE_CHECKING:
@@ -30,13 +30,13 @@ if TYPE_CHECKING:
 @pytest.fixture(scope="module")
 def parsed(database: str) -> Data1:
     """
-    Parse the database's data1 file with `Data1.from_file`.
+    Parse the database's data1 file with `read_data1`.
 
     @param database The name of the database
 
     @return The parsed data
     """
-    return Data1.from_file(DATA_DIR / f"{database}.d1")
+    return read_data1(DATA_DIR / f"{database}.d1")
 
 
 def molar_masses(species: tuple[Species, ...]) -> dict[str, float]:
@@ -179,7 +179,7 @@ def test_tp_curve_spans_temperature_ranges(parsed: Data1, d1f: D1F) -> None:
     @param d1f    The reference values
 
     @todo Decide whether the curve should start at the nominal minimum
-          temperature (`tdamin`, as `Data1.from_file` does and this test
+          temperature (`tdamin`, as `read_data1` does and this test
           expects) or at the start of the temperature grid. They differ for
           some databases, e.g. `fmt`, whose nominal limits are 25-25 C but
           whose grid spans 0-300 C.
@@ -244,7 +244,7 @@ def test_reads_no_solid_solutions_without_gases(monkeypatch: pytest.MonkeyPatch,
     monkeypatch.chdir(tmp_path)
     _ = eqpt("nogas.d0")
 
-    parsed = Data1.from_file(tmp_path / "nogas.d1")
+    parsed = read_data1(tmp_path / "nogas.d1")
     assert parsed.gases == ()
     assert parsed.solid_solutions == ()
 
@@ -272,4 +272,4 @@ def test_rejects_non_ascii_names(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     _ = eqpt("nonascii.d0")
 
     with pytest.raises(Data1Error, match=r"nonascii\.d1"):
-        _ = Data1.from_file(tmp_path / "nonascii.d1")
+        _ = read_data1(tmp_path / "nonascii.d1")

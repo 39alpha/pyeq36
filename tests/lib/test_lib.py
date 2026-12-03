@@ -3,7 +3,7 @@
 Test the thin wrapper around libpyeq36 in `eq36.lib`.
 
 The native subroutines are replaced with mocks so that the error handling and
-cleanup of `read_data1` can be tested without a data1 file.
+cleanup of `read_raw_data1` can be tested without a data1 file.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Protocol, cast
 import pytest
 
 from eq36 import lib
-from eq36.lib import Data1Error, read_data1
+from eq36.lib import Data1Error, read_raw_data1
 from tests.ansi import NON_ASCII, ansi_encodable, requires_non_ascii
 
 if TYPE_CHECKING:
@@ -145,11 +145,11 @@ def closed_unit(natives: Natives) -> int:
 
 def test_read_data1_returns_data(natives: Natives) -> None:
     """
-    Ensure that `read_data1` reads the header and body, closes the file and returns the data.
+    Ensure that `read_raw_data1` reads the header and body, closes the file and returns the data.
 
     @param natives The mocked native subroutines
     """
-    data = read_data1("ok.d1")
+    data = read_raw_data1("ok.d1")
 
     natives.open_data1.assert_called_once()
     natives.read_header.assert_called_once()
@@ -176,7 +176,7 @@ def test_read_data1_raises_if_open_sets_errno(
     error_code: int,
 ) -> None:
     """
-    Ensure that `read_data1` raises an `OSError`, naming the file, if `_open_data1` sets `errno`, and does not close it.
+    Ensure that `read_raw_data1` raises an `OSError`, naming the file, if `_open_data1` sets `errno`, leaving it open.
 
     `openin` sets `errno` to 404 if the file does not exist and 403 if it
     exists but cannot be opened.
@@ -193,7 +193,7 @@ def test_read_data1_raises_if_open_sets_errno(
 
     natives.open_data1.side_effect = side_effect
     with pytest.raises(OSError, match="failed to open data1 file") as excinfo:
-        _ = read_data1("fake.d1")
+        _ = read_raw_data1("fake.d1")
 
     assert type(excinfo.value) is error_type
     assert excinfo.value.errno == error_code
@@ -204,14 +204,14 @@ def test_read_data1_raises_if_open_sets_errno(
 
 def test_read_data1_propagates_open_exception(natives: Natives) -> None:
     """
-    Ensure that `read_data1` does not wrap exceptions raised by `_open_data1`, and does not close the file.
+    Ensure that `read_raw_data1` does not wrap exceptions raised by `_open_data1`, and does not close the file.
 
     @param natives The mocked native subroutines
     """
     error = ArgumentError("open exploded")
     natives.open_data1.side_effect = error
     with pytest.raises(ArgumentError) as excinfo:
-        _ = read_data1("broken-open.d1")
+        _ = read_raw_data1("broken-open.d1")
 
     assert excinfo.value is error
     natives.read_header.assert_not_called()
@@ -220,7 +220,7 @@ def test_read_data1_propagates_open_exception(natives: Natives) -> None:
 
 def test_read_data1_raises_if_header_sets_errno(natives: Natives) -> None:
     """
-    Ensure that `read_data1` raises a `Data1Error`, naming the file, if `_read_header` sets `errno`, and closes it.
+    Ensure that `read_raw_data1` raises a `Data1Error`, naming the file, if `_read_header` sets `errno`, and closes it.
 
     `indath` sets `errno` to 420 if the file is not a data1 file.
 
@@ -232,7 +232,7 @@ def test_read_data1_raises_if_header_sets_errno(natives: Natives) -> None:
 
     natives.read_header.side_effect = side_effect
     with pytest.raises(Data1Error, match=r"not a data1 file: fake\.d1"):
-        _ = read_data1("fake.d1")
+        _ = read_raw_data1("fake.d1")
 
     natives.read_body.assert_not_called()
     assert closed_unit(natives) == UNIT
@@ -240,7 +240,7 @@ def test_read_data1_raises_if_header_sets_errno(natives: Natives) -> None:
 
 def test_read_data1_raises_if_body_sets_errno(natives: Natives) -> None:
     """
-    Ensure that `read_data1` raises a `Data1Error`, naming the file, if `_read_body` sets `errno`, and closes it.
+    Ensure that `read_raw_data1` raises a `Data1Error`, naming the file, if `_read_body` sets `errno`, and closes it.
 
     `indata` sets `errno` to the number of errors encountered.
 
@@ -252,7 +252,7 @@ def test_read_data1_raises_if_body_sets_errno(natives: Natives) -> None:
 
     natives.read_body.side_effect = side_effect
     with pytest.raises(Data1Error, match=r"failed to read data1 body: errno-after-body\.d1"):
-        _ = read_data1("errno-after-body.d1")
+        _ = read_raw_data1("errno-after-body.d1")
 
     assert closed_unit(natives) == UNIT
 
@@ -260,7 +260,7 @@ def test_read_data1_raises_if_body_sets_errno(natives: Natives) -> None:
 @pytest.mark.parametrize("subroutine", ["read_header", "read_body"])
 def test_read_data1_propagates_read_exception(natives: Natives, subroutine: str) -> None:
     """
-    Ensure that `read_data1` does not wrap exceptions raised while reading, and closes the file.
+    Ensure that `read_raw_data1` does not wrap exceptions raised while reading, and closes the file.
 
     @param natives    The mocked native subroutines
     @param subroutine The name of the mocked subroutine which raises
@@ -268,7 +268,7 @@ def test_read_data1_propagates_read_exception(natives: Natives, subroutine: str)
     error = ArgumentError(f"{subroutine} exploded")
     cast("MagicMock", getattr(natives, subroutine)).side_effect = error
     with pytest.raises(ArgumentError) as excinfo:
-        _ = read_data1("bad.d1")
+        _ = read_raw_data1("bad.d1")
 
     assert excinfo.value is error
     assert closed_unit(natives) == UNIT
@@ -289,7 +289,7 @@ def test_data1_error_is_a_value_error() -> None:
 )
 def test_read_data1_encodes_filename(natives: Natives, filename: str | Path) -> None:
     """
-    Ensure that `read_data1` passes the encoded filename to `_open_data1`, with its length in bytes.
+    Ensure that `read_raw_data1` passes the encoded filename to `_open_data1`, with its length in bytes.
 
     The filename is encoded with `os.fsencode`, except on Windows, where it is
     encoded with the ANSI code page (`mbcs`) used by the Fortran runtime. The
@@ -298,7 +298,7 @@ def test_read_data1_encodes_filename(natives: Natives, filename: str | Path) -> 
     @param natives  The mocked native subroutines
     @param filename The filename to read, which may contain non-ASCII characters
     """
-    _ = read_data1(filename)
+    _ = read_raw_data1(filename)
 
     fname = str(filename).encode("mbcs") if sys.platform.startswith("win") else os.fsencode(filename)
     natives.open_data1.assert_called_once()
@@ -315,7 +315,7 @@ UNENCODABLE = "\N{GRINNING FACE}.d1"
 @pytest.mark.skipif(ansi_encodable(UNENCODABLE), reason="the ANSI code page is UTF-8")
 def test_read_data1_raises_on_unencodable_filename(natives: Natives) -> None:
     """
-    Ensure that `read_data1` raises a `UnicodeEncodeError` on Windows, before opening the file, for an unencodable name.
+    Ensure that `read_raw_data1` raises a `UnicodeEncodeError` on Windows, before opening, for an unencodable name.
 
     The filename contains an emoji, which no ANSI code page other than UTF-8
     (code page 65001) can represent.
@@ -323,6 +323,6 @@ def test_read_data1_raises_on_unencodable_filename(natives: Natives) -> None:
     @param natives The mocked native subroutines
     """
     with pytest.raises(UnicodeEncodeError):
-        _ = read_data1(UNENCODABLE)
+        _ = read_raw_data1(UNENCODABLE)
 
     natives.open_data1.assert_not_called()

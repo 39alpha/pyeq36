@@ -1,5 +1,5 @@
 """
-Test `eq36.lib.read_data1` against the `eqpt` test data.
+Test `eq36.lib.read_raw_data1` against the `eqpt` test data.
 
 Each data1 file is read and the raw arrays are compared with the reference
 values in the corresponding `.d1f` file. Indices in the arrays are 1-based.
@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-from eq36.lib import Data, read_data1
+from eq36.lib import Data, read_raw_data1
 from tests.ansi import NON_ASCII, requires_non_ascii
 from tests.eqpt_reference import D1F, DATA_DIR, NAME_WIDTH, REL_10SF, TOL_3DP, TOL_5DP, Species
 
@@ -27,13 +27,13 @@ if TYPE_CHECKING:
 @pytest.fixture(scope="module")
 def data(database: str) -> Data:
     """
-    Read the database's data1 file with `read_data1`.
+    Read the database's data1 file with `read_raw_data1`.
 
     @param database The name of the database
 
     @return The data read
     """
-    return read_data1(DATA_DIR / f"{database}.d1")
+    return read_raw_data1(DATA_DIR / f"{database}.d1")
 
 
 def decode(names: Array1D[np.bytes_]) -> list[str]:
@@ -192,7 +192,7 @@ def test_reads_file_with_non_ascii_path(tmp_path: Path, database: str, data: Dat
     path.parent.mkdir()
     _ = shutil.copy(DATA_DIR / f"{database}.d1", path)
 
-    copied = read_data1(path)
+    copied = read_raw_data1(path)
 
     for field in dataclasses.fields(Data):
         np.testing.assert_array_equal(getattr(copied, field.name), getattr(data, field.name), err_msg=field.name)
@@ -206,6 +206,6 @@ def test_raises_file_not_found_for_missing_file(tmp_path: Path) -> None:
     """
     path = tmp_path / "missing.d1"
     with pytest.raises(FileNotFoundError) as excinfo:
-        _ = read_data1(path)
+        _ = read_raw_data1(path)
 
     assert excinfo.value.filename == str(path)

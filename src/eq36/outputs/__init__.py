@@ -1,6 +1,6 @@
 """Provide parsers for EQ3/6 output files and data1 files."""
 
-from eq36.outputs.data1 import Data1
+from eq36.outputs.data1 import Data1, read_data1
 from eq36.outputs.eq3 import parse_eq3
 from eq36.outputs.eq6 import parse_eq6
 from eq36.outputs.exceptions import ParserError
@@ -74,4 +74,5 @@ __all__ = [
     "VolumetricProperties",
     "parse_eq3",
     "parse_eq6",
+    "read_data1",
 ]

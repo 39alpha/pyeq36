@@ -350,7 +350,7 @@ class Data:
     last_solid_solution_index: np.int32
 
 
-def read_data1(filename: str | Path) -> Data:
+def read_raw_data1(filename: str | Path) -> Data:
     """
     Read a data1 file.
 
@@ -727,5 +727,5 @@ def read_data1(filename: str | Path) -> Data:
 __all__ = [
     "Data",
     "Data1Error",
-    "read_data1",
+    "read_raw_data1",
 ]

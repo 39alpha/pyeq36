@@ -1,7 +1,7 @@
 """
 Determine whether text can be represented in the Windows ANSI code page.
 
-On Windows, `eq36.lib.read_data1` encodes filenames with the ANSI code page
+On Windows, `eq36.lib.read_raw_data1` encodes filenames with the ANSI code page
 (`mbcs`), so tests involving non-ASCII filenames depend on the code page of the
 machine on which they run.
 """

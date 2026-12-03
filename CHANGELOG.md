@@ -29,7 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **`eq36.curves`** renamed to `eq36.polynomials`.
-- **`eq36.libpyeq36`** renamed to `eq36.lib`.
+- **`eq36.libpyeq36`** renamed to `eq36.lib`, and its `read_data1` to
+  `read_raw_data1`.
+- **`Data1.from_file`** replaced by `read_data1` in `eq36.outputs.data1`, also
+  exported from `eq36.outputs`.
 - **`eq36.data1`** moved to `eq36.outputs.data1`, with `Data1` also exported
   from `eq36.outputs`.
 - **`typing_extensions`** minimum version raised from 4.6 to 4.12.
@@ -49,9 +52,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Data1.tp_curve`** is a required `PiecewisePolynomial` with one piece per
   temperature range, rather than an optional `TPCurve` built from the first
   two ranges.
-- **`Data1.from_file`** raises `Data1Error`, naming the file, if a name in the
+- **`read_data1`** raises `Data1Error`, naming the file, if a name in the
   file is not ASCII, rather than `UnicodeDecodeError`.
-- **`Data1.from_file`** raises `Data1Error`, naming the file, if the curve, a
+- **`read_data1`** raises `Data1Error`, naming the file, if the curve, a
   species or a solid solution it constructs is invalid.
 - **`Species`, `BasisSpecies` and `SolidSolution`** reject non-finite molar
   masses and volumes.

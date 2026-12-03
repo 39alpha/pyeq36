@@ -17,9 +17,8 @@ from typing import TYPE_CHECKING, TypeVar
 
 from msgspec import Struct
 from msgspec.structs import force_setattr
-from typing_extensions import Self
 
-from eq36.lib import Data, Data1Error, read_data1
+from eq36.lib import Data, Data1Error, read_raw_data1
 from eq36.polynomials import PiecewisePolynomial, Polynomial
 
 if TYPE_CHECKING:
@@ -299,7 +298,7 @@ def _make_elements(data: Data, filename: Path) -> tuple[tuple[tuple[str, float],
 
     @private
 
-    @param data     The contents of the data1 file, as read by `read_data1`
+    @param data     The contents of the data1 file, as read by `read_raw_data1`
     @param filename The path to the data1 file, used in error messages
 
     @return The atomic weights, as `(element, weight)` pairs in file order,
@@ -334,7 +333,7 @@ def _make_basis_species(data: Data, element_names: list[str], filename: Path) ->
     @private
 
     @param data          The contents of the data1 file, as read by
-                         `read_data1`
+                         `read_raw_data1`
     @param element_names The element names, in the order in which they appear
                          in the file (see `_make_elements`)
     @param filename      The path to the data1 file, used in error messages
@@ -389,7 +388,7 @@ def _make_species(
 
     @private
 
-    @param data     The contents of the data1 file, as read by `read_data1`
+    @param data     The contents of the data1 file, as read by `read_raw_data1`
     @param start    The 1-based index of the first species
     @param stop     The 1-based index of the last species
     @param factory  The species type to construct
@@ -418,7 +417,7 @@ def _make_aqueous_species(data: Data, filename: Path) -> tuple[AqueousSpecies, .
 
     @private
 
-    @param data     The contents of the data1 file, as read by `read_data1`
+    @param data     The contents of the data1 file, as read by `read_raw_data1`
     @param filename The path to the data1 file, used in error messages
 
     @return The aqueous species, in file order; empty if either end of the
@@ -436,7 +435,7 @@ def _make_mineral_species(data: Data, filename: Path) -> tuple[Mineral, ...]:
 
     @private
 
-    @param data     The contents of the data1 file, as read by `read_data1`
+    @param data     The contents of the data1 file, as read by `read_raw_data1`
     @param filename The path to the data1 file, used in error messages
 
     @return The minerals, in file order; empty if either end of the mineral
@@ -454,7 +453,7 @@ def _make_liquid_species(data: Data, filename: Path) -> tuple[Liquid, ...]:
 
     @private
 
-    @param data     The contents of the data1 file, as read by `read_data1`
+    @param data     The contents of the data1 file, as read by `read_raw_data1`
     @param filename The path to the data1 file, used in error messages
 
     @return The liquids, in file order; empty if either end of the liquid
@@ -472,7 +471,7 @@ def _make_gas_species(data: Data, filename: Path) -> tuple[Gas, ...]:
 
     @private
 
-    @param data     The contents of the data1 file, as read by `read_data1`
+    @param data     The contents of the data1 file, as read by `read_raw_data1`
     @param filename The path to the data1 file, used in error messages
 
     @return The gases, in file order; empty if either end of the gas
@@ -494,7 +493,7 @@ def _make_solid_solutions(data: Data, filename: Path) -> tuple[SolidSolution, ..
 
     @private
 
-    @param data     The contents of the data1 file, as read by `read_data1`
+    @param data     The contents of the data1 file, as read by `read_raw_data1`
     @param filename The path to the data1 file, used in error messages
 
     @return The solid solutions, in the order in which they first appear in
@@ -676,68 +675,68 @@ class Data1(Struct, frozen=True, kw_only=True, omit_defaults=True):
             total += float(count) * aw
         return total
 
-    @classmethod
-    def from_file(cls, filename: str | Path) -> Self:
-        """
-        Read and parse a data1 file.
 
-        The file's temperature-pressure curve, `tp_curve`, has one polynomial
-        piece per temperature range: the first spans the minimum temperature
-        to the first range's maximum, and each subsequent piece spans
-        consecutive range maxima.
+def read_data1(filename: str | Path) -> Data1:
+    """
+    Read and parse a data1 file.
 
-        @param filename The path to the data1 file
+    The file's temperature-pressure curve, `tp_curve`, has one polynomial
+    piece per temperature range: the first spans the minimum temperature
+    to the first range's maximum, and each subsequent piece spans
+    consecutive range maxima.
 
-        @return The parsed data file
+    @param filename The path to the data1 file
 
-        @throws UnicodeEncodeError if the filename cannot be encoded (see
-                `read_data1`)
-        @throws OSError if `read_data1` cannot open the file (see `read_data1`
-                for the specific types)
-        @throws eq36.lib.Data1Error if `read_data1` finds that the file is not
-                a valid data1 file
-        @throws eq36.lib.Data1Error if the activity coefficient model, or any
-                element, species or solid-solution name, is not ASCII
-        @throws eq36.lib.Data1Error if the constructed `tp_curve` (see
-                `eq36.polynomials.PiecewisePolynomial`), any species or solid
-                solution, or the activity coefficient model, is invalid; the
-                message is that of the underlying `ValueError`, prefixed with
-                the filename
-        """
-        filename = Path(filename)
-        try:
-            data = read_data1(filename)
-            pieces = (
+    @return The parsed data file
+
+    @throws UnicodeEncodeError if the filename cannot be encoded (see
+            `eq36.lib.read_raw_data1`)
+    @throws OSError if `eq36.lib.read_raw_data1` cannot open the file (see
+            `eq36.lib.read_raw_data1` for the specific types)
+    @throws eq36.lib.Data1Error if `eq36.lib.read_raw_data1` finds that the
+            file is not a valid data1 file
+    @throws eq36.lib.Data1Error if the activity coefficient model, or any
+            element, species or solid-solution name, is not ASCII
+    @throws eq36.lib.Data1Error if the constructed `tp_curve` (see
+            `eq36.polynomials.PiecewisePolynomial`), any species or solid
+            solution, or the activity coefficient model, is invalid; the
+            message is that of the underlying `ValueError`, prefixed with
+            the filename
+    """
+    filename = Path(filename)
+    try:
+        data = read_raw_data1(filename)
+        pieces = (
+            Polynomial(
+                domain=(data.min_temperature, data.max_temperature_range[0]),
+                coeffs=tuple(data.pressure_coefficients[:, 0]),
+            ),
+            *(
                 Polynomial(
-                    domain=(data.min_temperature, data.max_temperature_range[0]),
-                    coeffs=tuple(data.pressure_coefficients[:, 0]),
-                ),
-                *(
-                    Polynomial(
-                        domain=tuple(data.max_temperature_range[i - 1 : i + 1]),
-                        coeffs=tuple(data.pressure_coefficients[:, i]),
-                    )
-                    for i in range(1, len(data.max_temperature_range))
-                ),
-            )
-            tp_curve = PiecewisePolynomial(pieces=pieces)
-            elements, element_names = _make_elements(data, filename)
-            return cls(
-                activity_model=_ascii_decode(data.activity_model, filename),
-                elements=elements,
-                basis_species=_make_basis_species(data, element_names, filename),
-                aqueous_species=_make_aqueous_species(data, filename),
-                minerals=_make_mineral_species(data, filename),
-                liquids=_make_liquid_species(data, filename),
-                gases=_make_gas_species(data, filename),
-                solid_solutions=_make_solid_solutions(data, filename),
-                tp_curve=tp_curve,
-            )
-        except (UnicodeEncodeError, Data1Error):
-            raise
-        except ValueError as err:
-            msg = f"{filename}: {err}"
-            raise Data1Error(msg) from err
+                    domain=tuple(data.max_temperature_range[i - 1 : i + 1]),
+                    coeffs=tuple(data.pressure_coefficients[:, i]),
+                )
+                for i in range(1, len(data.max_temperature_range))
+            ),
+        )
+        tp_curve = PiecewisePolynomial(pieces=pieces)
+        elements, element_names = _make_elements(data, filename)
+        return Data1(
+            activity_model=_ascii_decode(data.activity_model, filename),
+            elements=elements,
+            basis_species=_make_basis_species(data, element_names, filename),
+            aqueous_species=_make_aqueous_species(data, filename),
+            minerals=_make_mineral_species(data, filename),
+            liquids=_make_liquid_species(data, filename),
+            gases=_make_gas_species(data, filename),
+            solid_solutions=_make_solid_solutions(data, filename),
+            tp_curve=tp_curve,
+        )
+    except (UnicodeEncodeError, Data1Error):
+        raise
+    except ValueError as err:
+        msg = f"{filename}: {err}"
+        raise Data1Error(msg) from err
 
 
 __all__ = [
@@ -750,4 +749,5 @@ __all__ = [
     "Mineral",
     "SolidSolution",
     "Species",
+    "read_data1",
 ]
