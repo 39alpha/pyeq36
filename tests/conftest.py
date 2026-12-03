@@ -11,6 +11,15 @@ settings.register_profile("dev", max_examples=10)
 settings.register_profile("thorough", max_examples=5_000, deadline=None)
 
 
+def pytest_configure(config: pytest.Config) -> None:
+    """
+    Register the markers used by the test suite.
+
+    @param config The pytest configuration
+    """
+    config.addinivalue_line("markers", "e2e: end-to-end tests that run the EQ3/6 binaries on rendered input files")
+
+
 @pytest.fixture(autouse=True)
 def _unset_eq36_bin(monkeypatch: pytest.MonkeyPatch) -> None:
     """
