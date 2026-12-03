@@ -7,17 +7,20 @@ than a data1 file by replacing `eq36.outputs.data1.read_data1`.
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+import msgspec
 import numpy as np
 import pytest
 
 from eq36.lib import Data, Data1Error
 from eq36.outputs import data1
-from eq36.outputs.data1 import AqueousSpecies, BasisSpecies, Data1, Gas, Liquid, Mineral, Species
+from eq36.outputs.data1 import AqueousSpecies, BasisSpecies, Data1, Gas, Liquid, Mineral, SolidSolution, Species
+from eq36.polynomials import PiecewisePolynomial, Polynomial
 
 if TYPE_CHECKING:
+    from types import ModuleType
+
     from pytest_mock import MockerFixture
 
     from eq36.typing import Array1D
@@ -113,28 +116,29 @@ def basis_species(*species: BasisSpecies) -> Data1:
     """
     Construct a `Data1` containing only hydrogen and the given basis species.
 
+    The temperature-pressure curve is a constant 1 bar over all temperatures.
+
     @param species The basis species
 
     @return The data
     """
     return Data1(
-        filename=Path("x"),
-        elements={"H": np.float64(1.0)},
-        basis_species={s.name: s for s in species},
-        aqueous_species={s.name: AqueousSpecies(name=s.name, molar_mass=s.molar_mass) for s in species},
-        minerals={},
-        liquids={},
-        gases={},
-        solid_solutions={},
-        tp_curve=None,
+        elements=(("H", 1.0),),
+        basis_species=species,
+        aqueous_species=tuple(AqueousSpecies(name=s.name, molar_mass=s.molar_mass) for s in species),
+        minerals=(),
+        liquids=(),
+        gases=(),
+        solid_solutions=(),
+        tp_curve=PiecewisePolynomial(pieces=(Polynomial(coeffs=(1.0,)),)),
     )
 
 
 ## The basis species `H+`
-H_PLUS = BasisSpecies(name="H+", molar_mass=np.float64(1.0), composition={"H": 1}, charge=1, volume=None)
+H_PLUS = BasisSpecies(name="H+", molar_mass=1.0, composition=(("H", 1),), charge=1, volume=None)
 
 ## A (fictitious) second basis species containing hydrogen
-H2_PLUS = BasisSpecies(name="H2+", molar_mass=np.float64(2.0), composition={"H": 2}, charge=2, volume=None)
+H2_PLUS = BasisSpecies(name="H2+", molar_mass=2.0, composition=(("H", 2),), charge=2, volume=None)
 
 
 def test_get_basis_species_finds_species() -> None:
@@ -146,8 +150,8 @@ def test_get_basis_species_prefers_species_of_only_that_element() -> None:
     """Ensure that `get_basis_species` returns the basis species consisting only of an element shared by others."""
     water = BasisSpecies(
         name="H2O",
-        molar_mass=np.float64(18.0),
-        composition={"H": 2, "O": 1},
+        molar_mass=18.0,
+        composition=(("H", 2), ("O", 1)),
         charge=0,
         volume=None,
     )
@@ -167,12 +171,12 @@ def test_get_basis_species_rejects_multiple_matches() -> None:
 
 def test_from_file_reads_metadata(parsed: Data1) -> None:
     """
-    Ensure that `from_file` records the filename and elements, and constructs the temperature-pressure curve.
+    Ensure that `from_file` records the elements as `float`s in file order, and constructs the T-P curve.
 
     @param parsed The parsed data
     """
-    assert parsed.filename == Path("fake.d1")
-    assert parsed.elements == {"H": np.float64(1.0), "O": np.float64(16.0)}
+    assert parsed.elements == (("H", 1.0), ("O", 16.0))
+    assert all(type(weight) is float for _, weight in parsed.elements)
     assert parsed.tp_curve is not None
     assert [piece.domain for piece in parsed.tp_curve.pieces] == [(0.0, 5.0), (5.0, 10.0)]
     assert [piece.coeffs for piece in parsed.tp_curve.pieces] == [(1.0,), (1.0,)]
@@ -184,15 +188,9 @@ def test_from_file_reads_basis_species(parsed: Data1) -> None:
 
     @param parsed The parsed data
     """
-    assert parsed.basis_species == {
-        "H+": BasisSpecies(
-            name="H+",
-            molar_mass=np.float64(1.0),
-            composition={"H": 2, "O": 1},
-            charge=1,
-            volume=None,
-        ),
-    }
+    assert parsed.basis_species == (
+        BasisSpecies(name="H+", molar_mass=1.0, composition=(("H", 2), ("O", 1)), charge=1, volume=None),
+    )
 
 
 @pytest.mark.parametrize(
@@ -220,17 +218,19 @@ def test_from_file_reads_species(parsed: Data1, category: str, expected: Species
     @param expected The species expected in the category, or the single such species
     """
     species = expected if isinstance(expected, list) else [expected]
-    assert getattr(parsed, category) == {s.name: s for s in species}
+    actual = getattr(parsed, category)
+    assert actual == tuple(species)
+    assert all(type(s.molar_mass) is float for s in actual)
 
 
 def test_from_file_reads_solid_solutions(parsed: Data1) -> None:
     """
-    Ensure that `from_file` constructs the solid solutions from their end members.
+    Ensure that `from_file` constructs each solid solution from all of its end members, with `float` molar masses.
 
     @param parsed The parsed data
     """
-    assert list(parsed.solid_solutions) == ["SOLID1"]
-    assert parsed.solid_solutions["SOLID1"].end_members == {"EM1": np.float64(50.0), "EM2": np.float64(70.0)}
+    assert parsed.solid_solutions == (SolidSolution(name="SOLID1", end_members=(("EM1", 50.0), ("EM2", 70.0))),)
+    assert all(type(mass) is float for _, mass in parsed.solid_solutions[0].end_members)
 
 
 @pytest.mark.parametrize(
@@ -262,7 +262,7 @@ def test_from_file_returns_no_species_for_zero_range(
     """
     setattr(payload, start, np.int32(0))
     setattr(payload, stop, getattr(payload, previous_stop))
-    assert getattr(Data1.from_file("fake.d1"), category) == {}
+    assert getattr(Data1.from_file("fake.d1"), category) == ()
 
 
 def test_from_file_returns_no_solid_solutions_for_zero_range(payload: Data) -> None:
@@ -285,7 +285,7 @@ def test_from_file_returns_no_solid_solutions_for_zero_range(payload: Data) -> N
     payload.last_gas_index = payload.last_liquid_index
     payload.first_solid_solution_index = np.int32(0)
     payload.last_solid_solution_index = np.int32(0)
-    assert Data1.from_file("fake.d1").solid_solutions == {}
+    assert Data1.from_file("fake.d1").solid_solutions == ()
 
 
 def test_from_file_reads_only_basis_species(payload: Data) -> None:
@@ -307,10 +307,10 @@ def test_from_file_reads_only_basis_species(payload: Data) -> None:
         setattr(payload, f"first_{category}_index", np.int32(0))
     payload.last_solid_solution_index = np.int32(0)
     parsed = Data1.from_file("fake.d1")
-    assert list(parsed.basis_species) == ["H+"]
-    assert parsed.basis_species["H+"].composition == {"H": 2, "O": 1}
-    assert parsed.minerals == parsed.liquids == parsed.gases == {}
-    assert parsed.solid_solutions == {}
+    assert [s.name for s in parsed.basis_species] == ["H+"]
+    assert parsed.basis_species[0].composition == (("H", 2), ("O", 1))
+    assert parsed.minerals == parsed.liquids == parsed.gases == ()
+    assert parsed.solid_solutions == ()
 
 
 def test_from_file_preserves_nonzero_basis_species_volume(payload: Data) -> None:
@@ -321,15 +321,17 @@ def test_from_file_preserves_nonzero_basis_species_volume(payload: Data) -> None
     """
     volume = np.float64(1.5)
     payload.volumes = np.array([volume, *[0.0] * len(OTHER_NAMES)])
-    assert Data1.from_file("fake.d1").basis_species["H+"].volume == volume
+    parsed_volume = Data1.from_file("fake.d1").basis_species[0].volume
+    assert parsed_volume == volume
+    assert type(parsed_volume) is float
 
 
 @pytest.mark.parametrize(
     ("composition_element_indices", "composition_counts", "expected"),
     [
-        ([0], [0.0], {}),
-        ([0, 1], [0.0, 2.0], {"H": 2}),
-        ([1, 0], [2.0, 0.0], {"H": 2}),
+        ([0], [0.0], ()),
+        ([0, 1], [0.0, 2.0], (("H", 2),)),
+        ([1, 0], [2.0, 0.0], (("H", 2),)),
     ],
     ids=["null-only", "null-first", "null-last"],
 )
@@ -337,7 +339,7 @@ def test_from_file_skips_null_element(
     payload: Data,
     composition_element_indices: list[int],
     composition_counts: list[float],
-    expected: dict[str, int],
+    expected: tuple[tuple[str, int], ...],
 ) -> None:
     """
     Ensure that `from_file` skips the null element (index 0) in a basis species' composition.
@@ -356,7 +358,7 @@ def test_from_file_skips_null_element(
     )
     payload.composition_element_indices = np.array(composition_element_indices, dtype=np.int32)
     payload.composition_counts = np.array(composition_counts)
-    assert Data1.from_file("fake.d1").basis_species["H+"].composition == expected
+    assert Data1.from_file("fake.d1").basis_species[0].composition == expected
 
 
 def disable_species_ranges(payload: Data) -> None:
@@ -456,23 +458,36 @@ def test_from_file_does_not_wrap_read_errors(mocker: MockerFixture, error: Value
 )
 def test_molar_mass(parsed: Data1, name: str, expected: float) -> None:
     """
-    Ensure that `molar_mass` finds species of every category, including solid-solution end members.
+    Ensure that `molar_mass` finds species of every category, including solid-solution end members, as a `float`.
 
     @param parsed   The parsed data
     @param name     The name of the species
     @param expected The expected molar mass
     """
-    assert parsed.molar_mass(name) == np.float64(expected)
+    mass = parsed.molar_mass(name)
+    assert mass == expected
+    assert type(mass) is float
 
 
-def test_molar_mass_of_solid_solution(parsed: Data1) -> None:
+@pytest.mark.parametrize(
+    "mole_fractions",
+    [
+        {"EM1": 0.25, "EM2": 0.75},
+        {"EM1": np.float64(0.25), "EM2": np.float64(0.75)},
+        {"EM1": np.float32(0.25), "EM2": np.float32(0.75)},
+    ],
+    ids=["floats", "float64s", "float32s"],
+)
+def test_molar_mass_of_solid_solution(parsed: Data1, mole_fractions: dict[str, float | np.floating]) -> None:
     """
-    Ensure that `molar_mass` computes the molar mass of a solid solution from its mole fractions.
+    Ensure that `molar_mass` computes the molar mass of a solid solution from its mole fractions, as a `float`.
 
-    @param parsed The parsed data
+    @param parsed         The parsed data
+    @param mole_fractions The end-member mole fractions
     """
-    mass = parsed.molar_mass("SOLID1", {"EM1": np.float64(0.25), "EM2": np.float64(0.75)})
-    assert mass == np.float64(0.25 * 50.0 + 0.75 * 70.0)
+    mass = parsed.molar_mass("SOLID1", mole_fractions)
+    assert type(mass) is float
+    assert mass == pytest.approx(0.25 * 50.0 + 0.75 * 70.0, rel=1e-6)
 
 
 def test_molar_mass_of_solid_solution_requires_mole_fractions(parsed: Data1) -> None:
@@ -503,8 +518,9 @@ def test_molar_mass_rejects_unknown_species(parsed: Data1) -> None:
 
     @param parsed The parsed data
     """
-    with pytest.raises(KeyError, match="no species named"):
+    with pytest.raises(KeyError, match="no species named") as excinfo:
         _ = parsed.molar_mass("Unknown")
+    assert "fake.d1" not in str(excinfo.value)
 
 
 def test_compute_molar_mass(parsed: Data1) -> None:
@@ -513,7 +529,9 @@ def test_compute_molar_mass(parsed: Data1) -> None:
 
     @param parsed The parsed data
     """
-    assert parsed.compute_molar_mass({"H": 2, "O": 1}) == np.float64(18.0)
+    mass = parsed.compute_molar_mass({"H": 2, "O": 1})
+    assert mass == 18.0
+    assert type(mass) is float
 
 
 @pytest.mark.parametrize(
@@ -541,3 +559,35 @@ def test_compute_molar_mass_rejects_invalid_composition(
     """
     with pytest.raises(error, match=match):
         _ = parsed.compute_molar_mass(composition)
+
+
+def test_does_not_record_filename(parsed: Data1) -> None:
+    """
+    Ensure that the parsed data does not record the path of the data1 file.
+
+    @param parsed The parsed data
+    """
+    assert "filename" not in {field.name for field in msgspec.structs.fields(Data1)}
+    assert not hasattr(parsed, "filename")
+
+
+def test_is_frozen_and_hashable(parsed: Data1) -> None:
+    """
+    Ensure that the parsed data cannot be modified, and that equal data hash equally.
+
+    @param parsed The parsed data
+    """
+    with pytest.raises(AttributeError):
+        parsed.minerals = ()  # pyrefly: ignore[read-only]
+    assert hash(parsed) == hash(Data1.from_file("fake.d1"))
+
+
+@pytest.mark.parametrize("fmt", [pytest.param(msgspec.msgpack, id="msgpack"), pytest.param(msgspec.yaml, id="yaml")])
+def test_round_trip(parsed: Data1, fmt: ModuleType) -> None:
+    """
+    Ensure that the parsed data, built from numpy values, survives a round trip through a serialization format.
+
+    @param parsed The parsed data
+    @param fmt    The msgspec module of the serialization format
+    """
+    assert fmt.decode(fmt.encode(parsed), type=Data1) == parsed

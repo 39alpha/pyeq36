@@ -11,6 +11,7 @@ from __future__ import annotations
 from itertools import pairwise
 from typing import TYPE_CHECKING
 
+import msgspec
 import numpy as np
 import pytest
 
@@ -20,8 +21,8 @@ from eq36.outputs.data1 import Data1
 from tests.eqpt_reference import D1F, DATA_DIR, ENCODING, REL_10SF, TOL_3DP, TOL_4DP, TOL_5DP
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
     from pathlib import Path
+    from types import ModuleType
 
     from eq36.outputs.data1 import Species
 
@@ -38,25 +39,26 @@ def parsed(database: str) -> Data1:
     return Data1.from_file(DATA_DIR / f"{database}.d1")
 
 
-def molar_masses(species: Mapping[str, Species]) -> dict[str, float]:
+def molar_masses(species: tuple[Species, ...]) -> dict[str, float]:
     """
     Get the molar masses of species, keyed by name.
 
-    @param species The species, keyed by name
+    @param species The species
 
     @return The molar masses, keyed by name
     """
-    return {name: float(s.molar_mass) for name, s in species.items()}
+    return {s.name: s.molar_mass for s in species}
 
 
-def test_records_filename(parsed: Data1, database: str) -> None:
+@pytest.mark.parametrize("fmt", [pytest.param(msgspec.msgpack, id="msgpack"), pytest.param(msgspec.yaml, id="yaml")])
+def test_round_trip(parsed: Data1, fmt: ModuleType) -> None:
     """
-    Ensure that the path of the data1 file is recorded.
+    Ensure that the parsed data survives a round trip through a serialization format.
 
-    @param parsed   The parsed data
-    @param database The name of the database
+    @param parsed The parsed data
+    @param fmt    The msgspec module of the serialization format
     """
-    assert parsed.filename == DATA_DIR / f"{database}.d1"
+    assert fmt.decode(fmt.encode(parsed), type=Data1) == parsed
 
 
 def test_reads_elements(parsed: Data1, d1f: D1F) -> None:
@@ -66,7 +68,7 @@ def test_reads_elements(parsed: Data1, d1f: D1F) -> None:
     @param parsed The parsed data
     @param d1f    The reference values
     """
-    assert {name: float(weight) for name, weight in parsed.elements.items()} == pytest.approx(
+    assert dict(parsed.elements) == pytest.approx(
         d1f.elements,
         abs=TOL_5DP,
     )
@@ -124,7 +126,7 @@ def test_reads_basis_species(parsed: Data1, d1f: D1F) -> None:
     @param d1f    The reference values
     """
     basis = [s for s in d1f.aqueous if s.reaction_size == 0]
-    assert {name: (s.composition, s.charge) for name, s in parsed.basis_species.items()} == {
+    assert {s.name: (dict(s.composition), s.charge) for s in parsed.basis_species} == {
         s.name: ({element: int(count) for element, count in s.composition.items()}, int(s.charge)) for s in basis
     }
     assert molar_masses(parsed.basis_species) == pytest.approx({s.name: s.molar_mass for s in basis}, abs=TOL_3DP)
@@ -152,22 +154,11 @@ def test_reads_solid_solutions(parsed: Data1, d1f: D1F) -> None:
     @param d1f    The reference values
     """
     minerals = {s.name: s.molar_mass for s in d1f.minerals}
-    actual = {name: molar_masses_of(ss.end_members) for name, ss in parsed.solid_solutions.items()}
+    actual = {ss.name: dict(ss.end_members) for ss in parsed.solid_solutions}
     expected = {name: {member: minerals[member] for member in members} for name, members in d1f.solid_solutions.items()}
     assert actual.keys() == expected.keys()
     for name, members in expected.items():
         assert actual[name] == pytest.approx(members, abs=TOL_3DP)
-
-
-def molar_masses_of(end_members: dict[str, np.float64]) -> dict[str, float]:
-    """
-    Convert end-member molar masses to plain floats.
-
-    @param end_members The end-member molar masses, keyed by name
-
-    @return The molar masses, keyed by name
-    """
-    return {name: float(mass) for name, mass in end_members.items()}
 
 
 def test_tp_curve_spans_temperature_ranges(parsed: Data1, d1f: D1F) -> None:
@@ -184,7 +175,7 @@ def test_tp_curve_spans_temperature_ranges(parsed: Data1, d1f: D1F) -> None:
           whose grid spans 0-300 C.
     """
     assert parsed.tp_curve is not None
-    actual = [(float(lower), float(upper)) for lower, upper in (piece.domain for piece in parsed.tp_curve.pieces)]
+    actual = [piece.domain for piece in parsed.tp_curve.pieces]
     bounds = [d1f.temperature_limits[0], *d1f.range_maxima]
     assert actual == [pytest.approx(b, abs=TOL_3DP) for b in pairwise(bounds)]
 
@@ -244,8 +235,8 @@ def test_reads_no_solid_solutions_without_gases(monkeypatch: pytest.MonkeyPatch,
     _ = eqpt("nogas.d0")
 
     parsed = Data1.from_file(tmp_path / "nogas.d1")
-    assert parsed.gases == {}
-    assert parsed.solid_solutions == {}
+    assert parsed.gases == ()
+    assert parsed.solid_solutions == ()
 
 
 @pytest.mark.parametrize(

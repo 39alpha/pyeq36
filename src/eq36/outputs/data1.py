@@ -11,18 +11,21 @@ built.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import math
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
-import numpy as np
+from msgspec import Struct
+from msgspec.structs import force_setattr
 from typing_extensions import Self
 
 from eq36.lib import Data, Data1Error, read_data1
 from eq36.polynomials import PiecewisePolynomial, Polynomial
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
+
+    import numpy as np
 
 
 def _ascii_decode(raw: bytes, filename: Path) -> str:
@@ -45,78 +48,80 @@ def _ascii_decode(raw: bytes, filename: Path) -> str:
         raise Data1Error(msg) from e
 
 
-@dataclass(init=False)
-class Species:
-    """A named chemical species with a molar mass."""
+class Species(Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """
+    A named chemical species with a molar mass.
 
-    ## The name of the species
+    A species is constructed from keyword arguments, and is immutable. Its
+    molar mass may be a numpy value, but is stored as a Python `float`.
+    """
+
+    ## The (non-empty) name of the species
     name: str
-    ## The molar mass (g/mol) of the species
-    molar_mass: np.float64
+    ## The (finite, non-negative) molar mass (g/mol) of the species
+    molar_mass: float
 
-    def __init__(self, *, name: str, molar_mass: np.float64) -> None:
+    def __post_init__(self) -> None:
         """
-        Construct a `Species`.
+        Validate the name and molar mass, and convert the molar mass to a Python `float`.
 
-        @param name       The (non-empty) name of the species
-        @param molar_mass The (finite, non-negative) molar mass (g/mol) of the
-                          species
+        This runs when a species is constructed or decoded.
+
+        @private
 
         @throws ValueError if `name` is empty
         @throws ValueError if `molar_mass` is not finite (NaN or infinite)
         @throws ValueError if `molar_mass` is negative
+
+        @note When decoding, msgspec raises a `ValueError` from this method as
+              a `msgspec.ValidationError`.
         """
-        self.name = name
-        self.molar_mass = molar_mass
+        molar_mass = float(self.molar_mass)
 
         if self.name == "":
             msg = "species has empty name"
             raise ValueError(msg)
 
-        if not np.isfinite(self.molar_mass):
-            msg = f"species {name!r} has non-finite molar mass"
+        if not math.isfinite(molar_mass):
+            msg = f"species {self.name!r} has non-finite molar mass"
             raise ValueError(msg)
 
-        if self.molar_mass < 0:
-            msg = f"species {name!r} has negative molar mass"
+        if molar_mass < 0:
+            msg = f"species {self.name!r} has negative molar mass"
             raise ValueError(msg)
+
+        force_setattr(self, "molar_mass", molar_mass)
 
 
 ## A type variable bound to `Species`
 SpeciesT = TypeVar("SpeciesT", bound=Species)
 
 
-@dataclass(init=False)
-class BasisSpecies(Species):
-    """A basis species, i.e. a species from which other species are formed."""
+class BasisSpecies(Species, frozen=True, kw_only=True, omit_defaults=True):
+    """
+    A basis species, that is a species from which other species are formed.
 
-    ## The elemental composition, mapping element names to counts
-    composition: dict[str, int]
+    Its molar mass and volume may be numpy values, but are stored as Python
+    `float`s, and its counts and charge are stored as Python `int`s.
+    """
+
+    ## The elemental composition, as `(element, count)` pairs with
+    ## non-negative counts
+    composition: tuple[tuple[str, int], ...]
     ## The electrical charge of the species
     charge: int
-    ## The molar volume of the species, if known
-    volume: np.float64 | None
+    ## The (finite, non-negative) molar volume of the species, or `None` (the
+    ## default) if unknown
+    volume: float | None = None
 
-    def __init__(
-        self,
-        *,
-        name: str,
-        molar_mass: np.float64,
-        composition: dict[str, int],
-        charge: int,
-        volume: np.float64 | None,
-    ) -> None:
+    def __post_init__(self) -> None:
         """
-        Construct a `BasisSpecies`.
+        Validate the fields, and convert them to Python `float`s and `int`s.
 
-        @param name        The (non-empty) name of the species
-        @param molar_mass  The (finite, non-negative) molar mass (g/mol) of the
-                           species
-        @param composition The elemental composition, mapping element names to
-                           (non-negative) counts
-        @param charge      The electrical charge of the species
-        @param volume      The (finite, non-negative) molar volume of the
-                           species, or `None` if unknown
+        This runs when a basis species is constructed or decoded, after the
+        validation of `Species`.
+
+        @private
 
         @throws ValueError if `name` is empty
         @throws ValueError if `molar_mass` is not finite (NaN or infinite)
@@ -124,74 +129,84 @@ class BasisSpecies(Species):
         @throws ValueError if any count in `composition` is negative
         @throws ValueError if `volume` is not finite (NaN or infinite)
         @throws ValueError if `volume` is negative
-        """
-        super().__init__(name=name, molar_mass=molar_mass)
-        self.composition = composition
-        self.charge = charge
-        self.volume = volume
 
-        for component, count in self.composition.items():
+        @note When decoding, msgspec raises a `ValueError` from this method as
+              a `msgspec.ValidationError`.
+        """
+        super().__post_init__()
+
+        for name, count in self.composition:
             if count < 0:
-                msg = f"component {component!r} of basis species {self.name!r} has negative count"
+                msg = f"component {name!r} of basis species {self.name!r} has negative count"
                 raise ValueError(msg)
 
         if self.volume is not None:
-            if not np.isfinite(self.volume):
+            volume = float(self.volume)
+
+            if not math.isfinite(volume):
                 msg = f"basis species {self.name!r} has non-finite volume"
                 raise ValueError(msg)
 
-            if self.volume < 0:
+            if volume < 0:
                 msg = f"basis species {self.name!r} has negative volume"
                 raise ValueError(msg)
 
+            force_setattr(self, "volume", volume)
 
-@dataclass(init=False)
-class AqueousSpecies(Species):
+        # pyrefly: ignore[unnecessary-type-conversion]
+        force_setattr(self, "composition", tuple((name, int(c)) for name, c in self.composition))
+        # pyrefly: ignore[unnecessary-type-conversion]
+        force_setattr(self, "charge", int(self.charge))
+
+
+class AqueousSpecies(Species, frozen=True, kw_only=True, omit_defaults=True):
     """An aqueous species."""
 
 
-@dataclass(init=False)
-class Mineral(Species):
+class Mineral(Species, frozen=True, kw_only=True, omit_defaults=True):
     """A pure mineral."""
 
 
-@dataclass(init=False)
-class Liquid(Species):
+class Liquid(Species, frozen=True, kw_only=True, omit_defaults=True):
     """A pure liquid."""
 
 
-@dataclass(init=False)
-class Gas(Species):
+class Gas(Species, frozen=True, kw_only=True, omit_defaults=True):
     """A gas species."""
 
 
-@dataclass(init=False)
-class SolidSolution:
-    """A solid solution and the molar masses of its end members."""
+class SolidSolution(Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """
+    A solid solution and the molar masses of its end members.
 
-    ## The name of the solid solution
+    A solid solution is constructed from keyword arguments, and is immutable.
+    The end-member molar masses may be numpy values, but are stored as Python
+    `float`s.
+    """
+
+    ## The (non-empty) name of the solid solution
     name: str
-    ## The end members, mapping end-member names to molar masses (g/mol)
-    end_members: dict[str, np.float64]
+    ## The (non-empty) end members, as `(name, molar mass)` pairs with finite,
+    ## non-negative molar masses (g/mol)
+    end_members: tuple[tuple[str, float], ...]
 
-    def __init__(self, *, name: str, end_members: dict[str, np.float64]) -> None:
+    def __post_init__(self) -> None:
         """
-        Construct a `SolidSolution`.
+        Validate the name and end members, and convert the molar masses to Python `float`s.
 
-        @param name        The (non-empty) name of the solid solution
-        @param end_members The (non-empty) end members, mapping end-member
-                           names to (finite, non-negative) molar masses
-                           (g/mol)
+        This runs when a solid solution is constructed or decoded.
+
+        @private
 
         @throws ValueError if `name` is empty
         @throws ValueError if `end_members` is empty
         @throws ValueError if any end-member molar mass is not finite (NaN or
                 infinite)
         @throws ValueError if any end-member molar mass is negative
-        """
-        self.name = name
-        self.end_members = end_members
 
+        @note When decoding, msgspec raises a `ValueError` from this method as
+              a `msgspec.ValidationError`.
+        """
         if self.name == "":
             msg = "solid solution has empty name"
             raise ValueError(msg)
@@ -200,8 +215,9 @@ class SolidSolution:
             msg = f"solid solution {self.name!r} has no end members"
             raise ValueError(msg)
 
-        for end_member_name, molar_mass in self.end_members.items():
-            if not np.isfinite(molar_mass):
+        end_members = tuple((name, float(molar_mass)) for name, molar_mass in self.end_members)
+        for end_member_name, molar_mass in end_members:
+            if not math.isfinite(molar_mass):
                 msg = f"end member {end_member_name!r} of solid solution {self.name!r} has non-finite molar mass"
                 raise ValueError(msg)
 
@@ -209,7 +225,9 @@ class SolidSolution:
                 msg = f"end member {end_member_name!r} of solid solution {self.name!r} has negative molar mass"
                 raise ValueError(msg)
 
-    def molar_mass(self, mole_fractions: dict[str, np.float64]) -> np.float64:
+        force_setattr(self, "end_members", end_members)
+
+    def molar_mass(self, mole_fractions: Mapping[str, float | np.floating]) -> float:
         """
         Compute the molar mass of the solid solution for a given composition.
 
@@ -219,9 +237,9 @@ class SolidSolution:
 
         @param mole_fractions The mole fraction of every end member, mapping
                               end-member names to (finite, non-negative)
-                              fractions
+                              fractions, which may be numpy values
 
-        @return The weighted-average molar mass (g/mol)
+        @return The weighted-average molar mass (g/mol), as a Python `float`
 
         @throws ValueError if `mole_fractions` is empty
         @throws ValueError if `mole_fractions` names an unknown end member
@@ -229,25 +247,28 @@ class SolidSolution:
         @throws ValueError if any mole fraction is not finite (NaN or infinite)
         @throws ValueError if any mole fraction is negative
         @throws ValueError if the mole fractions sum to a non-finite value
-                (i.e. the sum overflows)
+                (that is, if the sum overflows)
         @throws ValueError if the mole fractions do not sum to a positive value
         """
         if not mole_fractions:
             msg = "no mole_fractions provided"
             raise ValueError(msg)
 
-        missing = set(mole_fractions) - set(self.end_members)
+        got_names = set(mole_fractions)
+        expected_names = {name for name, _ in self.end_members}
+
+        missing = got_names - expected_names
         if missing:
             msg = f"unknown end member(s) for solid solution {self.name!r}: {sorted(missing)}"
             raise ValueError(msg)
 
-        missing = set(self.end_members) - set(mole_fractions)
+        missing = expected_names - got_names
         if missing:
             msg = f"missing mole fractions for end member(s) for solid solution {self.name!r}: {sorted(missing)}"
             raise ValueError(msg)
 
         for end_member, fraction in mole_fractions.items():
-            if not np.isfinite(fraction):
+            if not math.isfinite(fraction):
                 msg = f"mole fraction for solid solution {self.name!r} end member {end_member!r} is not finite"
                 raise ValueError(msg)
 
@@ -255,23 +276,24 @@ class SolidSolution:
                 msg = f"mole fraction for solid solution {self.name!r} end member {end_member!r} is negative"
                 raise ValueError(msg)
 
-        with np.errstate(over="ignore"):
-            total = sum(mole_fractions.values())
+        total = sum(float(f) for f in mole_fractions.values())
 
-        if not np.isfinite(total):
+        if not math.isfinite(total):
             msg = f"mole fractions for solid solution {self.name!r} must sum to a finite value"
             raise ValueError(msg)
         if total <= 0:
             msg = f"mole fractions for solid solution {self.name!r} must sum to a positive value"
             raise ValueError(msg)
 
-        molar_mass = np.float64(0.0)
+        em_molar_mass = dict(self.end_members)
+
+        molar_mass = 0.0
         for name, fraction in mole_fractions.items():
-            molar_mass += (fraction / total) * self.end_members[name]
-        return molar_mass
+            molar_mass += (float(fraction) / total) * em_molar_mass[name]
+        return float(molar_mass)
 
 
-def _make_elements(data: Data, filename: Path) -> tuple[dict[str, np.float64], list[str]]:
+def _make_elements(data: Data, filename: Path) -> tuple[tuple[tuple[str, float], ...], list[str]]:
     """
     Construct the elements of a data1 file.
 
@@ -280,22 +302,22 @@ def _make_elements(data: Data, filename: Path) -> tuple[dict[str, np.float64], l
     @param data     The contents of the data1 file, as read by `read_data1`
     @param filename The path to the data1 file, used in error messages
 
-    @return The atomic weights, keyed by element name, and the element names
-            in the order in which they appear in the file (which the
-            composition element indices refer to)
+    @return The atomic weights, as `(element, weight)` pairs in file order,
+            and the element names in the order in which they appear in the
+            file (which the composition element indices refer to)
 
     @throws eq36.lib.Data1Error if an element name is not ASCII
     """
     element_names: list[str] = []
-    elements: dict[str, np.float64] = {}
+    elements: dict[str, float] = {}
     for raw_name, weight in zip(data.element_names, data.atomic_weights, strict=True):
         name = _ascii_decode(raw_name, filename)
         element_names.append(name)
-        elements[name] = weight
-    return elements, element_names
+        elements[name] = float(weight)
+    return tuple(elements.items()), element_names
 
 
-def _make_basis_species(data: Data, element_names: list[str], filename: Path) -> dict[str, BasisSpecies]:
+def _make_basis_species(data: Data, element_names: list[str], filename: Path) -> tuple[BasisSpecies, ...]:
     """
     Construct the basis species of a data1 file.
 
@@ -305,8 +327,9 @@ def _make_basis_species(data: Data, element_names: list[str], filename: Path) ->
     `composition_ranges`, `composition_element_indices` and
     `composition_counts`, with the counts converted to integers. Entries for
     the null element (index 0), which EQ3/6 assigns to species composed of no
-    elements (e.g. `e-`), are skipped, leaving such a species with an empty
-    composition. A zero volume is treated as unknown (`None`).
+    elements (such as `e-`), are skipped, leaving such a species with an empty
+    composition. A zero volume is treated as unknown (`None`). If a name
+    repeats, only the last such species is kept, in the position of the first.
 
     @private
 
@@ -316,7 +339,7 @@ def _make_basis_species(data: Data, element_names: list[str], filename: Path) ->
                          in the file (see `_make_elements`)
     @param filename      The path to the data1 file, used in error messages
 
-    @return The basis species, keyed by name
+    @return The basis species, in file order
 
     @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `BasisSpecies` rejects a species
@@ -334,11 +357,11 @@ def _make_basis_species(data: Data, element_names: list[str], filename: Path) ->
         indices = data.composition_element_indices[a - 1 : b]
         counts = data.composition_counts[a - 1 : b]
 
-        composition = {
-            element_names[jdx - 1]: int(count)
+        composition = tuple(
+            (element_names[jdx - 1], int(count))
             for idx, count in zip(indices, counts, strict=True)
             if (jdx := int(idx)) != 0
-        }
+        )
 
         basis_species[name] = BasisSpecies(
             name=name,
@@ -348,7 +371,7 @@ def _make_basis_species(data: Data, element_names: list[str], filename: Path) ->
             volume=None if volume == 0.0 else volume,
         )
 
-    return basis_species
+    return tuple(basis_species.values())
 
 
 def _make_species(
@@ -357,11 +380,12 @@ def _make_species(
     stop: np.int32,
     factory: Callable[..., SpeciesT],
     filename: Path,
-) -> dict[str, SpeciesT]:
+) -> tuple[SpeciesT, ...]:
     """
     Construct the species in a 1-based, inclusive index range.
 
-    The name of each species is the first 24 characters of its entry.
+    The name of each species is the first 24 characters of its entry. If a name
+    repeats, only the last such species is kept, in the position of the first.
 
     @private
 
@@ -371,7 +395,7 @@ def _make_species(
     @param factory  The species type to construct
     @param filename The path to the data1 file, used in error messages
 
-    @return The species, keyed by name; empty if `start` or `stop` is
+    @return The species, in file order; empty if `start` or `stop` is
             non-positive
 
     @throws eq36.lib.Data1Error if a name is not ASCII
@@ -379,16 +403,16 @@ def _make_species(
     """
     result: dict[str, SpeciesT] = {}
     if int(start) <= 0 or int(stop) <= 0:
-        return result
+        return ()
 
     for idx in range(int(start) - 1, int(stop)):
         weight = data.species_molar_weights[idx]
         name = _ascii_decode(data.species_names[idx][:24], filename)
         result[name] = factory(name=name, molar_mass=weight)
-    return result
+    return tuple(result.values())
 
 
-def _make_aqueous_species(data: Data, filename: Path) -> dict[str, AqueousSpecies]:
+def _make_aqueous_species(data: Data, filename: Path) -> tuple[AqueousSpecies, ...]:
     """
     Construct the aqueous species of a data1 file (see `_make_species`).
 
@@ -397,8 +421,8 @@ def _make_aqueous_species(data: Data, filename: Path) -> dict[str, AqueousSpecie
     @param data     The contents of the data1 file, as read by `read_data1`
     @param filename The path to the data1 file, used in error messages
 
-    @return The aqueous species, keyed by name; empty if either end of the aqueous
-            index range is non-positive
+    @return The aqueous species, in file order; empty if either end of the
+            aqueous index range is non-positive
 
     @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `AqueousSpecies` rejects a species
@@ -406,7 +430,7 @@ def _make_aqueous_species(data: Data, filename: Path) -> dict[str, AqueousSpecie
     return _make_species(data, data.first_aqueous_index, data.last_aqueous_index, AqueousSpecies, filename)
 
 
-def _make_mineral_species(data: Data, filename: Path) -> dict[str, Mineral]:
+def _make_mineral_species(data: Data, filename: Path) -> tuple[Mineral, ...]:
     """
     Construct the minerals of a data1 file (see `_make_species`).
 
@@ -415,7 +439,7 @@ def _make_mineral_species(data: Data, filename: Path) -> dict[str, Mineral]:
     @param data     The contents of the data1 file, as read by `read_data1`
     @param filename The path to the data1 file, used in error messages
 
-    @return The minerals, keyed by name; empty if either end of the mineral
+    @return The minerals, in file order; empty if either end of the mineral
             index range is non-positive
 
     @throws eq36.lib.Data1Error if a name is not ASCII
@@ -424,7 +448,7 @@ def _make_mineral_species(data: Data, filename: Path) -> dict[str, Mineral]:
     return _make_species(data, data.first_mineral_index, data.last_mineral_index, Mineral, filename)
 
 
-def _make_liquid_species(data: Data, filename: Path) -> dict[str, Liquid]:
+def _make_liquid_species(data: Data, filename: Path) -> tuple[Liquid, ...]:
     """
     Construct the liquids of a data1 file (see `_make_species`).
 
@@ -433,7 +457,7 @@ def _make_liquid_species(data: Data, filename: Path) -> dict[str, Liquid]:
     @param data     The contents of the data1 file, as read by `read_data1`
     @param filename The path to the data1 file, used in error messages
 
-    @return The liquids, keyed by name; empty if either end of the liquid
+    @return The liquids, in file order; empty if either end of the liquid
             index range is non-positive
 
     @throws eq36.lib.Data1Error if a name is not ASCII
@@ -442,7 +466,7 @@ def _make_liquid_species(data: Data, filename: Path) -> dict[str, Liquid]:
     return _make_species(data, data.first_liquid_index, data.last_liquid_index, Liquid, filename)
 
 
-def _make_gas_species(data: Data, filename: Path) -> dict[str, Gas]:
+def _make_gas_species(data: Data, filename: Path) -> tuple[Gas, ...]:
     """
     Construct the gases of a data1 file (see `_make_species`).
 
@@ -451,7 +475,7 @@ def _make_gas_species(data: Data, filename: Path) -> dict[str, Gas]:
     @param data     The contents of the data1 file, as read by `read_data1`
     @param filename The path to the data1 file, used in error messages
 
-    @return The gases, keyed by name; empty if either end of the gas
+    @return The gases, in file order; empty if either end of the gas
             index range is non-positive
 
     @throws eq36.lib.Data1Error if a name is not ASCII
@@ -460,7 +484,7 @@ def _make_gas_species(data: Data, filename: Path) -> dict[str, Gas]:
     return _make_species(data, data.first_gas_index, data.last_gas_index, Gas, filename)
 
 
-def _make_solid_solutions(data: Data, filename: Path) -> dict[str, SolidSolution]:
+def _make_solid_solutions(data: Data, filename: Path) -> tuple[SolidSolution, ...]:
     """
     Construct the solid solutions of a data1 file.
 
@@ -473,59 +497,62 @@ def _make_solid_solutions(data: Data, filename: Path) -> dict[str, SolidSolution
     @param data     The contents of the data1 file, as read by `read_data1`
     @param filename The path to the data1 file, used in error messages
 
-    @return The solid solutions, keyed by name; empty if either end of the
-            solid-solution index range is non-positive
+    @return The solid solutions, in the order in which they first appear in
+            the file; empty if either end of the solid-solution index range is
+            non-positive
 
     @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `SolidSolution` rejects a solid solution
     """
-    solid_solutions: dict[str, SolidSolution] = {}
+    end_members: dict[str, list[tuple[str, float]]] = {}
     start, stop = int(data.first_solid_solution_index), int(data.last_solid_solution_index)
     for i in range(start - 1, stop) if start > 0 and stop > 0 else ():
         line = data.species_names[i]
-        end_member = _ascii_decode(line[:24], filename)
+        name = _ascii_decode(line[:24], filename)
         solid_solution = _ascii_decode(line[24:], filename)
-        end_member_mass = data.species_molar_weights[i]
-        if solid_solution in solid_solutions:
-            solid_solutions[solid_solution].end_members[end_member] = end_member_mass
+        molar_mass = float(data.species_molar_weights[i])
+        end_member = (name, molar_mass)
+        if solid_solution in end_members:
+            end_members[solid_solution].append(end_member)
         else:
-            solid_solutions[solid_solution] = SolidSolution(
-                name=solid_solution,
-                end_members={end_member: end_member_mass},
-            )
-    return solid_solutions
+            end_members[solid_solution] = [end_member]
+
+    return tuple(SolidSolution(name=name, end_members=tuple(ems)) for name, ems in end_members.items())
 
 
-@dataclass
-class Data1:
-    """The parsed contents of a data1 file."""
+class Data1(Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """
+    The parsed contents of a data1 file.
 
-    ## The path of the data1 file
-    filename: Path
-    ## The chemical elements, mapping element names to atomic weights
-    elements: dict[str, np.float64]
-    ## The (strict) basis species, keyed by name
-    basis_species: dict[str, BasisSpecies]
-    ## The aqueous species (including the basis species), keyed by name
-    aqueous_species: dict[str, AqueousSpecies]
-    ## The pure minerals, keyed by name
-    minerals: dict[str, Mineral]
-    ## The pure liquids, keyed by name
-    liquids: dict[str, Liquid]
-    ## The gas species, keyed by name
-    gases: dict[str, Gas]
-    ## The solid solutions, keyed by name
-    solid_solutions: dict[str, SolidSolution]
+    A `Data1` is immutable, holds only Python values, and can be serialized
+    with msgspec, for example to MessagePack. The collections preserve the
+    order of the file.
+    """
+
+    ## The chemical elements, as `(element, atomic weight)` pairs
+    elements: tuple[tuple[str, float], ...]
+    ## The (strict) basis species
+    basis_species: tuple[BasisSpecies, ...]
+    ## The aqueous species, including the basis species
+    aqueous_species: tuple[AqueousSpecies, ...]
+    ## The pure minerals
+    minerals: tuple[Mineral, ...]
+    ## The pure liquids
+    liquids: tuple[Liquid, ...]
+    ## The gas species
+    gases: tuple[Gas, ...]
+    ## The solid solutions
+    solid_solutions: tuple[SolidSolution, ...]
     ## The standard grid pressure as a function of temperature
-    tp_curve: PiecewisePolynomial | None
+    tp_curve: PiecewisePolynomial
 
     def get_basis_species(self, element: str) -> BasisSpecies | None:
         """
         Get the basis species whose composition includes an element.
 
-        `H` and `O` appear in many basis species (e.g. `H2O`), so for these
-        elements only basis species consisting solely of the element (e.g. `H+`
-        and `O2(g)`) are considered.
+        `H` and `O` appear in many basis species (such as `H2O`), so for these
+        elements only basis species consisting solely of the element (such as
+        `H+` and `O2(g)`) are considered.
 
         @param element The name of the element
 
@@ -538,8 +565,9 @@ class Data1:
         """
         basis_species = [
             species
-            for species in self.basis_species.values()
-            if element in species.composition and (element not in {"H", "O"} or len(species.composition) == 1)
+            for species in self.basis_species
+            if element in {e for e, _ in species.composition}
+            and (element not in {"H", "O"} or len(species.composition) == 1)
         ]
 
         if len(basis_species) > 1:
@@ -551,8 +579,8 @@ class Data1:
     def molar_mass(
         self,
         name: str,
-        mole_fractions: dict[str, np.float64] | None = None,
-    ) -> np.float64:
+        mole_fractions: Mapping[str, float | np.floating] | None = None,
+    ) -> float:
         """
         Get the molar mass of a species or phase in the data file.
 
@@ -562,10 +590,11 @@ class Data1:
         `SolidSolution.molar_mass`.
 
         @param name           The name of the species or phase
-        @param mole_fractions The end-member mole fractions; required if
-                              `name` is a solid solution
+        @param mole_fractions The end-member mole fractions, which may be
+                              numpy values; required if `name` is a solid
+                              solution
 
-        @return The molar mass (g/mol)
+        @return The molar mass (g/mol), as a Python `float`
 
         @throws ValueError if `name` is a solid solution and `mole_fractions`
                 is `None`
@@ -575,23 +604,25 @@ class Data1:
         @throws ValueError if `SolidSolution.molar_mass` rejects
                 `mole_fractions`
         """
-        if name in self.solid_solutions:
+        solid_solution = next((s for s in self.solid_solutions if s.name == name), None)
+        if solid_solution is not None:
             if mole_fractions is None:
                 msg = "mole_fractions is required to get the molar_mass of a solid solution"
                 raise ValueError(msg)
-            return self.solid_solutions[name].molar_mass(mole_fractions)
+            return solid_solution.molar_mass(mole_fractions)
 
         for category in (self.aqueous_species, self.minerals, self.liquids, self.gases):
-            if name in category:
+            species = next((s for s in category if s.name == name), None)
+            if species is not None:
                 if mole_fractions is not None:
                     msg = f"mole_fractions is only allowed for solid solutions; {name!r} is not one"
                     raise ValueError(msg)
-                return category[name].molar_mass
+                return species.molar_mass
 
-        msg = f"no species named {name!r} in {self.filename}"
+        msg = f"no species named {name!r}"
         raise KeyError(msg)
 
-    def compute_molar_mass(self, composition: dict[str, int]) -> np.float64:
+    def compute_molar_mass(self, composition: Mapping[str, int]) -> float:
         """
         Compute a molar mass from an elemental composition.
 
@@ -602,7 +633,7 @@ class Data1:
         @param composition The composition, mapping element names to
                            (non-negative) counts
 
-        @return The molar mass (g/mol)
+        @return The molar mass (g/mol), as a Python `float`
 
         @throws ValueError if `composition` is empty
         @throws KeyError   if `composition` contains an unknown element
@@ -612,15 +643,16 @@ class Data1:
             msg = "composition must contain at least one element"
             raise ValueError(msg)
 
-        total = np.float64(0.0)
+        total = 0.0
         for element, count in composition.items():
-            if element not in self.elements:
+            aw = next((v for e, v in self.elements if e == element), None)
+            if aw is None:
                 msg = f"unknown element {element!r}"
                 raise KeyError(msg)
             if count < 0:
                 msg = f"{element!r} has negative count"
                 raise ValueError(msg)
-            total += np.float64(count) * self.elements[element]
+            total += float(count) * aw
         return total
 
     @classmethod
@@ -669,7 +701,6 @@ class Data1:
             tp_curve = PiecewisePolynomial(pieces=pieces)
             elements, element_names = _make_elements(data, filename)
             return cls(
-                filename=filename,
                 elements=elements,
                 basis_species=_make_basis_species(data, element_names, filename),
                 aqueous_species=_make_aqueous_species(data, filename),

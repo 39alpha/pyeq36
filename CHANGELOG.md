@@ -36,8 +36,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   substitute a different filename.
 - **`eqpt`, `eq3nr`, `eq6` and their shims** reject file paths longer than
   `MAX_FILEPATH_BYTES` bytes, which the binaries would silently truncate.
-- **`Data1.tp_curve`** is a `PiecewisePolynomial` with one piece per temperature
-  range, rather than a `TPCurve` built from the first two ranges.
+- **`Data1`, its species and `SolidSolution`** are frozen `msgspec.Struct`s that
+  hold only Python values, so they can be serialized with `msgspec`.
+- **`Data1` collections** are tuples in file order rather than dictionaries
+  keyed by name, as are `BasisSpecies.composition` and
+  `SolidSolution.end_members`.
+- **Molar masses, volumes and atomic weights** in `eq36.outputs.data1` are
+  `float`s rather than `np.float64`s, as are the values its methods return.
+- **`BasisSpecies.volume`** defaults to `None`.
+- **`Data1.tp_curve`** is a required `PiecewisePolynomial` with one piece per
+  temperature range, rather than an optional `TPCurve` built from the first
+  two ranges.
 - **`Data1.from_file`** raises `Data1Error`, naming the file, if a name in the
   file is not ASCII, rather than `UnicodeDecodeError`.
 - **`Data1.from_file`** raises `Data1Error`, naming the file, if the curve, a
@@ -53,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   restriction and sampling.
 - **`CartesianCoord`** type alias from `eq36.typing`.
 - **`FloatRange`** type alias from `eq36.typing`.
+- **`Data1.filename`**, the path of the parsed file.
 
 ### Fixed
 
