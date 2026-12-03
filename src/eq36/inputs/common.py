@@ -167,6 +167,11 @@ class Suppress(Struct, frozen=True, kw_only=True, tag=True):
 ## An alter/suppress option, `kxmod`
 AlterSuppress: TypeAlias = Suppress | ReplaceLogK | AugmentLogK | AugmentG
 
+
+## The pressure options of EQ3NR, `jpres3`, which EQ6 extends
+Eq3Pressure: TypeAlias = DataFileCurve | SteamSaturationCurve | ConstantPressure
+
+
 __all__ = [
     "AlterSuppress",
     "AugmentG",
@@ -175,6 +180,7 @@ __all__ = [
     "ComponentFraction",
     "ConstantPressure",
     "DataFileCurve",
+    "Eq3Pressure",
     "ExchangeReaction",
     "ExchangeSite",
     "ExchangerComposition",

@@ -9,14 +9,13 @@ from msgspec import Struct
 from eq36.inputs.common import (
     AlterSuppress,
     BasisSwitch,
-    ConstantPressure,
     DataFileCurve,
+    Eq3Pressure,
     ExchangerComposition,
     IonExchanger,
     Name,
     Name48,
     SolidSolutionComposition,
-    SteamSaturationCurve,
 )
 from eq36.inputs.enums import (
     ActivityOptions,
@@ -162,7 +161,7 @@ class Eq3Problem(Struct, frozen=True, kw_only=True):
     ## The temperature in degrees Celsius, `tempc`
     temperature: float
     ## The pressure option, `jpres3` and `press`
-    pressure: DataFileCurve | SteamSaturationCurve | ConstantPressure = DataFileCurve()
+    pressure: Eq3Pressure = DataFileCurve()
     ## The solution density in g/cm3, `rho`; EQ3NR replaces a value <= 0 with 1.0
     density: float = 1.0
     ## The total dissolved solutes option, `itdsf3`

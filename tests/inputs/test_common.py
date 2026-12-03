@@ -6,6 +6,8 @@ The example values are taken from the menu-format test corpus, for example the i
 
 from __future__ import annotations
 
+import typing
+
 import msgspec
 import pytest
 
@@ -17,6 +19,7 @@ from eq36.inputs.common import (
     ComponentFraction,
     ConstantPressure,
     DataFileCurve,
+    Eq3Pressure,
     ExchangerComposition,
     ExchangeReaction,
     ExchangeSite,
@@ -33,9 +36,6 @@ from eq36.inputs.enums import EnthalpyUnits, ExchangeModel, LogKUnits, VolumeUni
 Value = (
     str | float | msgspec.Struct | tuple[msgspec.Struct, ...] | LogKUnits | EnthalpyUnits | VolumeUnits | ExchangeModel
 )
-
-## The pressure options shared by EQ3NR and EQ6
-Pressure = DataFileCurve | SteamSaturationCurve | ConstantPressure
 
 ## An exchange reaction from `sw2vxch.3i`
 REACTION = ExchangeReaction(
@@ -114,7 +114,7 @@ ALTER_SUPPRESS: list[AlterSuppress] = [
 ]
 
 ## The members of the pressure union, with example instances
-PRESSURES: list[Pressure] = [DataFileCurve(), SteamSaturationCurve(), ConstantPressure(bars=500.0)]
+PRESSURES: list[Eq3Pressure] = [DataFileCurve(), SteamSaturationCurve(), ConstantPressure(bars=500.0)]
 
 
 def component_params() -> list[pytest.ParameterSet]:
@@ -193,14 +193,19 @@ def test_alter_suppress_union_round_trip(option: AlterSuppress) -> None:
 
 
 @pytest.mark.parametrize("pressure", PRESSURES, ids=lambda pressure: type(pressure).__name__)
-def test_pressure_union_round_trip(pressure: Pressure) -> None:
+def test_pressure_union_round_trip(pressure: Eq3Pressure) -> None:
     """
-    Check that each pressure option decodes from JSON as the union of the pressure options to its own class.
+    Check that each pressure option decodes from JSON as `Eq3Pressure` to its own class.
 
     `DataFileCurve` and `SteamSaturationCurve` have no fields, so only their tags tell them apart.
 
     @param pressure The pressure option
     """
-    decoded = msgspec.json.decode(msgspec.json.encode(pressure), type=Pressure)
+    decoded = msgspec.json.decode(msgspec.json.encode(pressure), type=Eq3Pressure)
     assert type(decoded) is type(pressure)
     assert decoded == pressure
+
+
+def test_pressure_union_members() -> None:
+    """Check that `Eq3Pressure` is exactly the union of the three pressure options shared by EQ3NR and EQ6."""
+    assert set(typing.get_args(Eq3Pressure)) == {DataFileCurve, SteamSaturationCurve, ConstantPressure}

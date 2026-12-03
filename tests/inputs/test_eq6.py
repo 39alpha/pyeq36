@@ -7,38 +7,48 @@ options; the corpus uses no fluid-mixing temperature or linear pressure tracking
 
 from __future__ import annotations
 
+import typing
 from typing import TYPE_CHECKING
 
 import msgspec
 import pytest
 
 from eq36.inputs.common import ConstantPressure, DataFileCurve, SteamSaturationCurve
+from eq36.inputs.enums import (
+    DebugGeneral,
+    Eq6DebugOptions,
+    Eq6ModelOptions,
+    InputFormat,
+    KineticMode,
+    PhysicalSystem,
+    PrintOptions,
+    PrintSaturation,
+)
 from eq36.inputs.eq6 import (
     ConstantTemperature,
+    Eq6Input,
     Eq6Numerics,
+    Eq6Pressure,
+    Eq6Problem,
     FixedFugacity,
     FluidMixingTemperature,
     Intervals,
     PressureLinearInTime,
     PressureLinearInXi,
+    PureMineral,
+    Reactant,
     RunParameters,
     SuppressAll,
     SuppressAllWith,
+    Suppression,
+    Temperature,
     TemperatureLinearInTime,
     TemperatureLinearInXi,
 )
+from eq36.outputs.pickup import RawBottomHalf
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-
-## The temperature options
-Temperature = ConstantTemperature | TemperatureLinearInXi | TemperatureLinearInTime | FluidMixingTemperature
-
-## The pressure options, the three shared with EQ3NR and the two linear tracking options of EQ6
-Pressure = DataFileCurve | SteamSaturationCurve | ConstantPressure | PressureLinearInXi | PressureLinearInTime
-
-## The mineral subset suppression options
-SubsetSuppression = SuppressAll | SuppressAllWith
 
 ## The classes whose fields are all required, and the field values of an example instance
 OPTIONS: list[tuple[type[msgspec.Struct], dict[str, object]]] = [
@@ -231,6 +241,35 @@ def test_option_is_keyword_only(cls: type[msgspec.Struct], values: dict[str, obj
 
 
 @pytest.mark.parametrize(
+    ("union", "members"),
+    [
+        pytest.param(
+            Temperature,
+            {ConstantTemperature, TemperatureLinearInXi, TemperatureLinearInTime, FluidMixingTemperature},
+            id="Temperature",
+        ),
+        pytest.param(
+            Eq6Pressure,
+            {DataFileCurve, SteamSaturationCurve, ConstantPressure, PressureLinearInXi, PressureLinearInTime},
+            id="Eq6Pressure",
+        ),
+        pytest.param(Suppression, {SuppressAll, SuppressAllWith}, id="Suppression"),
+    ],
+)
+def test_union_members(union: object, members: set[type[msgspec.Struct]]) -> None:
+    """
+    Check that a union type alias has exactly the expected members, each a tagged struct.
+
+    `Eq6Pressure` extends `Eq3Pressure` with the two linear tracking options, so its members are flattened.
+
+    @param union   The union type alias
+    @param members The classes it should be the union of
+    """
+    assert set(typing.get_args(union)) == members
+    assert all(member.__struct_config__.tag for member in members)
+
+
+@pytest.mark.parametrize(
     ("union", "options"),
     [
         pytest.param(
@@ -244,7 +283,7 @@ def test_option_is_keyword_only(cls: type[msgspec.Struct], values: dict[str, obj
             id="Temperature",
         ),
         pytest.param(
-            Pressure,
+            Eq6Pressure,
             [
                 DataFileCurve(),
                 SteamSaturationCurve(),
@@ -252,9 +291,9 @@ def test_option_is_keyword_only(cls: type[msgspec.Struct], values: dict[str, obj
                 PressureLinearInXi(base=1.013, derivative=10.0),
                 PressureLinearInTime(base=1.013, derivative=10.0),
             ],
-            id="Pressure",
+            id="Eq6Pressure",
         ),
-        pytest.param(SubsetSuppression, [SuppressAll(), SuppressAllWith(species="Ca++")], id="SubsetSuppression"),
+        pytest.param(Suppression, [SuppressAll(), SuppressAllWith(species="Ca++")], id="Suppression"),
     ],
 )
 def test_union_round_trip(union: object, options: list[msgspec.Struct]) -> None:
@@ -353,3 +392,110 @@ def test_parameter_field_types(cls: type[msgspec.Struct], types: dict[str, objec
     @param types The expected type of each of its fields
     """
     assert {field.name: field.type for field in msgspec.structs.fields(cls)} == types
+
+
+## The title of `crisqtz.6i`, abridged
+EQ6_TITLE = 'EQ6 input file name= crisqtz.6i\nDescription= "Cristobalite(alpha) and quartz at 250C"\n'
+
+## A bottom half, abridged
+BOTTOM_HALF = RawBottomHalf(
+    text="* Start of the bottom half of the input file\n| Secondary Title        | (utitl2(n))\n",
+    format=InputFormat.MENU,
+)
+
+## The fields of `Eq6Problem` that must be given, with the values used by `minimal_problem` and `full_problem`
+PROBLEM_REQUIRED: dict[str, object] = {
+    "title": EQ6_TITLE,
+    "temperature": ConstantTemperature(celsius=250.0),
+    "bottom_half": BOTTOM_HALF,
+}
+
+## The fields of `Eq6Problem` that have defaults, with their default values
+PROBLEM_DEFAULTS: dict[str, object] = {
+    "pressure": DataFileCurve(),
+    "reactants": (),
+    "run": RunParameters(),
+    "print_intervals": Intervals(steps=100),
+    "plot_intervals": Intervals(steps=10000),
+    "model_options": Eq6ModelOptions(),
+    "print_options": PrintOptions(),
+    "debug_options": Eq6DebugOptions(),
+    "subset_suppressions": (),
+    "suppression_exceptions": (),
+    "fixed_fugacities": (),
+    "numerics": Eq6Numerics(),
+}
+
+
+def minimal_problem() -> Eq6Problem:
+    """
+    Build a problem that gives only the required fields of `Eq6Problem`, with the values in `PROBLEM_REQUIRED`.
+
+    @return The problem
+    """
+    return Eq6Problem(title=EQ6_TITLE, temperature=ConstantTemperature(celsius=250.0), bottom_half=BOTTOM_HALF)
+
+
+def full_problem() -> Eq6Problem:
+    """
+    Build a problem that gives every field of `Eq6Problem`, with a non-default value for each defaulted field.
+
+    @return The problem
+    """
+    return Eq6Problem(
+        title=EQ6_TITLE,
+        temperature=ConstantTemperature(celsius=250.0),
+        pressure=PressureLinearInXi(base=1.013, derivative=10.0),
+        reactants=(Reactant(name="Quartz", kind=PureMineral(), moles_remaining=1.0),),
+        run=full_run_parameters(),
+        print_intervals=Intervals(xi=0.1, steps=25),
+        plot_intervals=full_intervals(),
+        model_options=Eq6ModelOptions(physical_system=PhysicalSystem.TITRATION, kinetic_mode=KineticMode.TIME),
+        print_options=PrintOptions(saturation_indices=PrintSaturation.ALL),
+        debug_options=Eq6DebugOptions(kinetics=DebugGeneral.LEVEL_1),
+        subset_suppressions=(SuppressAll(), SuppressAllWith(species="Ca++")),
+        suppression_exceptions=("Calcite", "Quartz"),
+        fixed_fugacities=(FixedFugacity(gas="CO2(g)", moles_to_add=0.1, log_fugacity=-1.5421),),
+        numerics=full_numerics(),
+        bottom_half=BOTTOM_HALF,
+    )
+
+
+def test_problem_fields() -> None:
+    """Check that `Eq6Problem` requires exactly the expected fields, and that the others have the expected defaults."""
+    fields = msgspec.structs.fields(Eq6Problem)
+    assert {field.name for field in fields if field.required} == set(PROBLEM_REQUIRED)
+    assert {field.name for field in fields if not field.required} == set(PROBLEM_DEFAULTS)
+    assert msgspec.structs.asdict(minimal_problem()) == {**PROBLEM_REQUIRED, **PROBLEM_DEFAULTS}
+
+
+def test_problem_stores_non_defaults() -> None:
+    """Check that `Eq6Problem` stores the values it is given, including a non-default for each defaulted field."""
+    problem = msgspec.structs.asdict(full_problem())
+    assert {name: problem[name] for name in PROBLEM_REQUIRED} == PROBLEM_REQUIRED
+    assert all(problem[name] != default for name, default in PROBLEM_DEFAULTS.items())
+
+
+def test_problem_is_frozen_keyword_only_and_hashable() -> None:
+    """Check that `Eq6Problem` is frozen, keyword-only and hashable."""
+    assert Eq6Problem.__struct_config__.frozen
+    with pytest.raises(TypeError):
+        # pyrefly: ignore[missing-argument]
+        _ = Eq6Problem(*PROBLEM_REQUIRED.values())
+    assert hash(full_problem()) == hash(full_problem())
+
+
+def test_input_fields() -> None:
+    """Check that `Eq6Input` has exactly one field, the required `problems`, and that it is frozen and keyword-only."""
+    fields = msgspec.structs.fields(Eq6Input)
+    assert [(field.name, field.required) for field in fields] == [("problems", True)]
+    assert Eq6Input.__struct_config__.frozen
+    with pytest.raises(TypeError):
+        # pyrefly: ignore[unexpected-positional-argument]
+        _ = Eq6Input((minimal_problem(),))
+
+
+def test_input_json_round_trip() -> None:
+    """Check that an `Eq6Input` of stacked problems, every field set, survives a round trip through JSON."""
+    eq6 = Eq6Input(problems=(full_problem(), minimal_problem()))
+    assert msgspec.json.decode(msgspec.json.encode(eq6), type=Eq6Input) == eq6

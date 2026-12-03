@@ -1,9 +1,12 @@
 """
 EQ6 input problems.
 
-So far, the parts of the top half other than the reactants: the temperature
-and pressure options, the run parameters, the print and plot intervals, the
+An EQ6 problem is in two halves. The top half, which this module models, sets
+up the run: the temperature and pressure, the reactants and their rate laws,
+the run parameters, the print and plot intervals, the option switches, the
 mineral subset suppressions, the fixed fugacities and the numerical parameters.
+The bottom half describes the starting system, which EQ3NR writes to its
+PICKUP file; it is held as raw text, `eq36.outputs.pickup.RawBottomHalf`.
 """
 
 from __future__ import annotations
@@ -12,8 +15,16 @@ from typing import TypeAlias
 
 from msgspec import Struct
 
-from eq36.inputs.common import ComponentFraction, Name, Name8, SiteComposition
-from eq36.inputs.enums import ExchangeModel, ReactantStatus
+from eq36.inputs.common import (
+    ComponentFraction,
+    DataFileCurve,
+    Eq3Pressure,
+    Name,
+    Name8,
+    SiteComposition,
+)
+from eq36.inputs.enums import Eq6DebugOptions, Eq6ModelOptions, ExchangeModel, PrintOptions, ReactantStatus
+from eq36.outputs.pickup import RawBottomHalf
 
 
 class ConstantTemperature(Struct, frozen=True, kw_only=True, tag=True):
@@ -175,6 +186,10 @@ class SuppressAllWith(Struct, frozen=True, kw_only=True, tag=True):
 
     ## The species that defines the subset, `uxcat`
     species: Name
+
+
+## A mineral subset suppression option, `uxopt`
+Suppression: TypeAlias = SuppressAll | SuppressAllWith
 
 
 class TemperatureLinearInTime(Struct, frozen=True, kw_only=True, tag=True):
@@ -402,6 +417,55 @@ class Reactant(Struct, frozen=True, kw_only=True):
     backward_rate: BackwardRateLaw = PartialEquilibrium()
 
 
+## The temperature option of EQ6, `jtemp`
+Temperature: TypeAlias = ConstantTemperature | TemperatureLinearInXi | TemperatureLinearInTime | FluidMixingTemperature
+
+## The pressure option of EQ6, `jpress`: the EQ3NR options and the two linear tracking options
+Eq6Pressure: TypeAlias = Eq3Pressure | PressureLinearInXi | PressureLinearInTime
+
+
+class Eq6Problem(Struct, frozen=True, kw_only=True):
+    """An EQ6 problem: the top half that sets up the run, and the bottom half that EQ3NR wrote."""
+
+    ## The main title, as free text with lines separated by newlines, `utitl1(n)`
+    title: str
+    ## The temperature option, `jtemp`
+    temperature: Temperature
+    ## The bottom half, as the text EQ3NR wrote
+    bottom_half: RawBottomHalf
+    ## The pressure option, `jpress`
+    pressure: Eq6Pressure = DataFileCurve()
+    ## The reactants, `nrct` blocks
+    reactants: tuple[Reactant, ...] = ()
+    ## The parameters that start and stop the run
+    run: RunParameters = RunParameters()
+    ## The print intervals, `dl*prn` and `ksppmx`
+    print_intervals: Intervals = Intervals(steps=100)
+    ## The plot intervals, `dl*plo`, `dl*pll` and `ksplmx`
+    plot_intervals: Intervals = Intervals(steps=10000)
+    ## The model option switches, `iopt`
+    model_options: Eq6ModelOptions = Eq6ModelOptions()
+    ## The print option switches, `iopr`
+    print_options: PrintOptions = PrintOptions()
+    ## The debugging print option switches, `iodb`
+    debug_options: Eq6DebugOptions = Eq6DebugOptions()
+    ## The numerical parameters
+    numerics: Eq6Numerics = Eq6Numerics()
+    ## The mineral subset suppression options, `nxopt` rows
+    subset_suppressions: tuple[Suppression, ...] = ()
+    ## The minerals excepted from the subset suppressions, `uxopex`
+    suppression_exceptions: tuple[Name, ...] = ()
+    ## The fixed fugacity options, `nffg` rows
+    fixed_fugacities: tuple[FixedFugacity, ...] = ()
+
+
+class Eq6Input(Struct, frozen=True, kw_only=True):
+    """An EQ6 input file, a stack of one or more problems."""
+
+    ## The problems, in the order they appear in the file
+    problems: tuple[Eq6Problem, ...]
+
+
 __all__ = [
     "ActivationEnergy",
     "ActivationEnthalpy",
@@ -412,7 +476,10 @@ __all__ = [
     "ConstantArea",
     "ConstantTemperature",
     "ElementAmount",
+    "Eq6Input",
     "Eq6Numerics",
+    "Eq6Pressure",
+    "Eq6Problem",
     "ExchangerReactant",
     "FixedFugacity",
     "FluidMixingTemperature",
@@ -436,6 +503,8 @@ __all__ = [
     "SpecificArea",
     "SuppressAll",
     "SuppressAllWith",
+    "Suppression",
+    "Temperature",
     "TemperatureDependence",
     "TemperatureLinearInTime",
     "TemperatureLinearInXi",
