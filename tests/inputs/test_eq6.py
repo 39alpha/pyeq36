@@ -1,0 +1,355 @@
+"""
+Test the EQ6 input file model, `eq36.inputs.eq6`.
+
+The example values are taken from the menu-format test corpus where it has them, for example the CO2(g) fixed fugacity
+options; the corpus uses no fluid-mixing temperature or linear pressure tracking, so those examples are made up.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import msgspec
+import pytest
+
+from eq36.inputs.common import ConstantPressure, DataFileCurve, SteamSaturationCurve
+from eq36.inputs.eq6 import (
+    ConstantTemperature,
+    Eq6Numerics,
+    FixedFugacity,
+    FluidMixingTemperature,
+    Intervals,
+    PressureLinearInTime,
+    PressureLinearInXi,
+    RunParameters,
+    SuppressAll,
+    SuppressAllWith,
+    TemperatureLinearInTime,
+    TemperatureLinearInXi,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+## The temperature options
+Temperature = ConstantTemperature | TemperatureLinearInXi | TemperatureLinearInTime | FluidMixingTemperature
+
+## The pressure options, the three shared with EQ3NR and the two linear tracking options of EQ6
+Pressure = DataFileCurve | SteamSaturationCurve | ConstantPressure | PressureLinearInXi | PressureLinearInTime
+
+## The mineral subset suppression options
+SubsetSuppression = SuppressAll | SuppressAllWith
+
+## The classes whose fields are all required, and the field values of an example instance
+OPTIONS: list[tuple[type[msgspec.Struct], dict[str, object]]] = [
+    (ConstantTemperature, {"celsius": 25.0}),
+    (TemperatureLinearInXi, {"base": 25.0, "derivative": 0.5}),
+    (TemperatureLinearInTime, {"base": 25.0, "derivative": 1e-6}),
+    (FluidMixingTemperature, {"fluid1": 25.0, "fluid2": 100.0, "mass_ratio_factor": 1.0}),
+    (PressureLinearInXi, {"base": 1.013, "derivative": 10.0}),
+    (PressureLinearInTime, {"base": 1.013, "derivative": 1e-3}),
+    (SuppressAll, {}),
+    (SuppressAllWith, {"species": "Ca++"}),
+    (FixedFugacity, {"gas": "CO2(g)", "moles_to_add": 0.1, "log_fugacity": -1.5421}),
+]
+
+## The fields of `RunParameters` and their defaults
+RUN_PARAMETER_DEFAULTS: dict[str, object] = {
+    "xi_start": 0.0,
+    "xi_max": 1.0,
+    "time_start": 0.0,
+    "time_max": None,
+    "ph_min": None,
+    "ph_max": None,
+    "eh_min": None,
+    "eh_max": None,
+    "log_fo2_min": None,
+    "log_fo2_max": None,
+    "aw_min": None,
+    "aw_max": None,
+    "max_steps": 200,
+}
+
+## The fields of `Intervals` that have defaults; `steps` is required
+INTERVAL_DEFAULTS: dict[str, object] = {
+    "xi": None,
+    "log_xi": None,
+    "time": None,
+    "log_time": None,
+    "ph": None,
+    "eh": None,
+    "log_fo2": None,
+    "aw": None,
+}
+
+## The fields of `Eq6Numerics` and their defaults
+NUMERICS_DEFAULTS: dict[str, object] = {
+    "max_order": 6,
+    "beta_tolerance": 0.0,
+    "del_tolerance": 0.0,
+    "max_iterations": 0,
+    "search_tolerance": 0.0,
+    "saturation_tolerance": 0.0,
+    "max_assemblage_tries": 0,
+    "zero_order_step": 0.0,
+    "max_prs_interval": 0.0,
+}
+
+
+## The type of each field of the parameter structs; the counts of steps, iterations and tries are integers, which
+## the renderers write with `format_i`
+PARAMETER_TYPES: list[tuple[type[msgspec.Struct], dict[str, object]]] = [
+    (
+        RunParameters,
+        {
+            "xi_start": float,
+            "xi_max": float,
+            "time_start": float,
+            **dict.fromkeys(
+                ("time_max", "ph_min", "ph_max", "eh_min", "eh_max", "log_fo2_min", "log_fo2_max", "aw_min", "aw_max"),
+                float | None,
+            ),
+            "max_steps": int,
+        },
+    ),
+    (Intervals, {**dict.fromkeys(INTERVAL_DEFAULTS, float | None), "steps": int}),
+    (
+        Eq6Numerics,
+        {
+            "max_order": int,
+            "beta_tolerance": float,
+            "del_tolerance": float,
+            "max_iterations": int,
+            "search_tolerance": float,
+            "saturation_tolerance": float,
+            "max_assemblage_tries": int,
+            "zero_order_step": float,
+            "max_prs_interval": float,
+        },
+    ),
+]
+
+
+def option_params() -> list[pytest.ParameterSet]:
+    """
+    Build the pytest parameters for the classes whose fields are all required, each identified by its class name.
+
+    @return One parameter set per class, holding the class and example field values
+    """
+    return [pytest.param(cls, values, id=cls.__name__) for cls, values in OPTIONS]
+
+
+def full_run_parameters() -> RunParameters:
+    """
+    Build run parameters that give every field a value other than its default.
+
+    @return The run parameters
+    """
+    return RunParameters(
+        xi_start=0.1,
+        xi_max=0.015,
+        time_start=10.0,
+        time_max=6.92e5,
+        ph_min=2.0,
+        ph_max=12.0,
+        eh_min=-0.5,
+        eh_max=0.8,
+        log_fo2_min=-70.0,
+        log_fo2_max=0.0,
+        aw_min=0.5,
+        aw_max=1.0,
+        max_steps=2500,
+    )
+
+
+def full_intervals() -> Intervals:
+    """
+    Build intervals that give every field a value, none of them `None`.
+
+    @return The intervals
+    """
+    return Intervals(xi=0.1, log_xi=1.0, time=3600.0, log_time=0.5, ph=0.5, eh=0.1, log_fo2=1.0, aw=0.01, steps=100)
+
+
+def full_numerics() -> Eq6Numerics:
+    """
+    Build numerical parameters that give every field a value other than its default.
+
+    @return The numerical parameters
+    """
+    return Eq6Numerics(
+        max_order=8,
+        beta_tolerance=1e-8,
+        del_tolerance=1e-8,
+        max_iterations=100,
+        search_tolerance=1e-7,
+        saturation_tolerance=1e-4,
+        max_assemblage_tries=50,
+        zero_order_step=1e-10,
+        max_prs_interval=0.1,
+    )
+
+
+@pytest.mark.parametrize(("cls", "values"), option_params())
+def test_option_fields(cls: type[msgspec.Struct], values: dict[str, object]) -> None:
+    """
+    Check that a class has exactly the expected fields, all of them required, and stores what it is given.
+
+    @param cls    The class
+    @param values Example values for each of its fields
+    """
+    fields = msgspec.structs.fields(cls)
+    assert {field.name for field in fields} == set(values)
+    assert all(field.required for field in fields)
+    assert msgspec.structs.asdict(cls(**values)) == values
+
+
+@pytest.mark.parametrize(("cls", "values"), option_params())
+def test_option_is_frozen_and_hashable(cls: type[msgspec.Struct], values: dict[str, object]) -> None:
+    """
+    Check that a class is frozen and hashable.
+
+    @param cls    The class
+    @param values Example values for each of its fields
+    """
+    assert cls.__struct_config__.frozen
+    assert hash(cls(**values)) == hash(cls(**values))
+
+
+@pytest.mark.parametrize(("cls", "values"), [p for p in option_params() if p.values[1]])
+def test_option_is_keyword_only(cls: type[msgspec.Struct], values: dict[str, object]) -> None:
+    """
+    Check that a class's fields can only be given by keyword.
+
+    Classes without fields are excluded.
+
+    @param cls    The class
+    @param values Example values for each of its fields
+    """
+    with pytest.raises(TypeError):
+        _ = cls(*values.values())
+
+
+@pytest.mark.parametrize(
+    ("union", "options"),
+    [
+        pytest.param(
+            Temperature,
+            [
+                ConstantTemperature(celsius=25.0),
+                TemperatureLinearInXi(base=25.0, derivative=0.5),
+                TemperatureLinearInTime(base=25.0, derivative=0.5),
+                FluidMixingTemperature(fluid1=25.0, fluid2=100.0, mass_ratio_factor=1.0),
+            ],
+            id="Temperature",
+        ),
+        pytest.param(
+            Pressure,
+            [
+                DataFileCurve(),
+                SteamSaturationCurve(),
+                ConstantPressure(bars=500.0),
+                PressureLinearInXi(base=1.013, derivative=10.0),
+                PressureLinearInTime(base=1.013, derivative=10.0),
+            ],
+            id="Pressure",
+        ),
+        pytest.param(SubsetSuppression, [SuppressAll(), SuppressAllWith(species="Ca++")], id="SubsetSuppression"),
+    ],
+)
+def test_union_round_trip(union: object, options: list[msgspec.Struct]) -> None:
+    """
+    Check that each member of a union decodes from JSON as the union to its own class.
+
+    Members with the same fields, such as `TemperatureLinearInXi` and `TemperatureLinearInTime`, can only be told apart
+    by their tags.
+
+    @param union   The union
+    @param options An example of each member of the union
+    """
+    for option in options:
+        decoded = msgspec.json.decode(msgspec.json.encode(option), type=union)
+        assert type(decoded) is type(option)
+        assert decoded == option
+
+
+def test_run_parameters_defaults() -> None:
+    """Check that `RunParameters` has exactly the expected fields, each with its default, so that none is required."""
+    fields = msgspec.structs.fields(RunParameters)
+    assert {field.name for field in fields} == set(RUN_PARAMETER_DEFAULTS)
+    assert msgspec.structs.asdict(RunParameters()) == RUN_PARAMETER_DEFAULTS
+
+
+def test_run_parameters_stores_non_defaults() -> None:
+    """Check that `RunParameters` stores a value other than the default for each field."""
+    parameters = msgspec.structs.asdict(full_run_parameters())
+    assert all(parameters[name] != default for name, default in RUN_PARAMETER_DEFAULTS.items())
+
+
+def test_intervals_defaults() -> None:
+    """Check that `Intervals` requires exactly `steps`, and that every interval defaults to `None` (never)."""
+    fields = msgspec.structs.fields(Intervals)
+    assert {field.name for field in fields if field.required} == {"steps"}
+    assert {field.name for field in fields if not field.required} == set(INTERVAL_DEFAULTS)
+    assert msgspec.structs.asdict(Intervals(steps=100)) == {**INTERVAL_DEFAULTS, "steps": 100}
+
+
+def test_intervals_stores_values() -> None:
+    """Check that `Intervals` stores a value for each interval."""
+    intervals = msgspec.structs.asdict(full_intervals())
+    assert all(intervals[name] is not None for name in INTERVAL_DEFAULTS)
+
+
+def test_numerics_defaults() -> None:
+    """Check that `Eq6Numerics` has exactly the expected fields, each with its default."""
+    fields = msgspec.structs.fields(Eq6Numerics)
+    assert {field.name for field in fields} == set(NUMERICS_DEFAULTS)
+    assert msgspec.structs.asdict(Eq6Numerics()) == NUMERICS_DEFAULTS
+
+
+def test_numerics_stores_non_defaults() -> None:
+    """Check that `Eq6Numerics` stores a value other than the default for each field."""
+    numerics = msgspec.structs.asdict(full_numerics())
+    assert all(numerics[name] != default for name, default in NUMERICS_DEFAULTS.items())
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        pytest.param(RunParameters, id="RunParameters"),
+        pytest.param(full_run_parameters, id="RunParameters-full"),
+        pytest.param(lambda: Intervals(steps=10000), id="Intervals"),
+        pytest.param(full_intervals, id="Intervals-full"),
+        pytest.param(Eq6Numerics, id="Eq6Numerics"),
+        pytest.param(full_numerics, id="Eq6Numerics-full"),
+    ],
+)
+def test_parameters_frozen_keyword_only_hashable_and_json(build: Callable[[], msgspec.Struct]) -> None:
+    """
+    Check that a parameter struct is frozen, keyword-only and hashable, and survives a round trip through JSON.
+
+    The round trip includes `None` values, which mean no limit or never.
+
+    @param build A function that builds the struct
+    """
+    parameters = build()
+    cls = type(parameters)
+    assert cls.__struct_config__.frozen
+    with pytest.raises(TypeError):
+        _ = cls(*msgspec.structs.astuple(parameters))
+    assert hash(parameters) == hash(build())
+    assert msgspec.json.decode(msgspec.json.encode(parameters), type=cls) == parameters
+
+
+@pytest.mark.parametrize(("cls", "types"), [pytest.param(c, ts, id=c.__name__) for c, ts in PARAMETER_TYPES])
+def test_parameter_field_types(cls: type[msgspec.Struct], types: dict[str, object]) -> None:
+    """
+    Check the declared type of each field of a parameter struct.
+
+    Comparing values cannot tell an `int` field from a `float` one, since `0 == 0.0`, but a `float` count decodes from
+    JSON as a float, which the renderers cannot write as an integer.
+
+    @param cls   The parameter struct
+    @param types The expected type of each of its fields
+    """
+    assert {field.name: field.type for field in msgspec.structs.fields(cls)} == types
