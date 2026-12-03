@@ -1,9 +1,9 @@
 """
-Render EQ3NR input files in menu ("D") format.
+Render EQ3NR and EQ6 input files in menu ("D") format.
 
-The renderers reproduce the output of the Fortran menu-format writer (`wr3d8`)
-exactly. Each block function returns the lines of one block of the file, without
-line endings, ending with the separator that follows the block.
+The renderers reproduce the output of the Fortran menu-format writers (`wr3d8`
+and `wr6d8`) exactly. Each block function returns the lines of one block of the
+file, without line endings, ending with the separator that follows the block.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from typing_extensions import assert_never
 
+from eq36.format import InputFormat
 from eq36.inputs.common import (
     AlterSuppress,
     AugmentG,
@@ -21,6 +22,7 @@ from eq36.inputs.common import (
     ComponentFraction,
     ConstantPressure,
     DataFileCurve,
+    Eq3Pressure,
     ExchangerComposition,
     IonExchanger,
     Name,
@@ -33,14 +35,24 @@ from eq36.inputs.common import (
 from eq36.inputs.enums import (
     ActivityModel,
     ActivityOptions,
+    BackupFile,
+    CalculationalMode,
+    CorrectorMode,
+    DebugDetail1,
     DebugDetail2,
     DebugDetail4,
     DebugGeneral,
     Eq3AdvancedPickup,
     Eq3DebugOptions,
     Eq3ModelOptions,
+    Eq6AdvancedPickup,
+    Eq6DebugOptions,
+    Eq6ModelOptions,
     IonPairKind,
+    KineticMode,
+    PhaseBoundarySearch,
     PhScale,
+    PhysicalSystem,
     PickupFile,
     PickupFormat,
     PrintActivityRatios,
@@ -50,7 +62,9 @@ from eq36.inputs.enums import (
     PrintPitzer,
     PrintReactions,
     PrintSaturation,
+    ReactantStatus,
     SolidSolutions,
+    TabFile,
     Toggle,
     ValueConstraint,
 )
@@ -74,7 +88,52 @@ from eq36.inputs.eq3 import (
     TdsPerLiter,
     Valued,
 )
+from eq36.inputs.eq6 import (
+    ActivationEnergy,
+    ActivationEnthalpy,
+    AqueousSpeciesReactant,
+    AreaDependence,
+    BackwardRateLaw,
+    ConstantArea,
+    ConstantTemperature,
+    Eq6Input,
+    Eq6Numerics,
+    Eq6Pressure,
+    Eq6Problem,
+    ExchangerReactant,
+    FixedFugacity,
+    FluidMixingTemperature,
+    ForwardRateLaw,
+    GasReactant,
+    GrowthLawArea,
+    Intervals,
+    Linear,
+    NoTemperatureDependence,
+    PartialEquilibrium,
+    PressureLinearInTime,
+    PressureLinearInXi,
+    PureMineral,
+    Reactant,
+    ReactantKind,
+    Relative,
+    RunParameters,
+    SolidSolutionReactant,
+    SpecialReactant,
+    SpecificArea,
+    SuppressAll,
+    SuppressAllWith,
+    Suppression,
+    Temperature,
+    TemperatureDependence,
+    TemperatureLinearInTime,
+    TemperatureLinearInXi,
+    Tst,
+    TstMechanism,
+    UseBackward,
+    UseForward,
+)
 from eq36.inputs.fortran import format_e, format_g, format_i
+from eq36.outputs.pickup import RawBottomHalf
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -169,7 +228,7 @@ def basis_switch_lines(switches: tuple[BasisSwitch, ...], title: str, var: str) 
     )
 
 
-def pressure_option_lines(pressure: DataFileCurve | SteamSaturationCurve | ConstantPressure) -> tuple[str, ...]:
+def eq3_pressure_option_lines(pressure: Eq3Pressure) -> tuple[str, ...]:
     """
     Render the pressure option block, `jpres3`, with its trailing separator.
 
@@ -1045,7 +1104,7 @@ def numerical_parameter_lines(numerics: Eq3Numerics) -> tuple[str, ...]:
     )
 
 
-def problem_lines(problem: Eq3Problem) -> tuple[str, ...]:
+def eq3_problem_lines(problem: Eq3Problem) -> tuple[str, ...]:
     """
     Render an EQ3NR problem.
 
@@ -1070,7 +1129,7 @@ def problem_lines(problem: Eq3Problem) -> tuple[str, ...]:
         ),
         row("Temperature (C)".ljust(24), format_e(problem.temperature, 12, 5), " (tempc)"),
         SEPARATOR,
-        *pressure_option_lines(problem.pressure),
+        *eq3_pressure_option_lines(problem.pressure),
         row("Density (g/cm3)".ljust(24), format_e(problem.density, 12, 5), " (rho)"),
         SEPARATOR,
         *tds_lines(problem.tds),
@@ -1112,7 +1171,939 @@ def render_eq3(eq3: Eq3Input) -> str:
 
     @return The text of the file, with a newline after every line
     """
-    return "\n".join(line for problem in eq3.problems for line in problem_lines(problem)) + "\n"
+    return "\n".join(line for problem in eq3.problems for line in eq3_problem_lines(problem)) + "\n"
 
 
-__all__ = ["render_eq3"]
+def valued_radio_group(
+    title: str,
+    choices: Iterable[tuple[int, str, tuple[tuple[str, str], ...]]],
+    selected: int,
+    values: tuple[float, ...],
+    prefix: tuple[str, ...] = (),
+) -> tuple[str, ...]:
+    """
+    Render a radio button group whose choices have value rows.
+
+    Each choice is followed by its value rows. The selected choice's rows hold
+    the given values, and the rows of the other choices are written as zero.
+
+    @param title    The title of the group
+    @param choices  The code and text of each choice, and the label and Fortran
+                    variable of each of its value rows, in the order they are
+                    written
+    @param selected The code of the selected choice
+    @param values   The values of the selected choice's rows, in order
+    @param prefix   The cells written before each row's contents, such as
+                    `("->",)` for a nested group
+
+    @return A row for the title, then a row for each choice followed by its
+            value rows
+    """
+    lines = [row(*prefix, title)]
+    for code, text, fields in choices:
+        lines.append(row(*prefix, choice(code, code == selected, text)))
+        field_values = values if code == selected else (0.0,) * len(fields)
+        lines.extend(
+            row(*prefix, f"{'':13}{label:<18}", format_e(value, 12, 5), f" ({var})")
+            for (label, var), value in zip(fields, field_values, strict=True)
+        )
+    return tuple(lines)
+
+
+## Each temperature choice: its code, its text, and the label and variable of each of its value rows
+TEMPERATURE_CHOICES = (
+    (0, "Constant temperature:", (("Value (C)", "tempcb"),)),
+    (1, "Linear tracking in Xi:", (("Base Value (C)", "tempcb"), ("Derivative", "ttk(1)"))),
+    (2, "Linear tracking in time:", (("Base Value (C)", "tempcb"), ("Derivative", "ttk(1)"))),
+    (
+        3,
+        "Fluid mixing tracking (fluid 2 = special reactant):",
+        (("T of fluid 1 (C)", "tempcb"), ("T of fluid 2 (C)", "ttk(2)"), ("Mass ratio factor", "ttk(1)")),
+    ),
+)
+
+
+def temperature_option_lines(temperature: Temperature) -> tuple[str, ...]:
+    """
+    Render the temperature option block, `jtemp`, with its trailing separator.
+
+    The values of the options that are not selected are written as zero.
+
+    @param temperature The temperature option
+
+    @return The lines of the block
+    """
+    match temperature:
+        case ConstantTemperature(celsius=celsius):
+            code, values = 0, (celsius,)
+        case TemperatureLinearInXi(base=base, derivative=derivative):
+            code, values = 1, (base, derivative)
+        case TemperatureLinearInTime(base=base, derivative=derivative):
+            code, values = 2, (base, derivative)
+        case FluidMixingTemperature(fluid1=fluid1, fluid2=fluid2, mass_ratio_factor=mass_ratio_factor):
+            code, values = (
+                3,
+                (
+                    fluid1,
+                    fluid2,
+                    mass_ratio_factor,
+                ),
+            )
+        case _:
+            assert_never(temperature)
+
+    return (
+        *valued_radio_group("Temperature option (jtemp):", TEMPERATURE_CHOICES, code, values),
+        SEPARATOR,
+    )
+
+
+## Each EQ6 pressure choice: its code, its text, and the label and variable of each of its value rows
+PRESSURE_CHOICES = (
+    (0, "Follow the data file reference pressure curve", ()),
+    (1, "Follow the 1.013-bar/steam-saturation curve", ()),
+    (2, "Constant pressure:", (("Value (bars)", "pressb"),)),
+    (3, "Linear tracking in Xi:", (("Base Value (bars)", "pressb"), ("Derivative", "ptk(1)"))),
+    (4, "Linear tracking in time:", (("Base Value (bars)", "pressb"), ("Derivative", "ptk(1)"))),
+)
+
+
+def eq6_pressure_option_lines(pressure: Eq6Pressure) -> tuple[str, ...]:
+    """
+    Render the EQ6 pressure option block, `jpress`, with its trailing separator.
+
+    The values of the options that are not selected are written as zero.
+
+    @param pressure The pressure option
+
+    @return The lines of the block
+    """
+    match pressure:
+        case DataFileCurve():
+            code, values = 0, ()
+        case SteamSaturationCurve():
+            code, values = 1, ()
+        case ConstantPressure(bars=bars):
+            code, values = 2, (bars,)
+        case PressureLinearInXi(base=base, derivative=derivative):
+            code, values = 3, (base, derivative)
+        case PressureLinearInTime(base=base, derivative=derivative):
+            code, values = 4, (base, derivative)
+        case _:
+            assert_never(pressure)
+
+    return (
+        *valued_radio_group("Pressure option (jpress):", PRESSURE_CHOICES, code, values),
+        SEPARATOR,
+    )
+
+
+## The type string of each kind of reactant, `urcjco(jcode(n))`
+REACTANT_TYPE_STRINGS: dict[type[ReactantKind], str] = {
+    PureMineral: "Pure mineral",
+    SolidSolutionReactant: "Solid solution",
+    SpecialReactant: "Special reactant",
+    AqueousSpeciesReactant: "Aqueous species",
+    GasReactant: "Gas species",
+    ExchangerReactant: "Generic ion exchanger",
+}
+
+## The status string of each reactant status, `urcjre(jreac(n))`
+REACTANT_STATUS_STRINGS = {
+    ReactantStatus.SATURATED_REACTING: "Saturated, reacting",
+    ReactantStatus.REACTING: "Reacting",
+    ReactantStatus.EXHAUSTED: "Exhausted",
+    ReactantStatus.SATURATED_NOT_REACTING: "Saturated, not reacting",
+}
+
+## The rate law string of each rate law, `urcnrk(nrk(jd,n))`
+RATE_LAW_STRINGS: dict[type[ForwardRateLaw | BackwardRateLaw], str] = {
+    UseBackward: "Use backward rate law",
+    UseForward: "Use forward rate law",
+    PartialEquilibrium: "Partial equilibrium",
+    Relative: "Relative rate equation",
+    Tst: "TST rate equation",
+    Linear: "Linear rate equation",
+}
+
+## The label of each rate law direction, `urcrld(jd)`, and its sign, `urcrls(jd)`, by direction
+RATE_LAW_DIRECTIONS = {1: ("Forward rate law", "+"), 2: ("Backward rate law", "-")}
+
+## The labels of the three relative rate rows, `urcrel(i,jd)`, by direction
+RELATIVE_RATE_LABELS = {
+    1: ("dXi(n)/dXi (mol/mol)", "d2Xi(n)/dXi2 (mol/mol2)", "d3Xi(n)/dXi3 (mol/mol3)"),
+    2: ("-dXi(n)/dXi (mol/mol)", "-d2Xi(n)/dXi2 (mol/mol2)", "-d3Xi(n)/dXi3 (mol/mol3)"),
+}
+
+## Each surface area choice: its code, its text, and the label and variable of its value row
+SURFACE_AREA_CHOICES = (
+    (0, "Constant surface area:", (("Value (cm2)", "sfcar(n)"),)),
+    (1, "Constant specific surface area:", (("Value (cm2/g)", "ssfcar(n)"),)),
+    (2, "n**2/3 growth law- current surface area:", (("Value (cm2)", "sfcar(n)"),)),
+)
+
+
+def surface_area_lines(area: AreaDependence) -> tuple[str, ...]:
+    """
+    Render a reactant's surface area option, `nsk(n)`, with its trailing separator.
+
+    @param area The surface area option
+
+    @return The lines of the option
+    """
+    match area:
+        case ConstantArea(cm2=cm2):
+            code, values = 0, (cm2,)
+        case SpecificArea(cm2_per_g=cm2_per_g):
+            code, values = 1, (cm2_per_g,)
+        case GrowthLawArea(cm2=cm2):
+            code, values = 2, (cm2,)
+        case _:
+            assert_never(area)
+    return (
+        *valued_radio_group("Surface area option (nsk(n)):", SURFACE_AREA_CHOICES, code, values, prefix=("->",)),
+        SEPARATOR,
+    )
+
+
+def temperature_dependence_lines(dependence: TemperatureDependence, jd: int) -> tuple[str, ...]:
+    """
+    Render how a rate constant varies with temperature, `iact(i,jd,n)`, with its trailing separator.
+
+    @param dependence The temperature dependence
+    @param jd         The direction of the rate law, 1 for forward and 2 for
+                      backward
+
+    @return The lines of the option
+    """
+    match dependence:
+        case NoTemperatureDependence():
+            code, values = 0, ()
+        case ActivationEnergy(kcal_per_mol=energy):
+            code, values = 1, (energy,)
+        case ActivationEnthalpy(kcal_per_mol=enthalpy):
+            code, values = 2, (enthalpy,)
+        case _:
+            assert_never(dependence)
+    choices = (
+        (0, "No temperature dependence", ()),
+        (1, "Constant activation energy:", (("Value (kcal/mol)", f"eact(i,{jd},n)"),)),
+        (2, "Constant activation enthalpy:", (("Value (kcal/mol)", f"hact(i,{jd},n)"),)),
+    )
+    title = f"Temperature dependence option (iact(i,{jd},n)):"
+    return (*valued_radio_group(title, choices, code, values, prefix=("----->",)), SEPARATOR)
+
+
+def mechanism_lines(i: int, jd: int, mechanism: TstMechanism | Linear) -> tuple[str, ...]:
+    """
+    Render a mechanism of a TST rate law, or the single mechanism of a linear rate law.
+
+    A TST mechanism has a sigma row, which a linear rate law does not. The
+    mechanism's activity product, if any, is not included.
+
+    @param i         The number of the mechanism, from 1
+    @param jd        The direction of the rate law, 1 for forward and 2 for
+                     backward
+    @param mechanism The mechanism
+
+    @return The lines of the mechanism, ending with the separator after its
+            temperature dependence
+    """
+    sign = RATE_LAW_DIRECTIONS[jd][1]
+    lines = [row("--->", f"Mechanism {i:2d}"), SEPARATOR]
+    if isinstance(mechanism, TstMechanism):
+        lines += [
+            row("----->", f"sigma(i,{sign},n)".ljust(24), format_e(mechanism.sigma, 12, 5), f" csigma(i,{jd},n)"),
+            SEPARATOR,
+        ]
+    lines += [
+        row(
+            "----->",
+            f"k(i,{sign},n) (mol/cm2/sec)".ljust(24),
+            format_e(mechanism.rate_constant, 12, 5),
+            f" rkb(i,{jd},n)",
+        ),
+        SEPARATOR,
+        row(
+            "----->",
+            "Ref. Temperature (C)".ljust(24),
+            format_e(mechanism.reference_temperature, 12, 5),
+            f" trkb(i,{jd},n)",
+        ),
+        SEPARATOR,
+        *temperature_dependence_lines(mechanism.temperature_dependence, jd),
+    ]
+    return tuple(lines)
+
+
+def rate_law_lines(law: ForwardRateLaw | BackwardRateLaw, jd: int) -> tuple[str, ...]:
+    """
+    Render a reactant's forward or backward rate law, `nrk(jd,n)`, with its trailing separator.
+
+    A relative rate law is written as three rows, of which the second and third
+    are zero. Each TST mechanism is followed by its kinetic activity product, or
+    a `None` row if it has none.
+
+    @param law The rate law
+    @param jd  The direction of the rate law, 1 for forward and 2 for backward
+
+    @return The lines of the rate law
+    """
+    label, sign = RATE_LAW_DIRECTIONS[jd]
+    lines = [row("->", label.ljust(26), RATE_LAW_STRINGS[type(law)].ljust(24), f" (urcnrk(nrk({jd},n)))"), SEPARATOR]
+    match law:
+        case UseBackward() | UseForward() | PartialEquilibrium():
+            pass
+        case Relative(rate=rate):
+            for i, (rate_label, value) in enumerate(zip(RELATIVE_RATE_LABELS[jd], (rate, 0.0, 0.0), strict=True), 1):
+                lines += [row("--->", rate_label.ljust(26), format_e(value, 12, 5), f" (rkb({i},{jd},n))"), SEPARATOR]
+        case Tst(mechanisms=mechanisms):
+            for i, mechanism in enumerate(mechanisms, 1):
+                lines += [
+                    *mechanism_lines(i, jd, mechanism),
+                    row("----->", f"Kinetic activity product species (ndact(i,{jd},n))"),
+                    SEPARATOR,
+                    row("------->", "Species".ljust(48), f"-N(j,i,{sign},n)"),
+                    row("------->", f" (udac(j,i,{jd},n))".ljust(48), f" (cdac(j,i,{jd},n))"),
+                    SEPARATOR,
+                ]
+                for term in mechanism.activity_product:
+                    # udac is a 24-character variable written as a48, which Fortran right-justifies
+                    lines += [
+                        row("------->", term.species.ljust(24).rjust(48), format_e(term.exponent, 12, 5)),
+                        SEPARATOR,
+                    ]
+                if not mechanism.activity_product:
+                    lines += [row("------->", "None".ljust(48), format_e(0.0, 12, 5)), SEPARATOR]
+        case Linear():
+            lines += mechanism_lines(1, jd, law)
+        case _:
+            assert_never(law)
+    return tuple(lines)
+
+
+def reactant_kind_lines(kind: ReactantKind) -> tuple[str, ...]:
+    """
+    Render the data specific to a kind of reactant, with its trailing separator.
+
+    Pure minerals, aqueous species and gases have no such data. A special
+    reactant's reaction is written with no rows if it is `None`.
+
+    @param kind The kind of reactant, with its data
+
+    @return The lines of the data, or none
+    """
+    match kind:
+        case PureMineral() | AqueousSpeciesReactant() | GasReactant():
+            return ()
+        case SolidSolutionReactant(end_members=end_members):
+            return (
+                row("->", "Composition"),
+                SEPARATOR,
+                row("--->", "Component".ljust(24), "Mole frac.".ljust(12), " (this is a table header)"),
+                SEPARATOR,
+                *(
+                    row("--->", member.name.ljust(24), format_e(member.fraction, 12, 5), " (ucxri(i,n), rxbari(i,n))")
+                    for member in end_members
+                ),
+                SEPARATOR,
+            )
+        case SpecialReactant(molar_volume=molar_volume, composition=composition, reaction=reaction):
+            return (
+                row("->", "Molar volume (cm3/mol)".ljust(25), format_e(molar_volume, 12, 5), " (vreac(n))"),
+                SEPARATOR,
+                row("->", "Composition"),
+                SEPARATOR,
+                row("--->", "Element".ljust(8), "Stoich. Number".ljust(22), " (this is a table header)"),
+                SEPARATOR,
+                *(
+                    row("--->", element.element.ljust(8), format_e(element.moles, 22, 15), " (uesri(i,n), cesri(i,n))")
+                    for element in composition
+                ),
+                SEPARATOR,
+                row("->", "Reaction"),
+                SEPARATOR,
+                row("--->", "Species".ljust(24), "Reaction Coefficient".ljust(22), " (this is a table header)"),
+                SEPARATOR,
+                *(
+                    row("--->", term.species.ljust(24), format_e(term.coefficient, 22, 15), " (ubsri(i,n), cbsri(i,n))")
+                    for term in reaction or ()
+                ),
+                SEPARATOR,
+            )
+        case ExchangerReactant(model=model, sites=sites):
+            lines = [
+                row("->", "Exchange model".ljust(16), model.value.ljust(24), " (ugermo(n))"),
+                SEPARATOR,
+                row("->", "Composition"),
+                SEPARATOR,
+            ]
+            for site in sites:
+                lines += [
+                    row("--->", "Exchange site".ljust(16), site.site.ljust(8), " (ugerji(j,n))"),
+                    SEPARATOR,
+                    row("----->", "Component".ljust(24), "Eq. frac.".ljust(12), " (this is a table header)"),
+                    SEPARATOR,
+                    *(
+                        row(
+                            "----->",
+                            species.name.ljust(24),
+                            format_e(species.fraction, 12, 5),
+                            " (ugersi(i,j,n), egersi(i,j,n))",
+                        )
+                        for species in site.species
+                    ),
+                ]
+            return (*lines, SEPARATOR)
+        case _:
+            assert_never(kind)
+
+
+def reactant_header_lines(
+    name: str, kind: str, status: str, moles_remaining: float, moles_destroyed: float
+) -> tuple[str, ...]:
+    """
+    Render the rows that start a reactant block: its name, type, status and amounts.
+
+    @param name            The name of the reactant, `ureac(n)`
+    @param kind            The type string of the reactant, `urcjco(jcode(n))`
+    @param status          The status string of the reactant, `urcjre(jreac(n))`
+    @param moles_remaining The moles of the reactant remaining, `morr(n)`
+    @param moles_destroyed The moles of the reactant destroyed, `modr(n)`
+
+    @return The rows, each followed by a separator
+    """
+    return (
+        row("Reactant".ljust(16), name.ljust(24), " (ureac(n))"),
+        SEPARATOR,
+        row("->", "Type".ljust(13), kind.ljust(24), " (urcjco(jcode(n)))"),
+        SEPARATOR,
+        row("->", "Status".ljust(13), status.ljust(24), " (urcjre(jreac(n)))"),
+        SEPARATOR,
+        row("->", "Amount remaining (moles)".ljust(25), format_e(moles_remaining, 12, 5), " (morr(n))"),
+        SEPARATOR,
+        row("->", "Amount destroyed (moles)".ljust(25), format_e(moles_destroyed, 12, 5), " (modr(n))"),
+        SEPARATOR,
+    )
+
+
+def single_reactant_lines(reactant: Reactant) -> tuple[str, ...]:
+    """
+    Render a reactant, with its trailing separator.
+
+    @param reactant The reactant
+
+    @return The lines of the reactant
+    """
+    return (
+        *reactant_header_lines(
+            reactant.name,
+            REACTANT_TYPE_STRINGS[type(reactant.kind)],
+            REACTANT_STATUS_STRINGS[reactant.status],
+            reactant.moles_remaining,
+            reactant.moles_destroyed,
+        ),
+        *reactant_kind_lines(reactant.kind),
+        *surface_area_lines(reactant.surface_area),
+        row("->", "Surface area factor".ljust(25), format_e(reactant.surface_area_factor, 12, 5), " (fkrc(n))"),
+        SEPARATOR,
+        *rate_law_lines(reactant.forward_rate, 1),
+        *rate_law_lines(reactant.backward_rate, 2),
+    )
+
+
+def reactant_lines(reactants: tuple[Reactant, ...]) -> tuple[str, ...]:
+    """
+    Render the reactant block, `nrct`, with its trailing separator.
+
+    An empty block is written as a placeholder reactant of `None` and zeros. The
+    comments listing the valid reactant strings are not included.
+
+    @param reactants The reactants
+
+    @return The lines of the block
+    """
+    return (
+        row("Reactants (Irreversible Reactions) ", " (nrct)"),
+        SEPARATOR,
+        *(line for reactant in reactants for line in single_reactant_lines(reactant)),
+        *(() if reactants else reactant_header_lines("None", "None", "None", 0.0, 0.0)),
+    )
+
+
+## The comments listing the valid reactant type, status and rate law strings
+REACTANT_SETTINGS_LINES = (
+    "* Valid reactant type strings (urcjco(jcode(n))) are:                          *",
+    "*    Pure mineral                Solid solution                                *",
+    "*    Special reactant            Aqueous species                               *",
+    "*    Gas species                 Generic ion exchanger                         *",
+    "*------------------------------------------------------------------------------*",
+    "* Valid reactant status strings (urcjre(jreac(n))) are:                        *",
+    "*    Saturated, reacting         Reacting                                      *",
+    "*    Exhausted                   Saturated, not reacting                       *",
+    "*------------------------------------------------------------------------------*",
+    "* Valid forward rate law strings (urcnrk(nrk(1,n))) are:                       *",
+    "*    Use backward rate law       Relative rate equation                        *",
+    "*    TST rate equation           Linear rate equation                          *",
+    "*------------------------------------------------------------------------------*",
+    "* Valid backward rate law strings (urcnrk(nrk(2,n))) are:                      *",
+    "*    Use forward rate law        Partial equilibrium                           *",
+    "*    Relative rate equation      TST rate equation                             *",
+    "*    Linear rate equation                                                      *",
+    COMMENT_SEPARATOR,
+)
+
+## The value written for a limit or interval of `None`, which means no limit or never
+NO_LIMIT = 1e38
+
+
+def value_row(label: str, value: float, var: str) -> tuple[str, str]:
+    """
+    Render a row of a labeled real value, and the separator that follows it.
+
+    @param label The label of the value
+    @param value The value
+    @param var   The Fortran variable
+
+    @return The row and the separator
+    """
+    return (row(label.ljust(25), format_e(value, 12, 5), f" ({var})"), SEPARATOR)
+
+
+def count_row(label: str, value: int, var: str) -> tuple[str, str]:
+    """
+    Render a row of a labeled integer written in 12 columns, and the separator that follows it.
+
+    @param label The label of the value
+    @param value The value
+    @param var   The Fortran variable
+
+    @return The row and the separator
+    """
+    return (row(label.ljust(25), format_i(value, 12), f" ({var})"), SEPARATOR)
+
+
+def limit(value: float | None, sign: float = 1.0) -> float:
+    """
+    Return the value to write for a limit or interval, writing `None` as plus or minus 1e38.
+
+    @param value The limit or interval, or `None` for no limit or never
+    @param sign  The sign of the value written for `None`, -1 for a minimum
+
+    @return The value to write
+    """
+    return sign * NO_LIMIT if value is None else value
+
+
+def run_parameter_lines(run: RunParameters) -> tuple[str, ...]:
+    """
+    Render the run parameter block, with its trailing separator.
+
+    @param run The run parameters
+
+    @return The lines of the block
+
+    @note XCON6's own writer, `wr6d8`, writes the maximum pH in the row of the
+          maximum Eh; this writes the maximum Eh there.
+    """
+    return (
+        row("Starting, minimum, and maximum values of key run parameters."),
+        SEPARATOR,
+        *value_row("Starting Xi value", run.xi_start, "xistti"),
+        *value_row("Maximum Xi value", run.xi_max, "ximaxi"),
+        *value_row("Starting time (seconds)", run.time_start, "tistti"),
+        *value_row("Maximum time (seconds)", limit(run.time_max), "timmxi"),
+        *value_row("Minimum value of pH", limit(run.ph_min, -1.0), "phmini"),
+        *value_row("Maximum value of pH", limit(run.ph_max), "phmaxi"),
+        *value_row("Minimum value of Eh (v)", limit(run.eh_min, -1.0), "ehmini"),
+        *value_row("Maximum value of Eh (v)", limit(run.eh_max), "ehmaxi"),
+        *value_row("Minimum value of log fO2", limit(run.log_fo2_min, -1.0), "o2mini"),
+        *value_row("Maximum value of log fO2", limit(run.log_fo2_max), "o2maxi"),
+        *value_row("Minimum value of aw", limit(run.aw_min, -1.0), "awmini"),
+        *value_row("Maximum value of aw", limit(run.aw_max), "awmaxi"),
+        *count_row("Maximum number of steps", run.max_steps, "kstpmx"),
+    )
+
+
+def interval_lines(intervals: Intervals, kind: str, suffixes: tuple[str, str, str]) -> tuple[str, ...]:
+    """
+    Render the print or plot interval block, with its trailing separator.
+
+    @param intervals The intervals
+    @param kind      The kind of intervals, `"print"` or `"plot"`, as it appears
+                     in the labels
+    @param suffixes  The endings of the Fortran variable names of the linear
+                     intervals, the log intervals and the steps, which are
+                     `("prn", "prl", "ppmx")` for printing and `("plo", "pll",
+                     "plmx")` for plotting
+
+    @return The lines of the block
+    """
+    linear, log, steps = suffixes
+    return (
+        row(f"{kind.capitalize()} interval parameters."),
+        SEPARATOR,
+        *value_row(f"Xi {kind} interval", limit(intervals.xi), f"dlx{linear}"),
+        *value_row(f"Log Xi {kind} interval", limit(intervals.log_xi), f"dlx{log}"),
+        *value_row(f"Time {kind} interval", limit(intervals.time), f"dlt{linear}"),
+        *value_row(f"Log time {kind} interval", limit(intervals.log_time), f"dlt{log}"),
+        *value_row(f"pH {kind} interval", limit(intervals.ph), f"dlh{linear}"),
+        *value_row(f"Eh (v) {kind} interval", limit(intervals.eh), f"dle{linear}"),
+        *value_row(f"Log fO2 {kind} interval", limit(intervals.log_fo2), f"dlo{linear}"),
+        *value_row(f"aw {kind} interval", limit(intervals.aw), f"dla{linear}"),
+        *count_row(f"Steps {kind} interval", intervals.steps, f"ks{steps}"),
+    )
+
+
+## The choices of the EQ6 model options that are off or on, `iopt(5)`, `iopt(6)`, `iopt(7)`, `iopt(9)` and `iopt(15)`
+DO_IT_LABELS = [(False, "Don't do it"), (True, "Do it")]
+
+## The choices of `iopt(1)`, the physical system model
+PHYSICAL_SYSTEM_LABELS = [
+    (PhysicalSystem.CLOSED, "Closed system"),
+    (PhysicalSystem.TITRATION, "Titration system"),
+    (PhysicalSystem.FLOW_THROUGH, "Fluid-centered flow-through open system"),
+]
+
+## The choices of `iopt(2)`, the kinetic mode
+KINETIC_MODE_LABELS = [
+    (KineticMode.REACTION_PROGRESS, "Reaction progress mode (arbitrary kinetics)"),
+    (KineticMode.TIME, "Reaction progress/time mode (true kinetics)"),
+]
+
+## The choices of `iopt(3)`, how to search for phase boundaries
+PHASE_BOUNDARY_LABELS = [
+    (PhaseBoundarySearch.SEARCH_AND_CONSTRAIN, "Search for phase boundaries and constrain the step size to match"),
+    (PhaseBoundarySearch.SEARCH_AND_PRINT, "Search for phase boundaries and print their locations"),
+    (PhaseBoundarySearch.NONE, "Don't search for phase boundaries"),
+]
+
+## The choices of `iopt(10)`, whether to clear the PRS solids at the end of the run
+CLEAR_PRS_END_LABELS = [(False, "Don't do it"), (True, "Do it, unless numerical problems cause early termination")]
+
+## The choices of `iopt(13)`, the calculational mode
+CALCULATIONAL_MODE_LABELS = [
+    (CalculationalMode.NORMAL, "Normal path tracing"),
+    (CalculationalMode.ECONOMY, "Economy mode (if permissible)"),
+    (CalculationalMode.SUPER_ECONOMY, "Super economy mode (if permissible)"),
+]
+
+## The choices of `iopt(14)`, the correctors the ODE integrator may use
+CORRECTOR_MODE_LABELS = [
+    (CorrectorMode.STIFF_AND_SIMPLE, "Allow Stiff and Simple Correctors"),
+    (CorrectorMode.SIMPLE, "Allow Only the Simple Corrector"),
+    (CorrectorMode.STIFF, "Allow Only the Stiff Corrector"),
+    (CorrectorMode.NONE, "Allow No Correctors"),
+]
+
+## The choices of `iopt(16)`, whether to write a BACKUP file
+BACKUP_FILE_LABELS = [
+    (BackupFile.NONE, "Don't write a BACKUP file"),
+    (BackupFile.WRITE, "Write BACKUP files"),
+    (BackupFile.SEQUENTIAL, "Write a sequential BACKUP file"),
+]
+
+## The choices of `iopt(18)`, whether to write a TAB file
+TAB_FILE_LABELS = [
+    (TabFile.NONE, "Don't write a TAB file"),
+    (TabFile.WRITE, "Write a TAB file"),
+    (TabFile.PREPEND_TABX, "Write a TAB file, prepending TABX file data from a previous run"),
+]
+
+## The choices of `iopt(20)`, the kind of PICKUP file EQ6 writes
+EQ6_ADVANCED_PICKUP_LABELS = [
+    (Eq6AdvancedPickup.NORMAL, "Write a normal EQ6 PICKUP file"),
+    (Eq6AdvancedPickup.FLUID_MIXING, "Write an EQ6 INPUT file with Fluid 1 set up for fluid mixing"),
+]
+
+
+@functools.cache
+def eq6_model_option_lines(options: Eq6ModelOptions) -> tuple[str, ...]:
+    """
+    Render the EQ6 model option switch block, `iopt`, with its trailing separator.
+
+    The result is cached for each set of options.
+
+    @param options The model option switches
+
+    @return The lines of the block
+    """
+    groups = (
+        ("iopt(1) - Physical System Model Selection:", PHYSICAL_SYSTEM_LABELS, options.physical_system),
+        ("iopt(2) - Kinetic Mode Selection:", KINETIC_MODE_LABELS, options.kinetic_mode),
+        ("iopt(3) - Phase Boundary Searches:", PHASE_BOUNDARY_LABELS, options.phase_boundaries),
+        ("iopt(4) - Solid Solutions:", SOLID_SOLUTION_LABELS, options.solid_solutions),
+        ("iopt(5) - Clear the ES Solids Read from the INPUT File:", DO_IT_LABELS, options.clear_es_input),
+        (
+            "iopt(6) - Clear the ES Solids at the Initial Value of Reaction Progress:",
+            DO_IT_LABELS,
+            options.clear_es_initial,
+        ),
+        ("iopt(7) - Clear the ES Solids at the End of the Run:", DO_IT_LABELS, options.clear_es_end),
+        ("iopt(9) - Clear the PRS Solids Read from the INPUT file:", DO_IT_LABELS, options.clear_prs_input),
+        ("iopt(10) - Clear the PRS Solids at the End of the Run:", CLEAR_PRS_END_LABELS, options.clear_prs_end),
+        (
+            "iopt(11) - Auto Basis Switching in pre-N-R Optimization:",
+            AUTO_BASIS_SWITCHING_LABELS,
+            options.auto_basis_switching,
+        ),
+        (
+            "iopt(12) - Auto Basis Switching after Newton-Raphson Iteration:",
+            AUTO_BASIS_SWITCHING_LABELS,
+            options.auto_basis_switching_after_nr,
+        ),
+        ("iopt(13) - Calculational Mode Selection:", CALCULATIONAL_MODE_LABELS, options.calculational_mode),
+        ("iopt(14) - ODE Integrator Corrector Mode Selection:", CORRECTOR_MODE_LABELS, options.corrector_mode),
+        ("iopt(15) - Force the Suppression of All Redox Reactions:", DO_IT_LABELS, options.suppress_redox),
+        ("iopt(16) - BACKUP File Options:", BACKUP_FILE_LABELS, options.backup_file),
+        ("iopt(17) - PICKUP File Options:", PICKUP_FILE_LABELS, options.pickup_file),
+        ("iopt(18) - TAB File Options:", TAB_FILE_LABELS, options.tab_file),
+        ("iopt(20) - Advanced EQ6 PICKUP File Options:", EQ6_ADVANCED_PICKUP_LABELS, options.advanced_pickup),
+    )
+    return (
+        row('Iopt Model Option Switches ("( 0)" marks default choices)'),
+        SEPARATOR,
+        *(line for title, labels, value in groups for line in (*radio_group(title, labels, value), SEPARATOR)),
+    )
+
+
+## The choices of `iodb(2)`, which kinetics diagnostic messages to print
+DEBUG_KINETICS_LABELS = [
+    (DebugGeneral.NONE, "Don't print"),
+    (DebugGeneral.LEVEL_1, "Print Level 1 kinetics diagnostic messages"),
+    (DebugGeneral.LEVEL_2, "Print Level 1 and Level 2 kinetics diagnostic messages"),
+]
+
+## The choices of `iodb(5)`, how much step-size and order selection information to print
+DEBUG_STEP_SIZE_LABELS = [
+    (DebugDetail2.NONE, "Don't print"),
+    (DebugDetail2.SUMMARY, "Print summary information"),
+    (DebugDetail2.DETAILED, "Print detailed information"),
+]
+
+## The choices of `iodb(7)`, how much general search information to print
+DEBUG_SEARCH_LABELS = [
+    (DebugDetail1.NONE, "Don't print"),
+    (DebugDetail1.SUMMARY, "Print summary information"),
+]
+
+## The choices of `iodb(8)`, how much ODE corrector iteration information to print
+DEBUG_ODE_CORRECTOR_LABELS = [
+    (DebugDetail2.NONE, "Don't print"),
+    (DebugDetail2.SUMMARY, "Print summary information"),
+    (DebugDetail2.DETAILED, "Print detailed information (including the betar and delvcr vectors)"),
+]
+
+
+@functools.cache
+def eq6_debug_option_lines(options: Eq6DebugOptions) -> tuple[str, ...]:
+    """
+    Render the EQ6 debugging print option switch block, `iodb`, with its trailing separator.
+
+    The result is cached for each set of options.
+
+    @param options The debugging print option switches
+
+    @return The lines of the block
+    """
+    groups = (
+        ("iodb(1) - Print General Diagnostic Messages:", DEBUG_GENERAL_LABELS, options.general),
+        ("iodb(2) - Kinetics Related Diagnostic Messages:", DEBUG_KINETICS_LABELS, options.kinetics),
+        ("iodb(3) - Print Pre-Newton-Raphson Optimization Information:", DEBUG_PRE_NR_LABELS, options.pre_nr),
+        ("iodb(4) - Print Newton-Raphson Iteration Information:", DEBUG_NR_LABELS, options.nr),
+        ("iodb(5) - Print Step-Size and Order Selection:", DEBUG_STEP_SIZE_LABELS, options.step_size),
+        (
+            "iodb(6) - Print Details of Hypothetical Affinity Calculations:",
+            DEBUG_AFFINITY_LABELS,
+            options.hypothetical_affinity,
+        ),
+        (
+            "iodb(7) - Print General Search (e.g., for a phase boundary) Information:",
+            DEBUG_SEARCH_LABELS,
+            options.search,
+        ),
+        ("iodb(8) - Print ODE Corrector Iteration Information:", DEBUG_ODE_CORRECTOR_LABELS, options.ode_corrector),
+    )
+    return (
+        row('Iodb Debugging Print Option Switches ("( 0)" marks default choices)'),
+        SEPARATOR,
+        *(line for title, labels, value in groups for line in (*radio_group(title, labels, value), SEPARATOR)),
+    )
+
+
+## The comments listing the valid mineral subset suppression strings
+SUBSET_SUPPRESSION_STRING_LINES = (
+    "* Valid mineral sub-set selection suppression option strings (uxopt(n)) are:   *",
+    "*    None        All         Alwith      Allwith                               *",
+    COMMENT_SEPARATOR,
+)
+
+
+def subset_suppression_row(suppression: Suppression | None) -> str:
+    """
+    Render a row of the mineral subset suppression table.
+
+    @param suppression The suppression option, or `None` for the placeholder row
+                       of an empty table
+
+    @return The row
+    """
+    match suppression:
+        case SuppressAll():
+            option, species = "All", ""
+        case SuppressAllWith(species=species):
+            option = "Allwith"
+        case None:
+            option, species = "None", "None"
+        case _:
+            assert_never(suppression)
+    return row(option.ljust(8), species.ljust(24), " (uxopt(n), uxcat(n))")
+
+
+def subset_suppression_lines(suppressions: tuple[Suppression, ...], exceptions: tuple[str, ...]) -> tuple[str, ...]:
+    """
+    Render the mineral subset suppression block, `nxopt`, and its exceptions, `nxopex`, with their trailing separator.
+
+    The comments listing the valid suppression strings are written between the
+    two tables. Empty tables are written as a single placeholder row.
+
+    @param suppressions The mineral subset suppression options
+    @param exceptions   The minerals excepted from the suppressions
+
+    @return The lines of the block
+    """
+    return (
+        row("Mineral Sub-Set Selection Suppression Options ", " (nxopt)"),
+        SEPARATOR,
+        row("Option  ", "Sub-Set Defining Species", " (this is a table header)"),
+        SEPARATOR,
+        *(subset_suppression_row(suppression) for suppression in suppressions or (None,)),
+        SEPARATOR,
+        *SUBSET_SUPPRESSION_STRING_LINES,
+        row("Exceptions to the Mineral Sub-Set Selection Suppression Options ", " (nxopex)"),
+        SEPARATOR,
+        row("Mineral".ljust(24), " (this is a table header)"),
+        SEPARATOR,
+        *(row(mineral.ljust(24), " (uxopex(n))") for mineral in exceptions or ("None",)),
+        SEPARATOR,
+    )
+
+
+def fixed_fugacity_lines(fugacities: tuple[FixedFugacity, ...]) -> tuple[str, ...]:
+    """
+    Render the fixed fugacity block, `nffg`, with its trailing separator.
+
+    An empty table is written as a single placeholder row.
+
+    @param fugacities The fixed fugacity options
+
+    @return The lines of the block
+    """
+    rows = [(f.gas, f.moles_to_add, f.log_fugacity) for f in fugacities] or [("None", 0.0, 0.0)]
+    return (
+        row("Fixed Fugacity Options ", " (nffg)"),
+        SEPARATOR,
+        row("Gas".ljust(24), "Moles to Add ", "Log Fugacity ", " --"),
+        row(" (uffg(n))".ljust(24), " (moffg(n))  ", " (xlkffg(n)) ", " --"),
+        SEPARATOR,
+        *(
+            row(gas.ljust(24), f" {format_e(moles, 12, 5)}", f" {format_e(log_f, 12, 5)}", " --")
+            for gas, moles, log_f in rows
+        ),
+        SEPARATOR,
+    )
+
+
+def eq6_numerical_parameter_lines(numerics: Eq6Numerics) -> tuple[str, ...]:
+    """
+    Render the EQ6 numerical parameter block, with its trailing separator.
+
+    @param numerics The numerical parameters
+
+    @return The lines of the block
+
+    @note The maximum order, iterations and assemblage tries are written in 3
+          columns, so a value outside -99..999 makes its line longer than 80
+          characters.
+    """
+
+    def real(label: str, value: float, var: str) -> str:
+        return row(label.ljust(43), format_e(value, 12, 5), f" ({var})")
+
+    def count(label: str, value: int, var: str) -> str:
+        return row(label.ljust(43), " " + format_i(value, 3) + " " * 8, f" ({var})")
+
+    return (
+        row("Numerical Parameters"),
+        SEPARATOR,
+        count("Max. finite-difference order", numerics.max_order, "nordmx"),
+        real("Beta convergence tolerance", numerics.beta_tolerance, "tolbt"),
+        real("Del convergence tolerance", numerics.del_tolerance, "toldl"),
+        count("Max. No. of N-R iterations", numerics.max_iterations, "itermx"),
+        real("Search/find convergence tolerance", numerics.search_tolerance, "tolxsf"),
+        real("Saturation tolerance", numerics.saturation_tolerance, "tolsat"),
+        count("Max. No. of Phase Assemblage Tries", numerics.max_assemblage_tries, "ntrymx"),
+        real("Zero order step size (in Xi)", numerics.zero_order_step, "dlxmx0"),
+        real("Max. interval in Xi between PRS transfers", numerics.max_prs_interval, "dlxdmp"),
+        SEPARATOR,
+    )
+
+
+def eq6_problem_lines(problem: Eq6Problem) -> tuple[str, ...]:
+    """
+    Render the top half of an EQ6 problem.
+
+    @param problem The problem
+
+    @return The lines of the top half, from its leading separator to the
+            separator after the numerical parameters
+    """
+    return (
+        SEPARATOR,
+        row(" Main Title".ljust(24), " (utitl1(n))"),
+        SEPARATOR,
+        *(row(line) for line in problem.title.split("\n")),
+        SEPARATOR,
+        *temperature_option_lines(problem.temperature),
+        *eq6_pressure_option_lines(problem.pressure),
+        *reactant_lines(problem.reactants),
+        *REACTANT_SETTINGS_LINES,
+        *run_parameter_lines(problem.run),
+        *interval_lines(problem.print_intervals, "print", ("prn", "prl", "ppmx")),
+        *interval_lines(problem.plot_intervals, "plot", ("plo", "pll", "plmx")),
+        *eq6_model_option_lines(problem.model_options),
+        *print_option_lines(problem.print_options),
+        *eq6_debug_option_lines(problem.debug_options),
+        *subset_suppression_lines(problem.subset_suppressions, problem.suppression_exceptions),
+        *fixed_fugacity_lines(problem.fixed_fugacities),
+        *eq6_numerical_parameter_lines(problem.numerics),
+    )
+
+
+def render_eq6(eq6: Eq6Input) -> str:
+    """
+    Render an EQ6 input file in menu format.
+
+    Each problem is written as its top half, with a newline after every line,
+    followed by the text of its bottom half as it is. Stacked problems are
+    written one after another. The bottom halves are checked before anything is
+    rendered.
+
+    @param eq6 The input file
+
+    @return The text of the file, which ends with a newline if the last bottom
+            half's text does
+
+    @throws ValueError if a problem's bottom half is raw text in compact format,
+            naming the first such problem
+    """
+    for n, problem in enumerate(eq6.problems, 1):
+        if isinstance(problem.bottom_half, RawBottomHalf) and problem.bottom_half.format != InputFormat.MENU:
+            msg = (
+                f"problem {n}: a {problem.bottom_half.format.name.lower()} bottom half cannot be written in menu format"
+            )
+            raise ValueError(msg)
+    return "".join("\n".join(eq6_problem_lines(problem)) + "\n" + problem.bottom_half.text for problem in eq6.problems)
+
+
+__all__ = ["render_eq3", "render_eq6"]
