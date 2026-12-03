@@ -6,9 +6,14 @@ and pressure options, the run parameters, the print and plot intervals, the
 mineral subset suppressions, the fixed fugacities and the numerical parameters.
 """
 
+from __future__ import annotations
+
+from typing import TypeAlias
+
 from msgspec import Struct
 
-from eq36.inputs.common import Name
+from eq36.inputs.common import ComponentFraction, Name, Name8, SiteComposition
+from eq36.inputs.enums import ExchangeModel, ReactantStatus
 
 
 class ConstantTemperature(Struct, frozen=True, kw_only=True, tag=True):
@@ -196,3 +201,246 @@ class TemperatureLinearInXi(Struct, frozen=True, kw_only=True, tag=True):
     base: float
     ## The rate of change of the temperature in degrees Celsius per unit of Xi, `ttk(1)`
     derivative: float
+
+
+class ActivationEnergy(Struct, frozen=True, kw_only=True, tag=True):
+    """A rate constant that varies with temperature through a constant activation energy, `iact = 1`."""
+
+    ## The activation energy in kcal/mol, `eact`
+    kcal_per_mol: float
+
+
+class ActivationEnthalpy(Struct, frozen=True, kw_only=True, tag=True):
+    """A rate constant that varies with temperature through a constant activation enthalpy, `iact = 2`."""
+
+    ## The activation enthalpy in kcal/mol, `hact`
+    kcal_per_mol: float
+
+
+class ActivityProductTerm(Struct, frozen=True, kw_only=True):
+    """A species in the kinetic activity product of a TST mechanism."""
+
+    ## The species, `udac(j,i,jd,n)`
+    species: Name
+    ## The exponent of the species' activity, -N(j,i,±,n), `cdac(j,i,jd,n)`
+    exponent: float
+
+
+class AqueousSpeciesReactant(Struct, frozen=True, kw_only=True, tag=True):
+    """An aqueous species reactant, `jcode = 3`."""
+
+
+class ConstantArea(Struct, frozen=True, kw_only=True, tag=True):
+    """A constant surface area, `nsk = 0`."""
+
+    ## The surface area in cm2, `sfcar(n)`
+    cm2: float
+
+
+class ElementAmount(Struct, frozen=True, kw_only=True):
+    """The amount of an element in a mole of a special reactant."""
+
+    ## The element, `uesri(i,n)`
+    element: Name8
+    ## The moles of the element, `cesri(i,n)`
+    moles: float
+
+
+class ExchangerReactant(Struct, frozen=True, kw_only=True, tag=True):
+    """A generic ion exchanger reactant, `jcode = 5`."""
+
+    ## The exchange model, which must match the exchanger's creation block, `ugermo(n)`
+    model: ExchangeModel
+    ## The composition of each site, `ugerji`, `ugersi` and `egersi`
+    sites: tuple[SiteComposition, ...]
+
+
+class GasReactant(Struct, frozen=True, kw_only=True, tag=True):
+    """A gas reactant, `jcode = 4`."""
+
+
+class GrowthLawArea(Struct, frozen=True, kw_only=True, tag=True):
+    """A surface area that follows the n**(2/3) growth law, `nsk = 2`."""
+
+    ## The current surface area in cm2, `sfcar(n)`
+    cm2: float
+
+
+class NoTemperatureDependence(Struct, frozen=True, kw_only=True, tag=True):
+    """A rate constant that does not vary with temperature, `iact = 0`."""
+
+
+class PartialEquilibrium(Struct, frozen=True, kw_only=True, tag=True):
+    """Hold the reactant in partial equilibrium, a backward rate law, `nrk(2,n) = 0`."""
+
+
+class PureMineral(Struct, frozen=True, kw_only=True, tag=True):
+    """A pure mineral reactant, `jcode = 0`."""
+
+
+class ReactionCoefficient(Struct, frozen=True, kw_only=True):
+    """A species and its coefficient in the reaction of a special reactant."""
+
+    ## The species, `ubsri(i,n)`
+    species: Name
+    ## The reaction coefficient of the species, `cbsri(i,n)`
+    coefficient: float
+
+
+class Relative(Struct, frozen=True, kw_only=True, tag=True):
+    """A relative rate law, `nrk = 1`."""
+
+    ## The rate relative to the overall reaction progress, dXi(n)/dXi in mol/mol, `rkb(1,jd,n)`
+    rate: float
+
+
+class SolidSolutionReactant(Struct, frozen=True, kw_only=True, tag=True):
+    """A solid solution reactant, `jcode = 1`."""
+
+    ## The mole fractions of its end members, `ucxri` and `rxbari`; EQ6 renormalizes fractions that do not sum to 1
+    end_members: tuple[ComponentFraction, ...]
+
+
+class SpecificArea(Struct, frozen=True, kw_only=True, tag=True):
+    """A constant specific surface area, `nsk = 1`."""
+
+    ## The specific surface area in cm2/g, `ssfcar(n)`
+    cm2_per_g: float
+
+
+class Tst(Struct, frozen=True, kw_only=True, tag=True):
+    """A transition state theory rate law, `nrk = 2`."""
+
+    ## The mechanisms whose rates are summed
+    mechanisms: tuple[TstMechanism, ...]
+
+
+class UseBackward(Struct, frozen=True, kw_only=True, tag=True):
+    """Use the backward rate law in the forward direction, `nrk(1,n) = -1`."""
+
+
+class UseForward(Struct, frozen=True, kw_only=True, tag=True):
+    """Use the forward rate law in the backward direction, `nrk(2,n) = -1`."""
+
+
+class SpecialReactant(Struct, frozen=True, kw_only=True, tag=True):
+    """A special reactant, defined by its composition, `jcode = 2`."""
+
+    ## The molar volume in cm3/mol, `vreac(n)`
+    molar_volume: float
+    ## The moles of each element in a mole of the reactant, `uesri` and `cesri`
+    composition: tuple[ElementAmount, ...]
+    ## The reaction, starting with the reactant, `ubsri` and `cbsri`; `None` for EQ6 to build it
+    reaction: tuple[ReactionCoefficient, ...] | None = None
+
+
+## How the rate constant of a TST mechanism or linear rate law varies with temperature, `iact`
+TemperatureDependence: TypeAlias = NoTemperatureDependence | ActivationEnergy | ActivationEnthalpy
+
+
+class Linear(Struct, frozen=True, kw_only=True, tag=True):
+    """A linear rate law, `nrk = 3`."""
+
+    ## The rate constant in mol/cm2/s, `rkb(1,jd,n)`
+    rate_constant: float
+    ## The temperature in degrees Celsius at which the rate constant applies, `trkb(1,jd,n)`
+    reference_temperature: float
+    ## How the rate constant varies with temperature, `iact(1,jd,n)`
+    temperature_dependence: TemperatureDependence = NoTemperatureDependence()
+
+
+class TstMechanism(Struct, frozen=True, kw_only=True):
+    """A mechanism of a transition state theory rate law."""
+
+    ## The rate constant in mol/cm2/s, `rkb(i,jd,n)`
+    rate_constant: float
+    ## The temperature in degrees Celsius at which the rate constant applies, `trkb(i,jd,n)`
+    reference_temperature: float
+    ## The stoichiometric factor sigma, `csigma(i,jd,n)`
+    sigma: float = 1.0
+    ## How the rate constant varies with temperature, `iact(i,jd,n)`
+    temperature_dependence: TemperatureDependence = NoTemperatureDependence()
+    ## The species of the kinetic activity product, `ndact(i,jd,n)` rows
+    activity_product: tuple[ActivityProductTerm, ...] = ()
+
+
+## The kind of a reactant, with its kind-specific data, `jcode`
+ReactantKind: TypeAlias = (
+    PureMineral | SolidSolutionReactant | SpecialReactant | AqueousSpeciesReactant | GasReactant | ExchangerReactant
+)
+
+## The surface area option of a reactant, `nsk`
+AreaDependence: TypeAlias = ConstantArea | SpecificArea | GrowthLawArea
+
+## The forward rate law of a reactant, `nrk(1,n)`
+ForwardRateLaw: TypeAlias = UseBackward | Relative | Tst | Linear
+
+## The backward rate law of a reactant, `nrk(2,n)`
+BackwardRateLaw: TypeAlias = UseForward | PartialEquilibrium | Relative | Tst | Linear
+
+
+class Reactant(Struct, frozen=True, kw_only=True):
+    """An EQ6 reactant, a species or phase that reacts irreversibly, `ureac(n)`."""
+
+    ## The name of the reactant, `ureac(n)`
+    name: Name
+    ## The kind of reactant, with its kind-specific data, `jcode(n)`
+    kind: ReactantKind
+    ## The moles of the reactant remaining, `morr(n)`
+    moles_remaining: float
+    ## The status of the reactant, `jreac(n)`
+    status: ReactantStatus = ReactantStatus.REACTING
+    ## The moles of the reactant destroyed, `modr(n)`
+    moles_destroyed: float = 0.0
+    ## The surface area option, `nsk(n)`, `sfcar(n)` and `ssfcar(n)`
+    surface_area: AreaDependence = ConstantArea(cm2=0.0)
+    ## The factor that multiplies the surface area, `fkrc(n)`
+    surface_area_factor: float = 1.0
+    ## The forward rate law, `nrk(1,n)`
+    forward_rate: ForwardRateLaw = Relative(rate=1.0)
+    ## The backward rate law, `nrk(2,n)`
+    backward_rate: BackwardRateLaw = PartialEquilibrium()
+
+
+__all__ = [
+    "ActivationEnergy",
+    "ActivationEnthalpy",
+    "ActivityProductTerm",
+    "AqueousSpeciesReactant",
+    "AreaDependence",
+    "BackwardRateLaw",
+    "ConstantArea",
+    "ConstantTemperature",
+    "ElementAmount",
+    "Eq6Numerics",
+    "ExchangerReactant",
+    "FixedFugacity",
+    "FluidMixingTemperature",
+    "ForwardRateLaw",
+    "GasReactant",
+    "GrowthLawArea",
+    "Intervals",
+    "Linear",
+    "NoTemperatureDependence",
+    "PartialEquilibrium",
+    "PressureLinearInTime",
+    "PressureLinearInXi",
+    "PureMineral",
+    "Reactant",
+    "ReactantKind",
+    "ReactionCoefficient",
+    "Relative",
+    "RunParameters",
+    "SolidSolutionReactant",
+    "SpecialReactant",
+    "SpecificArea",
+    "SuppressAll",
+    "SuppressAllWith",
+    "TemperatureDependence",
+    "TemperatureLinearInTime",
+    "TemperatureLinearInXi",
+    "Tst",
+    "TstMechanism",
+    "UseBackward",
+    "UseForward",
+]
