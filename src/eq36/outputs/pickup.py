@@ -16,7 +16,7 @@ PICKUP_MARKERS = {
 }
 
 
-class RawBottomHalf(Struct, frozen=True, kw_only=True, tag=True):
+class RawBottomHalf(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """The bottom half of an EQ6 input file problem, as the text EQ3NR wrote."""
 
     ## The format the text is written in

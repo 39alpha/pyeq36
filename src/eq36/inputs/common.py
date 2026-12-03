@@ -21,7 +21,7 @@ Str56: TypeAlias = Annotated[str, Meta(max_length=56)]
 Name: TypeAlias = Name24
 
 
-class AugmentG(Struct, frozen=True, kw_only=True, tag=True):
+class AugmentG(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """An option to augment a species' Gibbs energy of formation, `kxmod`."""
 
     ## The species to alter, `uxmod`
@@ -30,7 +30,7 @@ class AugmentG(Struct, frozen=True, kw_only=True, tag=True):
     value: float
 
 
-class AugmentLogK(Struct, frozen=True, kw_only=True, tag=True):
+class AugmentLogK(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """An option to augment a species' log K, `kxmod`."""
 
     ## The species to alter, `uxmod`
@@ -39,7 +39,7 @@ class AugmentLogK(Struct, frozen=True, kw_only=True, tag=True):
     value: float
 
 
-class BasisSwitch(Struct, frozen=True, kw_only=True):
+class BasisSwitch(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A special or ordinary basis switch, `usbsw` or `uobsw`."""
 
     ## The basis species to replace, `usbsw(1,n)` or `uobsw(1,n)`
@@ -48,7 +48,7 @@ class BasisSwitch(Struct, frozen=True, kw_only=True):
     replacement: Name48
 
 
-class ComponentFraction(Struct, frozen=True, kw_only=True):
+class ComponentFraction(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The mole or equivalent fraction of an end member or exchanger species."""
 
     ## The end member or exchanger species, `umemi`, `ucxri`, `ugexsi` or `ugersi`
@@ -57,18 +57,18 @@ class ComponentFraction(Struct, frozen=True, kw_only=True):
     fraction: float
 
 
-class ConstantPressure(Struct, frozen=True, kw_only=True, tag=True):
+class ConstantPressure(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A constant pressure, `jpres3 = 2` or `jpress = 2`."""
 
     ## The pressure in bars, `press` or `pressb`
     bars: float
 
 
-class DataFileCurve(Struct, frozen=True, kw_only=True, tag=True):
+class DataFileCurve(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """The data file's reference pressure curve, `jpres3 = 0` or `jpress = 0`."""
 
 
-class ExchangeReaction(Struct, frozen=True, kw_only=True):
+class ExchangeReaction(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """An exchange reaction on an ion exchange site, with its thermodynamic data."""
 
     ## The reaction, such as `Ca++ = Na+`, `ugexr(i,j,n)`
@@ -87,7 +87,7 @@ class ExchangeReaction(Struct, frozen=True, kw_only=True):
     delta_v_units: VolumeUnits
 
 
-class ExchangeSite(Struct, frozen=True, kw_only=True):
+class ExchangeSite(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A site of an ion exchanger, with its exchange reactions."""
 
     ## The name of the site, `ugexj(j,n)`
@@ -100,7 +100,7 @@ class ExchangeSite(Struct, frozen=True, kw_only=True):
     reactions: tuple[ExchangeReaction, ...]
 
 
-class ExchangerComposition(Struct, frozen=True, kw_only=True):
+class ExchangerComposition(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The composition of an ion exchanger in EQ3NR, `ugexpi(n)`."""
 
     ## The name of the exchanger, `ugexpi(n)`
@@ -111,7 +111,7 @@ class ExchangerComposition(Struct, frozen=True, kw_only=True):
     sites: tuple[SiteComposition, ...]
 
 
-class IonExchanger(Struct, frozen=True, kw_only=True):
+class IonExchanger(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """An ion exchanger creation block, `ugexp(n)`."""
 
     ## The name of the exchanger, `ugexp(n)`
@@ -126,7 +126,7 @@ class IonExchanger(Struct, frozen=True, kw_only=True):
     sites: tuple[ExchangeSite, ...]
 
 
-class ReplaceLogK(Struct, frozen=True, kw_only=True, tag=True):
+class ReplaceLogK(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """An option to replace a species' log K, `kxmod`."""
 
     ## The species to alter, `uxmod`
@@ -135,7 +135,7 @@ class ReplaceLogK(Struct, frozen=True, kw_only=True, tag=True):
     value: float
 
 
-class SiteComposition(Struct, frozen=True, kw_only=True):
+class SiteComposition(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The composition of an ion exchange site, as equivalent fractions."""
 
     ## The name of the site, `ugexji(j,n)` or `ugerji(j,n)`
@@ -144,7 +144,7 @@ class SiteComposition(Struct, frozen=True, kw_only=True):
     species: tuple[ComponentFraction, ...]
 
 
-class SolidSolutionComposition(Struct, frozen=True, kw_only=True):
+class SolidSolutionComposition(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The composition of a solid solution, as mole fractions of its end members."""
 
     ## The name of the solid solution, `usoli(n)`
@@ -153,11 +153,11 @@ class SolidSolutionComposition(Struct, frozen=True, kw_only=True):
     end_members: tuple[ComponentFraction, ...]
 
 
-class SteamSaturationCurve(Struct, frozen=True, kw_only=True, tag=True):
+class SteamSaturationCurve(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """The 1.013-bar/steam-saturation curve, `jpres3 = 1` or `jpress = 1`."""
 
 
-class Suppress(Struct, frozen=True, kw_only=True, tag=True):
+class Suppress(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """An option to suppress a species, `kxmod`."""
 
     ## The species to suppress, `uxmod`

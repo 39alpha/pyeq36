@@ -27,14 +27,14 @@ from eq36.inputs.enums import Eq6DebugOptions, Eq6ModelOptions, ExchangeModel, P
 from eq36.outputs.pickup import RawBottomHalf
 
 
-class ConstantTemperature(Struct, frozen=True, kw_only=True, tag=True):
+class ConstantTemperature(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A constant temperature, `jtemp = 0`."""
 
     ## The temperature in degrees Celsius, `tempcb`
     celsius: float
 
 
-class Eq6Numerics(Struct, frozen=True, kw_only=True):
+class Eq6Numerics(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The EQ6 numerical parameters."""
 
     ## The maximum order of the finite difference equations, `nordmx`; EQ6 replaces 0 with 6 and clamps it to 1..8
@@ -57,7 +57,7 @@ class Eq6Numerics(Struct, frozen=True, kw_only=True):
     max_prs_interval: float = 0.0
 
 
-class FixedFugacity(Struct, frozen=True, kw_only=True):
+class FixedFugacity(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A gas whose fugacity is held fixed, `uffg(n)`."""
 
     ## The gas, `uffg(n)`
@@ -68,7 +68,7 @@ class FixedFugacity(Struct, frozen=True, kw_only=True):
     log_fugacity: float
 
 
-class FluidMixingTemperature(Struct, frozen=True, kw_only=True, tag=True):
+class FluidMixingTemperature(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """
     A temperature that tracks the mixing of two fluids, `jtemp = 3`.
 
@@ -83,7 +83,7 @@ class FluidMixingTemperature(Struct, frozen=True, kw_only=True, tag=True):
     mass_ratio_factor: float
 
 
-class Intervals(Struct, frozen=True, kw_only=True):
+class Intervals(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The intervals between the points that EQ6 prints or plots.
 
@@ -113,7 +113,7 @@ class Intervals(Struct, frozen=True, kw_only=True):
     steps: int
 
 
-class PressureLinearInTime(Struct, frozen=True, kw_only=True, tag=True):
+class PressureLinearInTime(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """
     A pressure that varies linearly with time, `jpress = 4`.
 
@@ -127,7 +127,7 @@ class PressureLinearInTime(Struct, frozen=True, kw_only=True, tag=True):
     derivative: float
 
 
-class PressureLinearInXi(Struct, frozen=True, kw_only=True, tag=True):
+class PressureLinearInXi(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """
     A pressure that varies linearly with reaction progress, `jpress = 3`.
 
@@ -141,7 +141,7 @@ class PressureLinearInXi(Struct, frozen=True, kw_only=True, tag=True):
     derivative: float
 
 
-class RunParameters(Struct, frozen=True, kw_only=True):
+class RunParameters(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The parameters that start and stop an EQ6 run.
 
@@ -177,11 +177,11 @@ class RunParameters(Struct, frozen=True, kw_only=True):
     max_steps: int = 200
 
 
-class SuppressAll(Struct, frozen=True, kw_only=True, tag=True):
+class SuppressAll(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """Suppress all minerals, `uxopt = All`."""
 
 
-class SuppressAllWith(Struct, frozen=True, kw_only=True, tag=True):
+class SuppressAllWith(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """Suppress the subset of minerals defined by a species, `uxopt = Allwith`."""
 
     ## The species that defines the subset, `uxcat`
@@ -192,7 +192,7 @@ class SuppressAllWith(Struct, frozen=True, kw_only=True, tag=True):
 Suppression: TypeAlias = SuppressAll | SuppressAllWith
 
 
-class TemperatureLinearInTime(Struct, frozen=True, kw_only=True, tag=True):
+class TemperatureLinearInTime(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """
     A temperature that varies linearly with time, `jtemp = 2`.
 
@@ -205,7 +205,7 @@ class TemperatureLinearInTime(Struct, frozen=True, kw_only=True, tag=True):
     derivative: float
 
 
-class TemperatureLinearInXi(Struct, frozen=True, kw_only=True, tag=True):
+class TemperatureLinearInXi(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """
     A temperature that varies linearly with reaction progress, `jtemp = 1`.
 
@@ -218,21 +218,21 @@ class TemperatureLinearInXi(Struct, frozen=True, kw_only=True, tag=True):
     derivative: float
 
 
-class ActivationEnergy(Struct, frozen=True, kw_only=True, tag=True):
+class ActivationEnergy(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A rate constant that varies with temperature through a constant activation energy, `iact = 1`."""
 
     ## The activation energy in kcal/mol, `eact`
     kcal_per_mol: float
 
 
-class ActivationEnthalpy(Struct, frozen=True, kw_only=True, tag=True):
+class ActivationEnthalpy(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A rate constant that varies with temperature through a constant activation enthalpy, `iact = 2`."""
 
     ## The activation enthalpy in kcal/mol, `hact`
     kcal_per_mol: float
 
 
-class ActivityProductTerm(Struct, frozen=True, kw_only=True):
+class ActivityProductTerm(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A species in the kinetic activity product of a TST mechanism."""
 
     ## The species, `udac(j,i,jd,n)`
@@ -241,18 +241,18 @@ class ActivityProductTerm(Struct, frozen=True, kw_only=True):
     exponent: float
 
 
-class AqueousSpeciesReactant(Struct, frozen=True, kw_only=True, tag=True):
+class AqueousSpeciesReactant(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """An aqueous species reactant, `jcode = 3`."""
 
 
-class ConstantArea(Struct, frozen=True, kw_only=True, tag=True):
+class ConstantArea(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A constant surface area, `nsk = 0`."""
 
     ## The surface area in cm2, `sfcar(n)`
     cm2: float
 
 
-class ElementAmount(Struct, frozen=True, kw_only=True):
+class ElementAmount(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The amount of an element in a mole of a special reactant."""
 
     ## The element, `uesri(i,n)`
@@ -261,7 +261,7 @@ class ElementAmount(Struct, frozen=True, kw_only=True):
     moles: float
 
 
-class ExchangerReactant(Struct, frozen=True, kw_only=True, tag=True):
+class ExchangerReactant(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A generic ion exchanger reactant, `jcode = 5`."""
 
     ## The exchange model, which must match the exchanger's creation block, `ugermo(n)`
@@ -270,30 +270,30 @@ class ExchangerReactant(Struct, frozen=True, kw_only=True, tag=True):
     sites: tuple[SiteComposition, ...]
 
 
-class GasReactant(Struct, frozen=True, kw_only=True, tag=True):
+class GasReactant(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A gas reactant, `jcode = 4`."""
 
 
-class GrowthLawArea(Struct, frozen=True, kw_only=True, tag=True):
+class GrowthLawArea(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A surface area that follows the n**(2/3) growth law, `nsk = 2`."""
 
     ## The current surface area in cm2, `sfcar(n)`
     cm2: float
 
 
-class NoTemperatureDependence(Struct, frozen=True, kw_only=True, tag=True):
+class NoTemperatureDependence(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A rate constant that does not vary with temperature, `iact = 0`."""
 
 
-class PartialEquilibrium(Struct, frozen=True, kw_only=True, tag=True):
+class PartialEquilibrium(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """Hold the reactant in partial equilibrium, a backward rate law, `nrk(2,n) = 0`."""
 
 
-class PureMineral(Struct, frozen=True, kw_only=True, tag=True):
+class PureMineral(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A pure mineral reactant, `jcode = 0`."""
 
 
-class ReactionCoefficient(Struct, frozen=True, kw_only=True):
+class ReactionCoefficient(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A species and its coefficient in the reaction of a special reactant."""
 
     ## The species, `ubsri(i,n)`
@@ -302,43 +302,43 @@ class ReactionCoefficient(Struct, frozen=True, kw_only=True):
     coefficient: float
 
 
-class Relative(Struct, frozen=True, kw_only=True, tag=True):
+class Relative(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A relative rate law, `nrk = 1`."""
 
     ## The rate relative to the overall reaction progress, dXi(n)/dXi in mol/mol, `rkb(1,jd,n)`
     rate: float
 
 
-class SolidSolutionReactant(Struct, frozen=True, kw_only=True, tag=True):
+class SolidSolutionReactant(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A solid solution reactant, `jcode = 1`."""
 
     ## The mole fractions of its end members, `ucxri` and `rxbari`; EQ6 renormalizes fractions that do not sum to 1
     end_members: tuple[ComponentFraction, ...]
 
 
-class SpecificArea(Struct, frozen=True, kw_only=True, tag=True):
+class SpecificArea(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A constant specific surface area, `nsk = 1`."""
 
     ## The specific surface area in cm2/g, `ssfcar(n)`
     cm2_per_g: float
 
 
-class Tst(Struct, frozen=True, kw_only=True, tag=True):
+class Tst(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A transition state theory rate law, `nrk = 2`."""
 
     ## The mechanisms whose rates are summed
     mechanisms: tuple[TstMechanism, ...]
 
 
-class UseBackward(Struct, frozen=True, kw_only=True, tag=True):
+class UseBackward(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """Use the backward rate law in the forward direction, `nrk(1,n) = -1`."""
 
 
-class UseForward(Struct, frozen=True, kw_only=True, tag=True):
+class UseForward(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """Use the forward rate law in the backward direction, `nrk(2,n) = -1`."""
 
 
-class SpecialReactant(Struct, frozen=True, kw_only=True, tag=True):
+class SpecialReactant(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A special reactant, defined by its composition, `jcode = 2`."""
 
     ## The molar volume in cm3/mol, `vreac(n)`
@@ -353,7 +353,7 @@ class SpecialReactant(Struct, frozen=True, kw_only=True, tag=True):
 TemperatureDependence: TypeAlias = NoTemperatureDependence | ActivationEnergy | ActivationEnthalpy
 
 
-class Linear(Struct, frozen=True, kw_only=True, tag=True):
+class Linear(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
     """A linear rate law, `nrk = 3`."""
 
     ## The rate constant in mol/cm2/s, `rkb(1,jd,n)`
@@ -364,7 +364,7 @@ class Linear(Struct, frozen=True, kw_only=True, tag=True):
     temperature_dependence: TemperatureDependence = NoTemperatureDependence()
 
 
-class TstMechanism(Struct, frozen=True, kw_only=True):
+class TstMechanism(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """A mechanism of a transition state theory rate law."""
 
     ## The rate constant in mol/cm2/s, `rkb(i,jd,n)`
@@ -394,7 +394,7 @@ ForwardRateLaw: TypeAlias = UseBackward | Relative | Tst | Linear
 BackwardRateLaw: TypeAlias = UseForward | PartialEquilibrium | Relative | Tst | Linear
 
 
-class Reactant(Struct, frozen=True, kw_only=True):
+class Reactant(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """An EQ6 reactant, a species or phase that reacts irreversibly, `ureac(n)`."""
 
     ## The name of the reactant, `ureac(n)`
@@ -424,7 +424,7 @@ Temperature: TypeAlias = ConstantTemperature | TemperatureLinearInXi | Temperatu
 Eq6Pressure: TypeAlias = Eq3Pressure | PressureLinearInXi | PressureLinearInTime
 
 
-class Eq6Problem(Struct, frozen=True, kw_only=True):
+class Eq6Problem(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """An EQ6 problem: the top half that sets up the run, and the bottom half that EQ3NR wrote."""
 
     ## The main title, as free text with lines separated by newlines, `utitl1(n)`
@@ -459,7 +459,7 @@ class Eq6Problem(Struct, frozen=True, kw_only=True):
     fixed_fugacities: tuple[FixedFugacity, ...] = ()
 
 
-class Eq6Input(Struct, frozen=True, kw_only=True):
+class Eq6Input(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """An EQ6 input file, a stack of one or more problems."""
 
     ## The problems, in the order they appear in the file

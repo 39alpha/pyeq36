@@ -384,7 +384,7 @@ class VolumeUnits(str, Enum):
     CM3 = "cm3/eq"
 
 
-class ActivityOptions(Struct, frozen=True, kw_only=True):
+class ActivityOptions(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The activity coefficient option switches, `iopg`."""
 
     ## The aqueous species activity coefficient model, `iopg(1)`
@@ -393,7 +393,7 @@ class ActivityOptions(Struct, frozen=True, kw_only=True):
     ph_scale: PhScale = PhScale.NBS
 
 
-class Eq3DebugOptions(Struct, frozen=True, kw_only=True):
+class Eq3DebugOptions(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The EQ3NR debugging print option switches, `iodb`."""
 
     ## Print general diagnostic messages, `iodb(1)`
@@ -406,7 +406,7 @@ class Eq3DebugOptions(Struct, frozen=True, kw_only=True):
     hypothetical_affinity: DebugDetail2 = DebugDetail2.NONE
 
 
-class Eq3ModelOptions(Struct, frozen=True, kw_only=True):
+class Eq3ModelOptions(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The EQ3NR model option switches, `iopt`."""
 
     ## Ignore or permit solid solutions, `iopt(4)`
@@ -419,7 +419,7 @@ class Eq3ModelOptions(Struct, frozen=True, kw_only=True):
     advanced_pickup: Eq3AdvancedPickup = Eq3AdvancedPickup.NORMAL
 
 
-class Eq6DebugOptions(Struct, frozen=True, kw_only=True):
+class Eq6DebugOptions(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The EQ6 debugging print option switches, `iodb`."""
 
     ## Print general diagnostic messages, `iodb(1)`
@@ -440,7 +440,7 @@ class Eq6DebugOptions(Struct, frozen=True, kw_only=True):
     ode_corrector: DebugDetail2 = DebugDetail2.NONE
 
 
-class Eq6ModelOptions(Struct, frozen=True, kw_only=True):
+class Eq6ModelOptions(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The EQ6 model option switches, `iopt`."""
 
     ## The physical system model, `iopt(1)`
@@ -481,7 +481,7 @@ class Eq6ModelOptions(Struct, frozen=True, kw_only=True):
     advanced_pickup: Eq6AdvancedPickup = Eq6AdvancedPickup.NORMAL
 
 
-class PrintOptions(Struct, frozen=True, kw_only=True):
+class PrintOptions(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """The print option switches, `iopr`, which are the same in EQ3NR and EQ6."""
 
     ## Print all species read from the data file, `iopr(1)`
