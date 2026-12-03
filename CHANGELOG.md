@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on a domain, and a continuous piecewise polynomial built from them.
 - **`parse_eq3` and `parse_eq6`** in the new `eq36.outputs` package, to parse
   EQ3 and EQ6 output files into an `Output` of `Eq3Step`s or `Eq6Step`s.
+- **`eq36.inputs`** package, with models of EQ3NR and EQ6 input files
+  (`Eq3Input` and `Eq6Input`) and `dumps_eq3`, `dump_eq3`, `dumps_eq6` and
+  `dump_eq6` to write them in menu format.
+- **`RawBottomHalf`** in the new `eq36.outputs.pickup`, whose `from_pickup`
+  reads the EQ6 bottom halves from an EQ3NR PICKUP file.
+- **`InputFormat`** in the new `eq36.format`, the menu or compact format of an
+  input or PICKUP file.
 - **`msgspec`** runtime dependency.
 
 ### Changed
