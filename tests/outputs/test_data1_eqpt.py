@@ -61,6 +61,16 @@ def test_round_trip(parsed: Data1, fmt: ModuleType) -> None:
     assert fmt.decode(fmt.encode(parsed), type=Data1) == parsed
 
 
+def test_reads_activity_model(parsed: Data1, d1f: D1F) -> None:
+    """
+    Ensure that the activity coefficient model keystring is read.
+
+    @param parsed The parsed data
+    @param d1f    The reference values
+    """
+    assert parsed.activity_model == d1f.activity_model
+
+
 def test_reads_elements(parsed: Data1, d1f: D1F) -> None:
     """
     Ensure that the elements and their atomic weights are read.

@@ -65,6 +65,7 @@ def payload(mocker: MockerFixture) -> Data:
     @return The payload
     """
     data = Data(
+        activity_model=b"SEDH    ",
         min_temperature=np.float64(0.0),
         max_temperature_range=np.array([5.0, 10.0]),
         pressure_coefficients=np.array([[1.0, 1.0]]),
@@ -123,6 +124,7 @@ def basis_species(*species: BasisSpecies) -> Data1:
     @return The data
     """
     return Data1(
+        activity_model="SEDH",
         elements=(("H", 1.0),),
         basis_species=species,
         aqueous_species=tuple(AqueousSpecies(name=s.name, molar_mass=s.molar_mass) for s in species),
@@ -371,6 +373,69 @@ def disable_species_ranges(payload: Data) -> None:
     payload.first_mineral_index = np.int32(0)
     payload.first_liquid_index = np.int32(0)
     payload.first_gas_index = np.int32(0)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [(b"SEDH    ", "SEDH"), (b"Pitzer  ", "Pitzer")],
+    ids=["sedh", "pitzer"],
+)
+def test_from_file_reads_activity_model(payload: Data, raw: bytes, expected: str) -> None:
+    """
+    Ensure that `from_file` records the activity coefficient model keystring, stripped of its blank padding.
+
+    @param payload  The payload returned by the mocked `read_data1`
+    @param raw      The blank-padded keystring, as read from the file
+    @param expected The recorded keystring
+    """
+    payload.activity_model = raw
+    assert Data1.from_file("fake.d1").activity_model == expected
+
+
+@pytest.mark.parametrize(
+    ("raw", "match"),
+    [
+        (b"BDOT    ", r"^fake\.d1: activity model is 'BDOT'"),
+        (b"        ", r"^fake\.d1: activity model is ''"),
+        (b"Pitz\xe9r  ", r"fake\.d1: name .* is not ASCII"),
+    ],
+    ids=["unknown", "blank", "non-ascii"],
+)
+def test_from_file_rejects_invalid_activity_model(payload: Data, raw: bytes, match: str) -> None:
+    """
+    Ensure that `from_file` raises a `Data1Error`, naming the file once, for an unknown or non-ASCII activity model.
+
+    @param payload The payload returned by the mocked `read_data1`
+    @param raw     The invalid keystring, as read from the file
+    @param match   A pattern matching the expected error message
+    """
+    payload.activity_model = raw
+    with pytest.raises(Data1Error, match=match) as excinfo:
+        _ = Data1.from_file("fake.d1")
+    assert str(excinfo.value).count("fake.d1") == 1
+
+
+@pytest.mark.parametrize("activity_model", ["SEDH", "Pitzer"])
+def test_activity_model_round_trips(parsed: Data1, activity_model: str) -> None:
+    """
+    Ensure that the activity model survives a MessagePack round trip.
+
+    @param parsed         The parsed data
+    @param activity_model A valid activity model keystring
+    """
+    data = msgspec.structs.replace(parsed, activity_model=activity_model)
+    assert msgspec.msgpack.decode(msgspec.msgpack.encode(data), type=Data1).activity_model == activity_model
+
+
+def test_decode_rejects_unknown_activity_model(parsed: Data1) -> None:
+    """
+    Ensure that decoding a `Data1` with an unknown activity model raises a `msgspec.ValidationError`.
+
+    @param parsed The parsed data
+    """
+    encoded = msgspec.msgpack.encode({**msgspec.structs.asdict(parsed), "activity_model": "BDOT"})
+    with pytest.raises(msgspec.ValidationError, match="activity model is 'BDOT'"):
+        _ = msgspec.msgpack.decode(encoded, type=Data1)
 
 
 @pytest.mark.parametrize(

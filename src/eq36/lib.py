@@ -295,6 +295,9 @@ class Data:
     @todo Rename this to something more descriptive.
     """
 
+    ## The activity coefficient model keystring, blank-padded to 8 bytes (`udakey`), such as
+    ## `b"SEDH    "` or `b"Pitzer  "`
+    activity_model: bytes
     ## The nominal minimum temperature (Celsius) of the data file (`tdamin`)
     min_temperature: np.float64
     ## The maximum temperature (Celsius) of each temperature range (`tempcu`)
@@ -694,6 +697,7 @@ def read_data1(filename: str | Path) -> Data:
         _close_data1(data1)
 
     return Data(
+        activity_model=udakey.raw,
         min_temperature=np.float64(tdamin.value),
         max_temperature_range=tempcu,
         pressure_coefficients=apresg,

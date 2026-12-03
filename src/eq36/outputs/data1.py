@@ -529,6 +529,10 @@ class Data1(Struct, frozen=True, kw_only=True, omit_defaults=True):
     order of the file.
     """
 
+    ## The activity coefficient model of the data file: `SEDH` (extended
+    ## Debye-Huckel, which supports the B-dot, Davies and HC+DH models) or
+    ## `Pitzer`
+    activity_model: str
     ## The chemical elements, as `(element, atomic weight)` pairs
     elements: tuple[tuple[str, float], ...]
     ## The (strict) basis species
@@ -545,6 +549,23 @@ class Data1(Struct, frozen=True, kw_only=True, omit_defaults=True):
     solid_solutions: tuple[SolidSolution, ...]
     ## The standard grid pressure as a function of temperature
     tp_curve: PiecewisePolynomial
+
+    def __post_init__(self) -> None:
+        """
+        Validate the activity coefficient model.
+
+        This runs when a `Data1` is constructed or decoded.
+
+        @private
+
+        @throws ValueError if `activity_model` is neither `SEDH` nor `Pitzer`
+
+        @note When decoding, msgspec raises a `ValueError` from this method as
+              a `msgspec.ValidationError`.
+        """
+        if self.activity_model not in {"SEDH", "Pitzer"}:
+            msg = f'activity model is {self.activity_model!r}; expected "SEDH" or "Pitzer"'
+            raise ValueError(msg)
 
     def get_basis_species(self, element: str) -> BasisSpecies | None:
         """
@@ -675,12 +696,13 @@ class Data1(Struct, frozen=True, kw_only=True, omit_defaults=True):
                 for the specific types)
         @throws eq36.lib.Data1Error if `read_data1` finds that the file is not
                 a valid data1 file
-        @throws eq36.lib.Data1Error if any element, species or solid-solution
-                name is not ASCII
+        @throws eq36.lib.Data1Error if the activity coefficient model, or any
+                element, species or solid-solution name, is not ASCII
         @throws eq36.lib.Data1Error if the constructed `tp_curve` (see
-                `eq36.polynomials.PiecewisePolynomial`), or any species or
-                solid solution, is invalid; the message is that of the
-                underlying `ValueError`, prefixed with the filename
+                `eq36.polynomials.PiecewisePolynomial`), any species or solid
+                solution, or the activity coefficient model, is invalid; the
+                message is that of the underlying `ValueError`, prefixed with
+                the filename
         """
         filename = Path(filename)
         try:
@@ -701,6 +723,7 @@ class Data1(Struct, frozen=True, kw_only=True, omit_defaults=True):
             tp_curve = PiecewisePolynomial(pieces=pieces)
             elements, element_names = _make_elements(data, filename)
             return cls(
+                activity_model=_ascii_decode(data.activity_model, filename),
                 elements=elements,
                 basis_species=_make_basis_species(data, element_names, filename),
                 aqueous_species=_make_aqueous_species(data, filename),

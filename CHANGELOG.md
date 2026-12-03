@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`InputFormat`** in the new `eq36.format`, the menu or compact format of an
   input or PICKUP file.
 - **`msgspec`** runtime dependency.
+- **`Data1.activity_model`**, the activity coefficient model of the data file,
+  `SEDH` or `Pitzer`.
 
 ### Changed
 

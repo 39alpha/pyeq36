@@ -81,6 +81,8 @@ class Species:
 class D1F:
     """The reference values read from a `.d1f` file."""
 
+    ## The activity coefficient model keystring, `SEDH` or `Pitzer`, from the second line
+    activity_model: str = ""
     ## The chemical elements, mapping names to atomic weights, in file order
     elements: dict[str, float] = field(default_factory=dict)
     ## The nominal minimum and maximum temperatures (Celsius)
@@ -226,7 +228,7 @@ def read_d1f(path: Path) -> D1F:
     @return The reference values
     """
     lines = read_lines(path)
-    d1f = D1F()
+    d1f = D1F(activity_model=lines[1].strip())
 
     for line in block_after(lines, "elements"):
         name, weight = line.split()
