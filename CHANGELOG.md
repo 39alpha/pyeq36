@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.3.0]
+
 ### Added
 
 - **`check_filepath_compatibility` and `MAX_FILEPATH_BYTES`** in `eq36.paths`,
