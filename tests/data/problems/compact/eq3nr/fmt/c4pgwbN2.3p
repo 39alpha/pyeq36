@@ -1,0 +1,176 @@
+* Title of previous run
+EQ3NR input file name= c4pgwb.3i
+Description= "Initialize CRA-2004 PABC GWB brine"
+Version level= 8.0
+Revised 12/30/08    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+      M1: use the Mfix input with Harvie (1981), Aphi = 0.392, and
+      beta(1)(NaCl) = 0.2664
+      Adjust the Cl- to satisfy charge balance
+
+  Intialize CRA-2004 PABC GWB brine, containing organics and trace
+actinides (Brush, 2005). The corresponding FMT input files are
+fmt_cra1bc_gwb_hmag_orgs_007.in and fmt_cra1bc_gwb_hmag_orgs_007.inguess.
+Salt minerals and actinide solids will be reacted with this initial brine
+using the EQ6 input file c4pgwb.6i.
+
+ The original specified mole totals for hydrogen and oxygen cannot be
+used here. The amount of water in the present EQ3NR calcuation is fixed at
+exactly 1 kg. The amount in the corresponding FMT calculation may vary
+slightly from that, owing to approximations in preparing the FMT input
+(e.g., mole totals for hydrogen and oxygen).
+
+  The switch iopg(2) is set to -1 so that the input pH is interpreted as
+the Pitzer pH. Reported ionic activities and activity coefficients are
+therefore also on the "Pitzer" scale. The input pH value is essentially
+a starting estimate. The H+ concentration is adjusted to satisfy
+electrical balance.
+
+  The density and TDS inputs used here are from the "c4pgwb" worksheet of
+an example of the spreadsheet density calculator, specifically the file
+Conc_density_calcs_EV2008.xls. They are used here to convert input
+molarities to molalities. Note that EQ3/6 will compute the density and TDS
+for output using the WIPP brine density model (the model used in FMT).
+
+  The molarity/molality ratio also from that spreadsheet is used as an input.
+This affects the brine mass that is fed to EQ6 (via the EQ3NR pickup file).
+This is scaled to match a volume of 1 L, using the molarity/molality ratio
+as the scaling factor (scamas).
+
+  ClO4-, O2(aq), and H2(aq) are suppressed in this problem. ClO4- is treated
+as a pseudo-element on the original FMT database, and thus cannot form from
+Cl and O in the FMT calculations. The original FMT database lacks O2(aq)
+and H2(aq).
+
+  The following minerals are suppressed: Aragonite, Calcite, Gaylussite,
+Magnesite, Nesquehonite, Pirssonite, Dolomite, and Hydromagnesite4323.
+
+                            References
+
+Brush, L. 2005. Results of Calculations of Actinide Solubilities for the
+  WIPP Performance-Assesment Baseline Calculuations. Analysis report,
+  May 18, 2005. Carlsbad, NM: Sandia National Laboraties. ERMS 539800.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod= 11
+   species= ClO4-
+    option= -1              xlkmod=  0.00000E+00
+   species= O2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= H2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= Aragonite
+    option= -1              xlkmod=  0.00000E+00
+   species= Calcite
+    option= -1              xlkmod=  0.00000E+00
+   species= Gaylussite
+    option= -1              xlkmod=  0.00000E+00
+   species= Magnesite
+    option= -1              xlkmod=  0.00000E+00
+   species= Nesquehonite
+    option= -1              xlkmod=  0.00000E+00
+   species= Pirssonite
+    option= -1              xlkmod=  0.00000E+00
+   species= Dolomite
+    option= -1              xlkmod=  0.00000E+00
+   species= Hydromagnesite4323
+    option= -1              xlkmod=  0.00000E+00
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1   -1    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct= 15                 kbt= 19                 kmt= 19
+       kxt= 19                kdim= 19                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Am+++                   Aqueous solution            0
+   B(OH)4-                 Aqueous solution            0
+   Br-                     Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   NpO2+                   Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   Th++++                  Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   Acetate-                Aqueous solution           30
+   Citrate---              Aqueous solution           30
+   EDTA----                Aqueous solution           30
+   Oxalate--               Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.533437487483354E+01       5.533437487483354E+01
+       9.999999933792717E-19       9.999999933792717E-19
+       1.740599992785839E-01       1.740599992785839E-01
+       2.919800000000001E-02       2.919800000000001E-02
+       1.000000003261681E-18       1.000000003261681E-18
+       8.044700001363925E-04       8.044700001363925E-04
+       6.187603046671731E+00       6.187603046671731E+00
+       2.009956820262811E-01       2.009956820262811E-01
+       5.143300000000000E-01       5.143300000000000E-01
+       1.123000000327953E+00       1.123000000327953E+00
+       3.907999999999999E+00       3.907999999999999E+00
+       1.000000013224012E-18       1.000000013224012E-18
+       1.965300001153986E-01       1.965300001153986E-01
+       1.000000107038643E-18       1.000000107038643E-18
+       0.000000000000000E+00       0.000000000000000E+00
+       1.190380000130369E-02       1.190380000130369E-02
+       9.051370394330585E-04       9.051370394330585E-04
+       9.141211330722249E-06       9.141211330722249E-06
+       3.617890034007468E-02       3.617890034007468E-02
+         Electrical imbalance=    -1.437268082327137E-10
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Am+++                   Aqueous solution
+   B(OH)4-                 Aqueous solution
+   Br-                     Aqueous solution
+   HCO3-                   Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   NpO2+                   Aqueous solution
+   SO4--                   Aqueous solution
+   Th++++                  Aqueous solution
+   O2(g)                   Aqueous solution
+   Acetate-                Aqueous solution
+   Citrate---              Aqueous solution
+   EDTA----                Aqueous solution
+   Oxalate--               Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.959637352440848E+01
+   -7.154896535451074E+00
+   -1.534646895767724E+00
+   -2.164758242315613E+01
+   -3.100970139867896E+00
+    7.915224446249803E-01
+   -2.479200000000000E+00
+   -2.887581432766647E-01
+    3.786837322104601E-02
+    5.919545550467354E-01
+   -1.858671206563729E+01
+   -7.177221633604487E-01
+   -2.508686485691606E+01
+   -7.000000000000000E-01
+   -4.380487146780497E+00
+   -7.011747495233489E+00
+   -1.332118695496001E+01
+   -3.480126157170353E+00

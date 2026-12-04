@@ -5,10 +5,19 @@ from typing import cast
 import pytest
 from hypothesis import settings
 
-from .eqpt_reference import D1F, DATA_DIR, DATABASES, read_d0_grid, read_d1f
+from tests.eqpt_reference import D1F, DATA_DIR, DATABASES, read_d0_grid, read_d1f
 
 settings.register_profile("dev", max_examples=10)
 settings.register_profile("thorough", max_examples=5_000, deadline=None)
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """
+    Register the markers used by the test suite.
+
+    @param config The pytest configuration
+    """
+    config.addinivalue_line("markers", "e2e: end-to-end tests that run the EQ3/6 binaries on rendered input files")
 
 
 @pytest.fixture(autouse=True)

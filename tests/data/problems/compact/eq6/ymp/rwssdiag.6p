@@ -1,0 +1,245 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= rwssdiag.6i
+Description= "River water-sandstone diagenesis"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Simulate river water-sandstone diagenesis, using a scenario from Bruton
+(1989). The sandstone is an orthoquartzite selected by Bruton (1989) from
+data reported by Pettijohn (1975). Mineral dissolution kinetics is modeled
+using fixed relative rates. The temperature increases from 10C to 300C.
+
+  Purpose: to test the ability of the code to compute a reaction path model
+in a moderately complex system in which the temperature changes along a
+specified path.
+
+  The option iopt(4) is set to 1 to direct the code to allow the precipita-
+tion of solid solution minerals.
+
+  The print option switch iopr(5) is set to 1 to direct the code to write a
+table of cation/H+ activity ratios at each print point.
+
+
+                            References
+
+Bruton, C.J., 1989, Predicting mineral dissolution and precipitation during
+  burial: synthetic diagenetic sequences, in Jackson, K.J., and Bourcier,
+  W.L., editors, Proceedings of the Workshop on Geochemical Modeling,
+  CONF-8609134, Lawrence Livermore National Laboratory, Livermore,
+  California, p. 111-119.
+
+Pettijohn, F. J., 1975, Sedimentary Rocks: Harper and Row, New York,
+  New York.
+endit.
+     jtemp=  1
+    tempcb=  1.00000E+01
+      ttk1=  2.90000E+02      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  7
+*-----------------------------------------------------------------------------
+  reactant= Quartz
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  0.00000E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  9.40100E-03      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Albite
+     jcode=  0               jreac=  0
+      morr=  8.90000E-01      modr=  7.00526E-10
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  8.90000E-05      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= K-Feldspar
+     jcode=  0               jreac=  0
+      morr=  1.26200E+00      modr=  9.93330E-10
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.26200E-04      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Calcite
+     jcode=  0               jreac=  0
+      morr=  2.46300E+00      modr=  1.93865E-09
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  2.46300E-04      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Anorthite
+     jcode=  0               jreac=  0
+      morr=  9.39000E-01      modr=  7.39094E-10
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  9.39000E-05      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Clinochlore-14A
+     jcode=  0               jreac=  0
+      morr=  1.37000E-01      modr=  1.07834E-10
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.37000E-05      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Magnetite
+     jcode=  0               jreac=  0
+      morr=  2.97000E-01      modr=  2.33771E-10
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  2.97000E-05      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  7.87108E-06    ximaxi=  1.00000E+00
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=           50
+    dlxprn=  1.00000E-01    dlxprl=  1.00000E+00
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    1    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    1    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-08
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= rwssdiag.6i
+Description= "River water-sandstone diagenesis"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Simulate river water-sandstone diagenesis, using a scenario from Bruton
+(1989). The sandstone is an orthoquartzite selected by Bruton (1989) from
+data reported by Pettijohn (1975). Mineral dissolution kinetics is modeled
+using fixed relative rates. The temperature increases from 10C to 300C.
+
+  Purpose: to test the ability of the code to compute a reaction path model
+in a moderately complex system in which the temperature changes along a
+specified path.
+
+  The option iopt(4) is set to 1 to direct the code to allow the precipita-
+tion of solid solution minerals.
+
+  The print option switch iopr(5) is set to 1 to direct the code to write a
+table of cation/H+ activity ratios at each print point.
+
+
+                            References
+
+Bruton, C.J., 1989, Predicting mineral dissolution and precipitation during
+  burial: synthetic diagenetic sequences, in Jackson, K.J., and Bourcier,
+  W.L., editors, Proceedings of the Workshop on Geochemical Modeling,
+  CONF-8609134, Lawrence Livermore National Laboratory, Livermore,
+  California, p. 111-119.
+
+Pettijohn, F. J., 1975, Sedimentary Rocks: Harper and Row, New York,
+  New York.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  1.00023E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct= 12                 kbt= 13                 kmt= 16
+       kxt= 16                kdim= 16                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.550822888629152E+01       5.550822849934741E+01
+       4.045008895818730E-08       2.075038696772861E-10
+       3.742728509035783E-04       3.742527296110310E-04
+       4.348684519808668E-04       4.348684519808668E-04
+       1.797619609489687E-07       2.390520384690489E-10
+       2.058878556634013E-04       2.064078718215404E-04
+       9.571100561396171E-04       9.571100561395797E-04
+       5.882708039784670E-05       5.882708039784668E-05
+       1.686901092163740E-04       1.686901092163723E-04
+       2.740356299750630E-04       2.740356299750628E-04
+       1.165894261721865E-04       1.165894261721828E-04
+       9.401021803388872E+01       1.049606941187748E-04
+       4.488075199984998E-08       2.477222506641153E-14
+         Electrical imbalance=     1.316221437397402E-16
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+   Nontronite-Ca           Nontronite-Ca
+   Quartz                  Quartz
+   Stellerite              Stellerite
+*   Values of matrix variables
+    1.744358984754311E+00
+   -1.390969506739914E+01
+   -3.433940808999318E+00
+   -3.361763142007887E+00
+   -9.666514168738052E+00
+   -6.978013419535416E+00
+   -3.127461977739159E+00
+   -4.230718508306043E+00
+   -3.781060576034607E+00
+   -3.562989682812302E+00
+   -3.953992100112233E+00
+   -3.979855796682734E+00
+   -5.157032505099033E+01
+   -7.046910118913543E+00
+    1.973174573349105E+00
+   -8.575882106330072E+00

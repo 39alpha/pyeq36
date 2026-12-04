@@ -7,19 +7,97 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`check_filepath_compatibility` and `MAX_FILEPATH_BYTES`** in `eq36.paths`,
+  to check that a file path can be passed to the EQ3/6 binaries.
+- **`Polynomial` and `PiecewisePolynomial`** in `eq36.polynomials`: a polynomial
+  on a domain, and a continuous piecewise polynomial built from them.
+- **`parse_eq3` and `parse_eq6`** in the new `eq36.outputs` package, to parse
+  EQ3 and EQ6 output files into an `Output` of `Eq3Step`s or `Eq6Step`s.
+- **`eq36.inputs`** package, with models of EQ3NR and EQ6 input files
+  (`Eq3Input` and `Eq6Input`) and `dumps_eq3`, `dump_eq3`, `dumps_eq6` and
+  `dump_eq6` to write them in menu format.
+- **`RawBottomHalf`** in the new `eq36.outputs.pickup`, whose `from_pickup`
+  reads the EQ6 bottom halves from an EQ3NR PICKUP file.
+- **`InputFormat`** in the new `eq36.format`, the menu or compact format of an
+  input or PICKUP file.
+- **`msgspec`** runtime dependency.
+- **`Data1.activity_model`**, the activity coefficient model of the data file,
+  `SEDH` or `Pitzer`.
+- **`Data1.strict_basis_species`, `auxiliary_basis_species` and
+  `non_basis_species`**, which split the aqueous species by their role in the
+  basis set, and `Data1.get_auxiliary_basis_species`.
+- **`BasisType`** and `AqueousSpecies.basis`, which mark an aqueous species as
+  a strict or auxiliary basis species.
+- **`Species.composition`** for every species, with fractional counts for
+  minerals, and `AqueousSpecies.charge` for every aqueous species.
+- **`IntegralSpecies`**, the base of the species types whose compositions have
+  only whole-number counts.
+- **`reaction_ranges`, `reaction_species_indices`, `basis_species_indices` and
+  `num_basis_species`** on `eq36.lib.Data`.
+
+### Changed
+
+- **`eq36.curves`** renamed to `eq36.polynomials`.
+- **`eq36.libpyeq36`** renamed to `eq36.lib`, and its `read_data1` to
+  `read_raw_data1`.
+- **`Data1.from_file`** replaced by `read_data1` in `eq36.outputs.data1`, also
+  exported from `eq36.outputs`.
+- **`eq36.data1`** moved to `eq36.outputs.data1`, with `Data1` also exported
+  from `eq36.outputs`.
+- **`typing_extensions`** minimum version raised from 4.6 to 4.12.
+- **`eqpt`, `eq3nr`, `eq6` and their shims** reject filenames that the Windows
+  ANSI code page cannot represent, rather than letting Windows silently
+  substitute a different filename.
+- **`eqpt`, `eq3nr`, `eq6` and their shims** reject file paths longer than
+  `MAX_FILEPATH_BYTES` bytes, which the binaries would silently truncate.
+- **`Data1`, its species and `SolidSolution`** are frozen `msgspec.Struct`s that
+  hold only Python values, so they can be serialized with `msgspec`.
+- **Molar masses and atomic weights** in `eq36.outputs.data1` are `float`s
+  rather than `np.float64`s, as are the values its methods return.
+- **`Data1.get_basis_species`** renamed to `get_strict_basis_species`.
+- **`Data1.tp_curve`** is a required `PiecewisePolynomial` with one piece per
+  temperature range, rather than an optional `TPCurve` built from the first
+  two ranges.
+- **`read_data1`** raises `Data1Error`, naming the file, if a name in the
+  file is not ASCII, rather than `UnicodeDecodeError`.
+- **`read_data1`** raises `Data1Error`, naming the file, if the curve, a
+  species or a solid solution it constructs is invalid.
+- **`Species` and `SolidSolution`** reject non-finite molar masses.
+- **`SolidSolution.molar_mass`** raises `ValueError`, rather than `KeyError`, if
+  the mole fractions name an unknown end member or omit one.
+
+### Removed
+
+- **`TPCurve`**, replaced by `PiecewisePolynomial`, along with its domain
+  restriction and sampling.
+- **`CartesianCoord`** type alias from `eq36.typing`.
+- **`FloatRange`** type alias from `eq36.typing`.
+- **`Data1.filename`**, the path of the parsed file.
+- **`BasisSpecies`**, merged into `AqueousSpecies`, and `Data1.basis_species`,
+  replaced by the `strict_basis_species` property.
+- **Molar volumes** (`BasisSpecies.volume` and `eq36.lib.Data.volumes`), which
+  were never read from the data1 file and so were always zero.
+
+### Fixed
+
+- **Non-ASCII filenames in `Eq36Error` messages** are decoded correctly on
+  Windows, rather than shown as `�`.
+
 ## [v0.2.0]
 
 ### Added
 
 - **`eqpt`, `eq3nr` and `eq6`** functions to run the binaries from Python,
   returning their `stdout` and `stderr`.
-- **`Eq36Error`** exception, raised when a binary reports an error, exits with
-  a non-zero code or times out.
+- **`Eq36Error`** exception, raised when a binary reports an error, exits with a
+  non-zero code or times out.
 - **`RunCode`** enum of the error codes carried by `Eq36Error`.
 - **`EQ36_BIN`** environment variable to use EQ3/6 binaries installed outside of
   the package.
-- **`eq36.data1`** module with the `Data1` class, a structured representation
-  of a data1 file, and its species and solid solution types.
+- **`eq36.data1`** module with the `Data1` class, a structured representation of
+  a data1 file, and its species and solid solution types.
 - **`eq36.libpyeq36`** module, a thin `ctypes` wrapper around the new
   `libpyeq36` Fortran library, which reads data1 files.
 - **`eq36.curves`** module with the `TPCurve` class, a pressure-temperature
@@ -42,8 +120,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`eq36.paths`** functions raise `RuntimeError` rather than `Exception`.
 - **`get_execpath`** checks for the `.exe` extension case-insensitively.
-- **Wheels** are tagged `py3-none-<platform>`, so one wheel per platform
-  serves every Python version.
+- **Wheels** are tagged `py3-none-<platform>`, so one wheel per platform serves
+  every Python version.
 - **CI** runs tests on feature branches; releases are tested, installed and
   wheel-tested before deploying. Actions are pinned to commit hashes.
 - **`just check`** also runs the spellcheck and reports coverage.

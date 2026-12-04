@@ -1,0 +1,99 @@
+* Title of previous run
+EQ3NR input file name= f24vc7k4.3i
+Description= "Initialize "pure" water with trace Na, K, Cl, and HCO3"
+Version level= 8.0
+Revised 12/30/08    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+  Intialize "pure" water containing trace amounts of Na, K, Cl, and HCO3,
+following the FMT input file FMT_INVAR_K4.INGUESS as listed in Figure 6.7.6,
+p. A-201 of fmt_vd_2.40.doc, FMT Version 2.40 Validation Document,
+Version 2.4 (September 22, 1998). It is not necessary to first do a run
+corresponding to FMT input file FMT-INVAR_K4.IN (Figure 6.7.5, p. A-200).
+This is part of test case #7 from the cited source. This run feeds the
+EQ6 input file f24vc7k4.6i, which reacts three salt minerals with this water
+to find invariant point "K4".
+
+ The original specified mole totals for hydrogen and oxygen cannot be used
+here. The specified mole total for NegIon (zero) is implied here. The pH is
+then adjusted to satisfy charge balance. This basic technique is used with
+all of the FMT-side test cases in the present comparison study. The amount
+of water in the present EQ3NR calcuation is fixed at exactly 1 kg. The
+amount in the corresponding FMT calculation may vary slightly from that,
+owing to approximations in preparing the FMT input (e.g., mole totals for
+hydrogen and oxygen).
+
+  The switch iopg(2) is set to -1 so that the input pH is interpreted as
+the Pitzer pH. Reported ionic activities and activity coefficients are
+therefore also on the "Pitzer" scale.
+
+  Density and TDS inputs are not needed or used here.
+
+  ClO4-, O2(aq), and H2(aq) are suppressed in this problem. ClO4- is treated
+as a pseudo-element on the original FMT database, and thus cannot form from
+Cl and O in the FMT calculations. The original FMT database lacks O2(aq)
+and H2(aq).
+
+                            References
+
+FMT Version 2.40 Validation Document, Version 2.4. 1998. Sandia National
+  Laboratories. WPO#5130, September 22, 1998.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  3
+   species= ClO4-
+    option= -1              xlkmod=  0.00000E+00
+   species= O2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= H2(aq)
+    option= -1              xlkmod=  0.00000E+00
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1   -1    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  6                 kbt=  7                 kmt=  7
+       kxt=  7                kdim=  7                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+* Mass balance totals (ES and aqueous solution)
+       5.550843516221004E+01       5.550843516221004E+01
+       9.999999999999968E-19       9.999999999999968E-19
+       9.999999999999999E-19       9.999999999999999E-19
+       1.323488980084844E-23       1.323488980084844E-23
+       9.999999999999999E-19       9.999999999999999E-19
+       9.999999999999999E-19       9.999999999999999E-19
+       0.000000000000000E+00       0.000000000000000E+00
+         Electrical imbalance=     1.323488980084844E-23
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   HCO3-                   Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   Na+                     Aqueous solution
+   O2(g)                   Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.808588737211638E+01
+   -1.800000000000000E+01
+   -6.998188197455334E+00
+   -1.800000000000000E+01
+   -1.800000000000000E+01
+   -7.000000000000000E-01

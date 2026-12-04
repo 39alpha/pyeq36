@@ -1,0 +1,73 @@
+* Title of previous run
+EQ3NR input file name= epsomite.3i
+Description= "Epsomite-saturated MgSO4 solution"
+Version level= 8.0
+Revised 12/02/01    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Epsomite-saturated MgSO4 solution.
+
+  Purpose: to initialize the EQ6 test case input file mgso4.6i. In that
+test case, H2SO4 is added to the system to determine the solubility of
+MgSO4 minerals (Epsomite, Hexahydrite, and Kieserite) in the system
+MgSO4-H2SO4-H2O. These results can be compared with Figure 4d of Harvie,
+Moller, and Weare (1984, p. 730).
+
+  This is not equivalent to the version 7 test case input file of the
+same name, which has been retired. The present test case replaces the
+combination of the old mgso4.3i (make up a very dilute MgSO4 solution)
+and the old epsomite.6i (add Epsomite until that solution becomes
+saturated).
+
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  4                 kbt=  5                 kmt=  5
+       kxt=  5                kdim=  5                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+* Mass balance totals (ES and aqueous solution)
+       5.550850116470903E+01       5.550850116470903E+01
+      -6.598590611286534E-05      -6.598590611286534E-05
+       2.986035425714924E+00       2.986035425714924E+00
+       2.986002432761697E+00       2.986002432761697E+00
+       0.000000000000000E+00       0.000000000000000E+00
+         Electrical imbalance=     3.419486915845482E-13
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   H+                      Aqueous solution
+   Mg++                    Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -7.559203675009805E+00
+    4.750857419225041E-01
+    4.750901442131170E-01
+    0.000000000000000E+00

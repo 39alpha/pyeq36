@@ -12,39 +12,11 @@ on:
 permissions:
   contents: read
 
-jobs:
-  install:
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - ubuntu-26.04
-          - ubuntu-26.04-arm
-          - macos-26
-          - macos-26-intel
-          - macos-15
-          - macos-15-intel
-          - windows-2025
-        toolchain:
-          - { compiler: gcc, version: '15' }
-        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: fortran-lang/setup-fortran@1f630c95fa9e0c941248f52e4674260139020365 # v1.11.0
-        with:
-          compiler: ${{ matrix.toolchain.compiler }}
-          version: ${{ matrix.toolchain.version }}
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - run: uv python install ${{ matrix.python-version }}
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - run: uv tool install .
-      - run: eqpt
-      - run: eq3nr
-      - run: eq6
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+jobs:
   test:
     strategy:
       fail-fast: false
@@ -60,6 +32,23 @@ jobs:
         toolchain:
           - { compiler: gcc, version: '15' }
         python-version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
+        exclude:
+          - { os: macos-26, python-version: '3.11' }
+          - { os: macos-26, python-version: '3.12' }
+          - { os: macos-26, python-version: '3.13' }
+          - { os: macos-26, python-version: '3.14' }
+          - { os: macos-26-intel, python-version: '3.11' }
+          - { os: macos-26-intel, python-version: '3.12' }
+          - { os: macos-26-intel, python-version: '3.13' }
+          - { os: macos-26-intel, python-version: '3.14' }
+          - { os: macos-15, python-version: '3.11' }
+          - { os: macos-15, python-version: '3.12' }
+          - { os: macos-15, python-version: '3.13' }
+          - { os: macos-15, python-version: '3.14' }
+          - { os: macos-15-intel, python-version: '3.11' }
+          - { os: macos-15-intel, python-version: '3.12' }
+          - { os: macos-15-intel, python-version: '3.13' }
+          - { os: macos-15-intel, python-version: '3.14' }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: fortran-lang/setup-fortran@1f630c95fa9e0c941248f52e4674260139020365 # v1.11.0
@@ -75,10 +64,9 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-      - run: just test
+      - run: just -- test -n auto
 
   build_wheels:
-    needs: [test, install]
     strategy:
       fail-fast: false
       matrix:
@@ -152,13 +140,12 @@ jobs:
           uv init --directory=tmp --no-workspace --python "${{ matrix.python-version }}"
           uv add --project=tmp wheelhouse/eq36-*-py3-none-*.whl
           uv pip install --python=tmp/.venv --group=pyproject.toml:test
-          uv run --project=tmp pytest
+          uv run --project=tmp pytest -n auto
       - run: uv run --project=tmp eqpt
       - run: uv run --project=tmp eq3nr
       - run: uv run --project=tmp eq6
 
   build_sdist:
-    needs: [test, install]
     runs-on: ubuntu-26.04
     steps:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -175,7 +162,7 @@ jobs:
           retention-days: 2
 
   test_deploy:
-    needs: [build_wheels, test_wheels, build_sdist]
+    needs: [test, build_wheels, test_wheels, build_sdist]
     runs-on: ubuntu-26.04
     if: github.event_name != 'release' || github.event.action != 'published'
     environment:
@@ -195,7 +182,7 @@ jobs:
           verbose: true
 
   deploy:
-    needs: [build_wheels, test_wheels, build_sdist]
+    needs: [test, build_wheels, test_wheels, build_sdist]
     runs-on: ubuntu-26.04
     if: github.event_name == 'release' && github.event.action == 'published'
     environment:

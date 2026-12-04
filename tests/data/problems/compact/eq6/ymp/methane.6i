@@ -1,0 +1,201 @@
+EQ6 input file name= methane.6i
+Description= "Methane reduction of an oxygenated system"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  React methane with an oxygenated, calcite and hematite saturated solution
+at 25C. The system initially contains 0.1 mmol of hematite and an excess of
+calcite. This is test problem 4 of INTERA (1983, p. 74-85).
+
+  Purpose: to compare against results obtained in a previous comparison of
+EQ3/6 with PHREEQE (Parkhurst, Thorstenson, and Plummer, 1980) made by
+INTERA (1983). This tests the ability of the code to deal with radical
+changes in redox conditions, as the system moves from strongly oxidizing to
+strongly reducing.
+
+  Note that hematite and calcite are also specified as reactants. These are
+immediately converted to product form, as the solution is initially
+saturated with respect to them.
+
+  The minerals uraninite (UO2) and pyrite (FeS2) are expected to form as
+products.
+
+
+                            References
+
+INTERA Environmental Consultants, Inc., 1983, Geochemical Models Suitable
+  for Performance Assessment of Nuclear Waste Storage: Comparison of
+  PHREEQE and EQ3/EQ6: Office of Nuclear Waste Isolation, Battelle Project
+  Management Division, Columbus, Ohio, ONWI-473, 114 p.
+
+Parkhurst, D.L., Thorstenson, D.C., and Plummer, L.N., 1980, PHREEQE-
+  A Computer Program for Geochemical Calculations: Water Resources
+  Investigations Report 80-96, U.S. Geological Survey, Reston, Virginia,
+  210 p.
+
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  3
+*-----------------------------------------------------------------------------
+  reactant= Hematite
+     jcode=  0               jreac=  0
+      morr=  1.00000E-04      modr=  0.00000E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  0.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Calcite
+     jcode=  0               jreac=  0
+      morr=  2.00000E-02      modr=  0.00000E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  0.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+02      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= CH4(g)
+     jcode=  4               jreac=  0
+      morr=  1.50000E-03      modr=  0.00000E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  0.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  0.00000E+00    ximaxi=  1.00000E+00
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          150
+    dlxprn=  1.00000E+00    dlxprl=  1.00000E+00
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=           50
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+    tolxsf=  0.00000E+00
+    tolsat=  0.00000E+00
+    ntrymx=   0
+    dlxmx0=  0.00000E+00
+    dlxdmp=  0.00000E+00
+*-----------------------------------------------------------------------------
+EQ3NR input file name= oxcalhem.3i
+Description= "Oxygenated, calcite and hematite saturated solution"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Oxygenated, calcite and hematite saturated solution. This problem is part
+of Example 4 from INTERA (1983), who report a comparison study of EQ3/6 with
+PHREEQE (Parkhurst, Thorstenson, and Plummer, 1980).
+
+  Purpose: to provide a PICKUP file for construction of the EQ6 test case
+methane.6i.
+
+  In the orginal problem, uranium was specified in terms of U++++.
+
+
+                            References
+
+INTERA Environmental Consultants, Inc., 1983, Geochemical Models Suitable
+  for Performance Assessment of Nuclear Waste Storage: Comparison of
+  PHREEQE and EQ3/EQ6: Office of Nuclear Waste Isolation, Battelle Project
+  Management Division, Columbus, Ohio, ONWI-473, 114 p.
+
+Parkhurst, D.L., Thorstenson, D.C., and Plummer, L.N., 1980, PHREEQE-
+  A Computer Program for Geochemical Calculations: Water Resources
+  Investigations Report 80-96, U.S. Geological Survey, Reston, Virginia,
+  210 p.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  9                 kbt= 12                 kmt= 12
+       kxt= 12                kdim= 12                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   UO2++                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+*       Mass balance totals     Aqueous mass balance totals
+       5.550810201370796E+01       5.550810201370796E+01
+       1.852532813965036E-03       1.852532813965036E-03
+       5.000000000017248E-03       5.000000000017248E-03
+       1.272801226088084E-12       1.272801226088084E-12
+       2.341693292965830E-04       2.341693292965830E-04
+       4.019234957006957E-03       4.019234957006957E-03
+       7.000000000214674E-03       7.000000000214674E-03
+       1.000000000912135E-03       1.000000000912135E-03
+       3.999999984616967E-05       3.999999984616967E-05
+       3.182003884473979E-13       3.182003884473979E-13
+       4.908776756009680E-45       4.908776756009680E-45
+       2.513701339684710E-04       2.513701339684710E-04
+         Electrical imbalance=     8.307937671148126E-13
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   UO2++                   Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+*   Values of matrix variables
+    1.744358983526984E+00
+   -2.764265334230636E+00
+   -2.301525131307622E+00
+   -2.196266533423064E+01
+   -7.265482436298980E+00
+   -2.454598178270718E+00
+   -2.158507648526091E+00
+   -3.048608090590695E+00
+   -1.049129493173050E+01
+   -7.000000000000000E-01
+   -4.430902671852913E+01
+   -3.599686323401055E+00

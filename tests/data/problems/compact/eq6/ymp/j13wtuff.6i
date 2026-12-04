@@ -1,0 +1,342 @@
+EQ6 input file name= j13wtuff.6i
+Description= "Reaction of J-13 water with devitrified tuff at 150C"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  React devitrified Topopah Springs tuff with J-13 well water at 150C. This
+simulates a hydrothermal experiment in a closed autoclave, so the CO2
+fugacity is allowed to drift. The tuff is represented by six minerals:
+
+    Sanidine-ss
+    Plagioclase
+    Biotite
+    Cristobalite(alpha)
+    Quartz
+    Beidellite-Mg
+
+The first three of these are solid  solution minerals. The option switch
+iopt(2) is set to 1 to direct the code to compute the simulation in a time
+frame. A kinetic rate law of transition state theory (TST) form describes
+the dissolution rate of each of the mineral reactants. No precipitation rate
+laws are specified, except for quartz. Here a precipitation rate of zero is
+effectively specified. This is because precipitation of quartz is not
+desired, and it is no longer possible to gain this effect by suppressing the
+precipitation of a mineral defined as a reactant using an nxmod suppress
+option. This test case is adapted from Appendix C of Delany (1985).
+
+  Purpose: to test the ability of the code to model rock-water interaction
+in a time frame in the case of system whose complexity is representative of
+a real geologic system. The scenario corresponds to an actual hydrothermal
+experiment (cf. Delany, 1985). The J-13 well water composition used here is
+taken from Harrar et al. (1990) and differs slightly from that originally
+used by Delany (1985). The results from this test case may be compared with
+those reported by her. Semi-quantitative agreement is expected.
+
+  Six minerals should be suppressed (See Delany, 1985):
+
+    Quartz
+    Chalcedony
+    Tridymite
+    Pyrophyllite
+    Maximum_Microcline
+    Illite
+
+Except for quartz, which is a reactant mineral, this is done by means of
+nxmod suppress options specified on the EQ3NR test case input file j13wa.3i,
+present file. As noted above, precipitation of quartz must be prevented by
+specifying a zero rate of precipitation.
+
+  The option switch iopt(4) is set to 1 to direct the code to permit the
+precipitation of of solid solutions.
+
+
+                            References
+
+Delany, J.M., 1985, Reaction of Topopah Spring Tuff with J-13 water: A geo-
+  chemical modeling approach using the EQ3/6 Reaction Path Code: UCRL-53631,
+  Lawrence Livermore National Laboratory, Livermore, California, 46 p.
+
+Harrar, J.E., Carley, J.F., Isherwood, W.F., and Raber, E., 1990, Report of
+  the Committee to Review the Use of J-13 Well Water in Nevada Nuclear Waste
+  Storage Investigations: UCID-21867, Lawrence Livermore National Laboratory,
+  Livermore, California.
+
+endit.
+     jtemp=  0
+    tempcb=  1.50000E+02
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  6
+*-----------------------------------------------------------------------------
+  reactant= Sanidine-ss
+     jcode=  1               jreac=  0
+      morr=  1.69400E-02      modr=  0.00000E+00
+   Sanidine_high               5.85000E-01
+   Albite_high                 4.15000E-01
+   endit.
+       nsk=  0               sfcar=  1.68220E+04    ssfcar=  0.00000E+00
+      fkrc=  2.00000E-01
+      nrk1=  2                nrk2=  0
+     imech=  1
+       rkb=  2.88000E-16      trkb=  1.50000E+02      iact=  0
+      eact=  0.00000E+00      hact=  0.00000E+00
+     ndact=  0              csigma=  1.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Plagioclase
+     jcode=  1               jreac=  0
+      morr=  4.53300E-04      modr=  0.00000E+00
+   Albite_high                 8.30000E-01
+   Anorthite                   1.70000E-01
+   endit.
+       nsk=  0               sfcar=  4.32000E+02    ssfcar=  0.00000E+00
+      fkrc=  2.00000E-01
+      nrk1=  2                nrk2=  0
+     imech=  1
+       rkb=  3.90000E-14      trkb=  1.50000E+02      iact=  0
+      eact=  0.00000E+00      hact=  0.00000E+00
+     ndact=  0              csigma=  1.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Biotite
+     jcode=  1               jreac=  0
+      morr=  2.94600E-05      modr=  0.00000E+00
+   Phlogopite                  4.30000E-01
+   Annite                      5.70000E-01
+   endit.
+       nsk=  0               sfcar=  4.05000E+01    ssfcar=  0.00000E+00
+      fkrc=  2.00000E-01
+      nrk1=  2                nrk2=  0
+     imech=  1
+       rkb=  4.09000E-14      trkb=  1.50000E+02      iact=  0
+      eact=  0.00000E+00      hact=  0.00000E+00
+     ndact=  0              csigma=  1.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Cristobalite(alpha)
+     jcode=  0               jreac=  0
+      morr=  6.66300E-02      modr=  0.00000E+00
+       nsk=  0               sfcar=  1.61780E+04    ssfcar=  0.00000E+00
+      fkrc=  2.00000E-01
+      nrk1=  2                nrk2=  0
+     imech=  1
+       rkb=  3.55000E-13      trkb=  1.50000E+02      iact=  0
+      eact=  0.00000E+00      hact=  0.00000E+00
+     ndact=  0              csigma=  1.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Quartz
+     jcode=  0               jreac=  0
+      morr=  3.00300E-02      modr=  0.00000E+00
+       nsk=  0               sfcar=  6.42900E+03    ssfcar=  0.00000E+00
+      fkrc=  2.00000E-01
+      nrk1=  2                nrk2=  2
+     imech=  1
+       rkb=  1.20000E-13      trkb=  1.50000E+02      iact=  0
+      eact=  0.00000E+00      hact=  0.00000E+00
+     ndact=  0              csigma=  1.00000E+00
+     imech=  1
+       rkb=  0.00000E+00      trkb=  1.50000E+02      iact=  0
+      eact=  0.00000E+00      hact=  0.00000E+00
+     ndact=  0              csigma=  1.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Beidellite-Mg
+     jcode=  0               jreac=  0
+      morr=  3.52200E-04      modr=  0.00000E+00
+       nsk=  0               sfcar=  4.32000E+02    ssfcar=  0.00000E+00
+      fkrc=  2.00000E-01
+      nrk1=  2                nrk2=  0
+     imech=  1
+       rkb=  7.50000E-14      trkb=  1.50000E+02      iact=  0
+      eact=  0.00000E+00      hact=  0.00000E+00
+     ndact=  0              csigma=  1.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  0.00000E+00    ximaxi=  1.00000E+00
+    tistti=  0.00000E+00    timmxi=  6.05000E+06
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  1.00000E+38    dlxprl=  1.00000E+00
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    1    0    1    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+    tolxsf=  0.00000E+00
+    tolsat=  0.00000E+00
+    ntrymx=   0
+    dlxmx0=  0.00000E+00
+    dlxdmp=  0.00000E+00
+*-----------------------------------------------------------------------------
+EQ3NR input file name= j13wa.3i
+Description= "J-13 well water, five minerals suppressed"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Water from well J-13 at the Nevada Test Site. The composition is identical
+to that in the EQ3NR test case input file j13w.3i, which is based on data
+reported by Harrar et al. (1990). Water from this well is commonly used to
+represent the groundwater at the proposed high-level nuclear waste repository
+at Yucca Mountain, Nevada.
+
+  The solution contains NO3-, but not other forms of nitrogen. The strict
+basis species on the input file is presumed to be NH3(aq). A special basis
+switch is made to make NO3- the strict basis species for nitrogen. The basis
+species NH3(aq), N2(aq), and N3- (azide) are then suppressed. All organic
+species are suppressed by suppression of the master organic basis species,
+Acetic_acid(aq).
+
+  Purpose: to initialize the EQ6 test case input file j13wtuff.6i, in which
+this water is reacted with devitrified tuff at 150C. The precipitation of
+five minerals (chalcedony, tridymite, pyrophyllite, "Maximum_Microcline,
+and illite) is prevented by means of nxmod suppress options. These suppres-
+sions have no effect on the EQ3NR calculation, but are passed on to EQ6 via
+the pickup file incorporated into j13wtuff.6i.
+
+
+                            References
+
+Harrar, J.E., Carley, J.F., Isherwood, W.F., and Raber, E., 1990, Report of
+  the Committee to Review the Use of J-13 Well Water in Nevada Nuclear Waste
+  Storage Investigations: UCID-21867, Lawrence Livermore National Laboratory,
+  Livermore, California.
+
+endit.
+*   Special basis switches
+    nsbswt=   1
+species= NH3(aq)                 Aqueous solution
+  switch with= NO3-                    Aqueous solution
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  5
+   species= Chalcedony
+    option= -1              xlkmod=  0.00000E+00
+   species= Tridymite
+    option= -1              xlkmod=  0.00000E+00
+   species= Pyrophyllite
+    option= -1              xlkmod=  0.00000E+00
+   species= Maximum_Microcline
+    option= -1              xlkmod=  0.00000E+00
+   species= Illite
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct= 19                 kbt= 22                 kmt= 22
+       kxt= 22                kdim= 22                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   B(OH)3(aq)              Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   F-                      Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   HPO4--                  Aqueous solution            0
+   K+                      Aqueous solution            0
+   Li+                     Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Mn++                    Aqueous solution            0
+   NO3-                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   Sr++                    Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+*       Mass balance totals     Aqueous mass balance totals
+       5.550827016333154E+01       5.550827016333154E+01
+       2.964990140374125E-07       2.964990140374125E-07
+       1.238820293743796E-05       1.238820293743796E-05
+       3.243674834232196E-04       3.243674834232196E-04
+       2.013950982577269E-04       2.013950982577269E-04
+       1.147465049691545E-04       1.147465049691545E-04
+       7.162425917370932E-07       7.162425917370932E-07
+       1.602608537536441E-04       1.602608537536441E-04
+       2.300992803094150E-03       2.300992803094150E-03
+       1.250269589982788E-06       1.250269589982788E-06
+       1.289058603572424E-04       1.289058603572424E-04
+       6.915430053312224E-06       6.915430053312224E-06
+       8.269903312664340E-05       8.269903312664340E-05
+       2.184278473916076E-07       2.184278473916076E-07
+       1.416016207742524E-04       1.416016207742524E-04
+       1.992190439491384E-03       1.992190439491384E-03
+       1.915397715830979E-04       1.915397715830979E-04
+       1.014740955622589E-03       1.014740955622589E-03
+       4.565167770121208E-07       4.565167770121208E-07
+       1.786089841148617E-07       1.786089841148617E-07
+       3.798825088459781E-30       3.798825088459781E-30
+       1.750065627461030E-04       1.750065627461030E-04
+         Electrical imbalance=    -3.823862121174254E-05
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   B(OH)3(aq)              Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   F-                      Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   HPO4--                  Aqueous solution
+   K+                      Aqueous solution
+   Li+                     Aqueous solution
+   Mg++                    Aqueous solution
+   Mn++                    Aqueous solution
+   NO3-                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   Sr++                    Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+*   Values of matrix variables
+    1.744358983526984E+00
+   -1.312928421016553E+01
+   -4.913866187644774E+00
+   -3.505067695667821E+00
+   -3.696120392369715E+00
+   -3.941520627621410E+00
+   -9.042559411107211E+00
+   -7.383710583484752E+00
+   -2.675005773486995E+00
+   -6.128437078976030E+00
+   -3.890195218248485E+00
+   -5.160545128208178E+00
+   -4.104095070400917E+00
+   -6.703705193258546E+00
+   -3.849461972250223E+00
+   -2.702297211000166E+00
+   -3.737937011166018E+00
+   -2.995071488280631E+00
+   -6.350912399440276E+00
+   -3.047514176922222E+01
+   -2.942035070246147E+01
+   -3.756945664965263E+00

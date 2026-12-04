@@ -1,0 +1,102 @@
+* Title of previous run
+EQ3NR input file name= acidmwb.3i
+Description= "Acid mine water, Hornet Effluent"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Acid mine water, Hornet Effluent. Analysis from Nordstrom, Jenne, and
+Ball (1979, Table II, column B). Note that separate analyses are present
+for Fe++ and Fe+++, permitting the calculation of the redox potential
+specific to this couple. This may then be compared with the measured Eh.
+
+  Purpose: to test the code in the case of an acid mine water.
+
+
+                            References
+
+Nordstrom, D.K., Jenne, E.A., and Ball, J.W., 1979, Redox equilibria of
+  iron in acid mine waters, in Jenne, E.A. ,editor, Chemical Modeling in
+  Aqueous Systems, ACS Symposium Series, v. 93, American Chemical Society,
+  Washington, DC, p. 51-79.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.55000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct= 10                 kbt= 14                 kmt= 14
+       kxt= 14                kdim= 14                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   Fe+++                   Aqueous solution           30
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550906975542759E+01       5.550906975542759E+01
+       5.188733705215377E-02       5.188733705215377E-02
+       4.316583022155674E-03       4.316583022155674E-03
+       1.620557040775472E-01       1.620557040775472E-01
+       4.004680466220187E-01       4.004680466220187E-01
+       3.273799813668099E-03       3.273799813668099E-03
+       2.818350386000112E-02       2.818350386000112E-02
+       4.023528943061571E-03       4.023528943061571E-03
+       6.245862785211687E-01       6.245862785211687E-01
+       2.163626873820094E-03       2.163626873820094E-03
+      -3.653398511075080E-22      -3.653398511075080E-22
+       4.745277408996482E-02       4.745277408996482E-02
+       4.016725043419891E-27       4.016725043419891E-27
+       2.547549945150820E-40       2.547549945150820E-40
+         Electrical imbalance=    -1.542752663178255E-01
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Ca++                    Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+   Fe+++                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.808942184023416E+00
+   -2.554669248475804E+00
+   -1.013141544042834E+00
+   -9.477968886279819E-01
+   -2.564470419197904E+00
+   -1.785699902343091E+00
+   -2.449629339507677E+00
+   -7.200171546545838E-01
+   -2.664817635589862E+00
+   -3.658439775406836E+01
+   -1.369801393775947E+00
+   -2.639612789597868E+01
+   -3.959387729282074E+01

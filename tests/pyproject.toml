@@ -1,0 +1,7 @@
+[tool.ruff]
+extend = "../pyproject.toml"
+
+[tool.ruff.lint]
+ignore = [
+  "PLR2004", # Magic numbers are just fine in tests
+]

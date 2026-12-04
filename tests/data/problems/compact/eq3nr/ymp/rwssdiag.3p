@@ -1,0 +1,113 @@
+* Title of previous run
+EQ3NR input file name= rwssdiag.3i
+Description= "River water for river water-sandstone diagenesis"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  River water for river water-sandstone diagenesis modeling, selected by
+Bruton (1989) from data reported by Livingstone (1963).
+
+  Purpose: to initialize the EQ6 test case input file rwssdiag.6i, which
+simulates river water-sandstone diagenesis.
+
+  The Eh of +500 mV and dissolved Fe of 0.01 mg/L are not documented in
+Bruton (1989), but obtained from her input files.
+
+
+                            References
+
+Bruton, C.J., 1989, Predicting mineral dissolution and precipitation during
+  burial: synthetic diagenetic sequences, in Jackson, K.J., and Bourcier,
+  W.L., editors, Proceedings of the Workshop on Geochemical Modeling,
+  CONF-8609134, Lawrence Livermore National Laboratory, Livermore,
+  California, p. 111-119.
+
+Livingstone, D.A., 1963, Chemical Composition of Rivers and Lakes: Fleischer,
+  M., editor, Data of Geochemistry, Sixth Edition, Chapter G, U.S. Geological
+  Survey Professional Paper 440G, U.S. Geological Survey, Washington, DC.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  1.00000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct= 12                 kbt= 15                 kmt= 15
+       kxt= 15                kdim= 15                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550822904707505E+01       5.550822904707505E+01
+       3.706237848350602E-08       3.706237848350602E-08
+       3.742701909396241E-04       3.742701909396241E-04
+       4.345117206315084E-04       4.345117206315084E-04
+       1.790670691232960E-07       1.790670691232960E-07
+       2.055535611969625E-04       2.055535611969625E-04
+       9.571128687447797E-04       9.571128687447797E-04
+       5.882608986181512E-05       5.882608986181512E-05
+       1.686895780598624E-04       1.686895780598624E-04
+       2.740349424650292E-04       2.740349424650292E-04
+       1.165894317099968E-04       1.165894317099968E-04
+       2.180270157464770E-04       2.180270157464770E-04
+       4.475212714441173E-08       4.475212714441173E-08
+       6.079360398471762E-36       6.079360398471762E-36
+       1.342922191067526E-27       1.342922191067526E-27
+         Electrical imbalance=     1.953732314818879E-16
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.165969895318299E+01
+   -3.433922321309765E+00
+   -3.362119549442171E+00
+   -1.027727454332753E+01
+   -6.978615572048022E+00
+   -3.127335803998290E+00
+   -4.230725820134712E+00
+   -3.781064293437488E+00
+   -3.563000619535743E+00
+   -3.953992179789040E+00
+   -3.662373364040256E+00
+   -2.410349127011411E+01
+   -3.521614210987628E+01
+   -2.687194914963132E+01

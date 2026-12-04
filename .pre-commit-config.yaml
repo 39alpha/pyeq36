@@ -30,9 +30,11 @@ repos:
       - id: check-yaml
       - id: check-toml
       - id: end-of-file-fixer
+        exclude: ^tests/data/
       - id: trailing-whitespace
-        exclude: ^\.aspell$
+        exclude: ^(\.aspell|tests/data/.*)$
       - id: check-added-large-files
+        exclude: ^tests/data/
 
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.0

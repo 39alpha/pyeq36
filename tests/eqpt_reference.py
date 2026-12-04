@@ -81,6 +81,8 @@ class Species:
 class D1F:
     """The reference values read from a `.d1f` file."""
 
+    ## The activity coefficient model keystring, `SEDH` or `Pitzer`, from the second line
+    activity_model: str = ""
     ## The chemical elements, mapping names to atomic weights, in file order
     elements: dict[str, float] = field(default_factory=dict)
     ## The nominal minimum and maximum temperatures (Celsius)
@@ -226,7 +228,7 @@ def read_d1f(path: Path) -> D1F:
     @return The reference values
     """
     lines = read_lines(path)
-    d1f = D1F()
+    d1f = D1F(activity_model=lines[1].strip())
 
     for line in block_after(lines, "elements"):
         name, weight = line.split()
@@ -246,6 +248,26 @@ def read_d1f(path: Path) -> D1F:
     d1f.gases = [parse_species(block) for block in blocks_after(lines, "gases")]
     d1f.solid_solutions = dict(parse_solid_solution(block) for block in blocks_after(lines, "solid solutions"))
     return d1f
+
+
+def read_d0_auxiliary_basis_species(path: Path) -> list[str]:
+    """
+    Read the names of the auxiliary basis species from a `.d0` file.
+
+    These are the species in the `auxiliary basis species` superblock, whose
+    blocks each begin, after a `+---` separator, with the species' name in the
+    first 24 characters (any formula follows it).
+
+    @param path The path to the file
+
+    @return The names of the auxiliary basis species, in file order
+    """
+    lines = read_lines(path)
+    i = lines.index("auxiliary basis species") + 1
+    end = lines.index("aqueous species", i)
+    return [
+        lines[j + 1][:24].strip() for j in range(i, end - 1) if lines[j].startswith("+---") and lines[j + 1].strip()
+    ]
 
 
 def read_d0_grid(path: Path) -> list[tuple[float, float]]:

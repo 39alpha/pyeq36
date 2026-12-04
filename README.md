@@ -3,7 +3,8 @@
 [![Deploy](https://github.com/39alpha/pyeq36/actions/workflows/deploy.yaml/badge.svg)](https://github.com/39alpha/pyeq36/actions/workflows/deploy.yaml)
 
 This package provides both compiled binaries of EQ3/6 and a thin Python wrapper
-for running those utilities.
+for running those utilities, writing their input files and reading their output
+files. The documentation is at <https://39alpha.github.io/pyeq36/>.
 
 ## AI Use Statement
 
@@ -65,6 +66,62 @@ is ignored.
 Don't install your binaries into the same directory as the `pyeq36` commands,
 e.g. `~/.local/bin` when using `pip install --user`. The two have the same
 names, so one will overwrite the other.
+
+## Python API
+
+Besides the commands, `pyeq36` provides Python functions to run EQ3/6, to write
+its input files, and to read its output files. For example, to describe a
+solution, run EQ3NR on it, and read its ionic strength:
+
+```python
+from eq36 import eq3nr
+from eq36.inputs import dump_eq3
+from eq36.inputs.enums import ValueConstraint
+from eq36.inputs.eq3 import BalanceOn, BasisConstraint, Eq3Input, Eq3Problem, LogFO2, Valued
+from eq36.outputs import parse_eq3
+
+molality = ValueConstraint.MOLALITY
+solution = Eq3Problem(
+    title="A 0.1 molal sodium chloride solution",
+    temperature=25.0,
+    electrical_balance=BalanceOn(species="Cl-"),
+    redox=LogFO2(log_bars=-0.7),
+    basis_species=(
+        BasisConstraint(species="Na+", constraint=Valued(kind=molality, value=0.1)),
+        BasisConstraint(species="Cl-", constraint=Valued(kind=molality, value=0.1)),
+        BasisConstraint(species="H+", constraint=Valued(kind=ValueConstraint.PH, value=7.0)),
+    ),
+)
+
+with open("nacl.3i", "w") as fp:
+    dump_eq3(Eq3Input(problems=(solution,)), fp)
+
+eq3nr("cmp.d1", "nacl.3i")
+print(parse_eq3("nacl.3o").problems[0].steps[0].aqueous_properties.ionic_strength)
+```
+
+For more, see:
+
+- [Running EQ3/6 from Python](docs/running.md): the `eqpt`, `eq3nr` and `eq6`
+  functions and their errors;
+- [Writing Input Files](docs/inputs.md): EQ3NR and EQ6 problems, and starting
+  EQ6 from the PICKUP file that EQ3NR writes;
+- [Reading Output Files](docs/outputs.md): parsing EQ3NR and EQ6 output files
+  and data files.
+
+## Development
+
+The EQ3/6 sources are a Git submodule, so clone with `--recurse-submodules`.
+Building the package compiles them, which needs a Fortran compiler such as
+`gfortran`. The development tasks are [`just`](https://just.systems/) targets
+that run through [`uv`](https://docs.astral.sh/uv/); `just` lists them all. The
+most common are:
+
+```sh
+$ just test    # run the test suite
+$ just check   # run the linter, typechecker, spellcheck and tests
+$ just docs    # build the documentation into docs/_site
+```
 
 ## Licensing
 

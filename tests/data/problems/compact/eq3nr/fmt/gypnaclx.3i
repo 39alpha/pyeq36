@@ -1,0 +1,101 @@
+EQ3NR input file name= gypnaclx.3i
+Description= "Initialize "pure" water with trace Na, Ca, Cl, and SO4"
+Version level= 8.0
+Revised 12/30/08    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+  Intialize "pure" water containing trace amounts of Na, Ca, Cl, and SO4.
+This problem is similar to those for the initial waters used in similar
+calculations based on test case #7 from as listed in Figure 6.7.6, p. A-201
+of fmt_vd_2.40.doc, FMT Version 2.40 Validation Document, Version 2.4
+(September 22, 1998). The problems in that test case are also used in the
+WIPP EQ3/6-FMT comparison study. The corresponding EQ3/6 input files are
+those in the "f24vc7" series. The present problem represents an additional
+case in which the goal is to find the mutual solubility of Halite (NaCl) and
+Gypsum (CaSO4.2H2O) in the system NaCl-CaSO4-H2O. This run feeds the EQ6
+input file f24vc7x.6i, which reacts the two salt minerals with this
+water to find the desired invariant point.
+
+  The switch iopg(2) is set to -1 so that the input pH is interpreted as
+the Pitzer pH. Reported ionic activities and activity coefficients are
+therefore also on the "Pitzer" scale.
+
+  Density and TDS inputs are not needed or used here.
+
+  ClO4-, O2(aq), and H2(aq) are suppressed in this problem. ClO4- is treated
+as a pseudo-element on the original FMT database, and thus cannot form from
+Cl and O in the FMT calculations. The original FMT database lacks O2(aq)
+and H2(aq).
+
+  Anhydrite (CaSO4) is suppressed to prevent its precpitation in the
+subsequent EQ6 run (gypnaclx.6i). Otherwise, that run would give the
+mutual solubility of Halite and Anhydrite.
+
+                            References
+
+FMT Version 2.40 Validation Document, Version 2.4. 1998. Sandia National
+  Laboratories. WPO#5130, September 22, 1998.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* General
+     tempc=  2.50000E+01
+    jpres3=   0
+     press=  0.00000E+00
+       rho=  0.00000E+00
+    itdsf3=   0
+    tdspkg=  0.00000E+00     tdspl=  0.00000E+00
+    iebal3=   1
+     uebal= H+
+    irdxc3=   0
+    fo2lgi= -7.00000E-01       ehi=  0.00000E+00
+       pei=  0.00000E+00    uredox= None
+* Aqueous basis species
+species= Na+
+   jflgi=  0    covali=  1.00000E-18
+species= Ca++
+   jflgi=  0    covali=  1.00000E-18
+species= Cl-
+   jflgi=  0    covali=  1.00000E-18
+species= SO4--
+   jflgi=  0    covali=  1.00000E-18
+species= H+
+   jflgi= 20    covali=   7.0000    
+endit.
+* Ion exchangers
+    qgexsh=        F
+       net=   0
+* Ion exchanger compositions
+      neti=   0
+* Solid solution compositions
+      nxti=   0
+* Alter/suppress options
+     nxmod=   4
+   species= ClO4-
+    option= -1              xlkmod=  0.00000E+00
+   species= O2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= H2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= Anhydrite
+    option= -1              xlkmod=  0.00000E+00
+* Iopt, iopg, iopr, and iodb options
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopg1-10=     1   -1    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+* Numerical parameters
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+* Ordinary basis switches
+    nobswt=   0
+* Saturation flag tolerance
+    tolspf=  0.00000E+00
+* Aqueous phase scale factor
+    scamas=  1.00000E+00

@@ -1,0 +1,186 @@
+EQ6 input file name= dedolo.6i
+Description= "Dedolomitization with increasing temperature"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  React gypsum with carbonate aquifer solution in equilibrium with dolomite
+and calcite, thus driving a dedolomitization reaction (conversion of
+dolomite to calcite). The temperature is increased linearly so that its
+value is 75C at unit value of reaction progress. The amount of gypsum
+dissolved at this point is 10 mmol. This is test problem 5 of INTERA (1983,
+p. 86-95).
+
+  Purpose: to compare against results obtained in a previous comparison of
+EQ3/6 with PHREEQE (Parkhurst, Thorstenson, and Plummer, 1980) made by
+INTERA (1983). This also tests the ability of the code to handle a problem
+combining chemical reaction with changing temperature.
+
+  Note that ordered dolomite ("Dolomite-ord") is also specified as a
+reactant. This is almost immediately converted to product form, as the
+solution is initially saturated with this mineral.
+
+  This problem has no redox aspect. The option switch iopt(15) is set to 1
+to indicate this to the code.
+
+
+                            References
+
+INTERA Environmental Consultants, Inc., 1983, Geochemical Models Suitable
+  for Performance Assessment of Nuclear Waste Storage: Comparison of
+  PHREEQE and EQ3/EQ6: Office of Nuclear Waste Isolation, Battelle Project
+  Management Division, Columbus, Ohio, ONWI-473, 114 p.
+
+Parkhurst, D.L., Thorstenson, D.C., and Plummer, L.N., 1980, PHREEQE-
+  A Computer Program for Geochemical Calculations: Water Resources
+  Investigations Report 80-96, U.S. Geological Survey, Reston, Virginia,
+  210 p.
+
+endit.
+     jtemp=  1
+    tempcb=  2.50000E+01
+      ttk1=  5.00000E+01      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  2
+*-----------------------------------------------------------------------------
+  reactant= Gypsum
+     jcode=  0               jreac=  0
+      morr=  1.00000E-01      modr=  0.00000E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  0.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E-02      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Dolomite-ord
+     jcode=  0               jreac=  0
+      morr=  1.00000E-01      modr=  0.00000E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  0.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  0.00000E+00    ximaxi=  1.00000E+00
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  1.00000E+00    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    1    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+    tolxsf=  0.00000E+00
+    tolsat=  0.00000E+00
+    ntrymx=   0
+    dlxmx0=  0.00000E+00
+    dlxdmp=  0.00000E+00
+*-----------------------------------------------------------------------------
+EQ3NR input file name= co3aqui.3i
+Description= "Carbonate aquifer groundwater"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Carbonate aquifer groundwater. This problem is part of Example 5 of INTERA
+(1983), who report a comparison study of EQ3/6 with PHREEQE (Parkhurst,
+Thorstenson, and Plummer, 1980).
+
+  Purpose: to provide a PICKUP file for construction of the EQ6 test case
+dedolo.6i.
+
+  This problem is redox-indifferent. The auxiliary basis species O2(aq),
+H2(aq), and HS- have therefore been suppressed. In the INTERA (1983) study,
+the redox state was specified by a value of 4.0 for the pe-. The EQ6 option
+switch iopt(15) should then be set to 1 to supress all redox reactions.
+
+
+                            References
+
+INTERA Environmental Consultants, Inc., 1983, Geochemical Models Suitable
+  for Performance Assessment of Nuclear Waste Storage: Comparison of
+  PHREEQE and EQ3/EQ6: Office of Nuclear Waste Isolation, Battelle Project
+  Management Division, Columbus, Ohio, ONWI-473, 114 p.
+
+Parkhurst, D.L., Thorstenson, D.C., and Plummer, L.N., 1980, PHREEQE-
+  A Computer Program for Geochemical Calculations: Water Resources
+  Investigations Report 80-96, U.S. Geological Survey, Reston, Virginia,
+  210 p.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  8                 kbt=  9                 kmt=  9
+       kxt=  9                kdim=  9                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.550809607999546E+01       5.550809607999546E+01
+       1.609155435040501E-03       1.609155435040501E-03
+       1.000000000006887E-03       1.000000000006887E-03
+       3.277468625767011E-04       3.277468625767011E-04
+       3.753493318230121E-03       3.753493318230121E-03
+       1.037178932787818E-04       1.037178932787818E-04
+       1.000000000043226E-03       1.000000000043226E-03
+       1.000000004307979E-10       1.000000004307979E-10
+       3.790092900288701E-20       3.790092900288701E-20
+         Electrical imbalance=     1.021483245211563E-12
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+*   Values of matrix variables
+    1.744358983526984E+00
+   -2.807027254218859E+00
+   -3.000184243479826E+00
+   -7.271384865494670E+00
+   -2.474461233121950E+00
+   -3.996764794266687E+00
+   -3.001823191699003E+00
+   -1.005072771948179E+01
+    0.000000000000000E+00

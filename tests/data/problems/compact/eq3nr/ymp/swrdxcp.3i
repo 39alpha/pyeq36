@@ -1,0 +1,101 @@
+EQ3NR input file name= swrdxcp.3i
+Description= "Sea water, redox state computed from NH3(aq)-NO3-"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Sea water, pared-down test case of Nordstrom et al. (1979, Table III). The
+redox state is calculated from input for the NH3(aq)/NO3- couple. It is here
+presumed that NH3(aq) is in the strict basis set and that NO3- is in the
+auxiliary basis set. Thus, NO3- has the associated reaction linking the two
+species and is entered in the uredox field.
+
+  The basis species N2(aq) and N3- have each been suppressed to prevent them
+from being included in the mass balance for NH3(aq).
+
+  Purpose: to test the ability of the code to compute the redox state of an
+aqueous solution from input for both members of a redox couple.
+
+
+                            References
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* General
+     tempc=  2.50000E+01
+    jpres3=   0
+     press=  0.00000E+00
+       rho=  1.02336E+00
+    itdsf3=   0
+    tdspkg=  0.00000E+00     tdspl=  0.00000E+00
+    iebal3=   0
+     uebal= None
+    irdxc3=   1
+    fo2lgi=  0.00000E+00       ehi=  0.00000E+00
+       pei=  0.00000E+00    uredox= NO3-
+* Aqueous basis species
+species= Ca++
+   jflgi=  3    covali=   412.30    
+species= Mg++
+   jflgi=  3    covali=   1291.8    
+species= Na+
+   jflgi=  3    covali=   10768.    
+species= K+
+   jflgi=  3    covali=   399.10    
+species= Cl-
+   jflgi=  3    covali=   19353.    
+species= SO4--
+   jflgi=  3    covali=   2712.0    
+species= HCO3-
+   jflgi=  0    covali=  2.02200E-03
+species= NO3-
+   jflgi=  3    covali=  0.29000    
+species= NO2-
+   jflgi=  3    covali=  2.00000E-02
+species= N2(aq)
+   jflgi= -1    covali=   0.0000    
+species= N3-
+   jflgi= -1    covali=   0.0000    
+species= NH3(aq)
+   jflgi=  3    covali=  2.83240E-02
+species= Fe++
+   jflgi=  3    covali=  2.00000E-03
+species= H+
+   jflgi= 20    covali=   8.2200    
+species= O2(aq)
+   jflgi=  2    covali=   6.6000    
+endit.
+* Ion exchangers
+    qgexsh=        F
+       net=   0
+* Ion exchanger compositions
+      neti=   0
+* Solid solution compositions
+      nxti=   0
+* Alter/suppress options
+     nxmod=   0
+* Iopt, iopg, iopr, and iodb options
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+* Numerical parameters
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+* Ordinary basis switches
+    nobswt=   0
+* Saturation flag tolerance
+    tolspf=  0.00000E+00
+* Aqueous phase scale factor
+    scamas=  1.00000E+00

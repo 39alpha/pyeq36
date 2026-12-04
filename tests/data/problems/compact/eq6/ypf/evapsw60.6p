@@ -1,0 +1,179 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= evapsw60.6i
+Description= "Evaporate sea water"
+Version level= 8.0
+Revised 06/06/10    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Evaporate sea water by treating H2O as a reactant with a negative
+relative dissolution rate. The log pCO2 is fixed at the atmospheric value
+of -3.5. The sea water model was constructed by running the EQ3NR test case
+input file swmajp.3i, using the Harvie-Moller-Weare model (Harvie, Moller,
+and Weare, 1984). A similar EQ6 test case input is evswgyha.6i, which
+permits only dolomite, gypsum, and halite to form as product minerals.
+Note that the tempearture here is 60C.
+
+  Purpose: to test the ability of the code to deal with very high ionic
+strength brines.
+
+  The print option switch iopr(9) is set to 1 to direct the code to write a
+table of mean ionic activity coefficients at each print point.
+
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+endit.
+     jtemp=  0
+    tempcb=  6.00000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  1
+*-----------------------------------------------------------------------------
+  reactant= H2O
+     jcode=  3               jreac=  0
+      morr=  5.30000E+01      modr= -5.30000E+01
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1= -1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  5.30000E+01    ximaxi=  1.00000E+38
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          500
+    dlxprn=  5.00000E+00    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     1    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    1    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  1
+   species= CO2(g)
+     moffg=  0.00000E+00    xlkffg= -3.50000E+00
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-08
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= evapsw60.6i
+Description= "Evaporate sea water"
+Version level= 8.0
+Revised 06/06/10    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Evaporate sea water by treating H2O as a reactant with a negative
+relative dissolution rate. The log pCO2 is fixed at the atmospheric value
+of -3.5. The sea water model was constructed by running the EQ3NR test case
+input file swmajp.3i, using the Harvie-Moller-Weare model (Harvie, Moller,
+and Weare, 1984). A similar EQ6 test case input is evswgyha.6i, which
+permits only dolomite, gypsum, and halite to form as product minerals.
+Note that the tempearture here is 60C.
+
+  Purpose: to test the ability of the code to deal with very high ionic
+strength brines.
+
+  The print option switch iopr(9) is set to 1 to direct the code to write a
+table of mean ionic activity coefficients at each print point.
+
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  6.00000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  9                 kbt= 10                 kmt= 14
+       kxt= 14                kdim= 14                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       2.408429219854200E+00       2.509341090123223E+00
+       1.028743949298897E-02       3.730534247485967E-04
+       5.458822600253296E-01       2.938210838705301E-01
+       9.981186101538700E-02      -1.675255377555640E-05
+       1.020220000000011E-01       2.687302390848798E-05
+       1.020760493422988E-02       1.020760493422988E-02
+       5.314955770417686E-02       5.206630099708366E-02
+       4.683822413186388E-01       1.964922930540550E-01
+       2.823129676589259E-02       8.402524642516245E-03
+       0.000000000000000E+00       0.000000000000000E+00
+         Electrical imbalance=     9.088481054714270E-04
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+   Glauberite              Glauberite
+   Halite                  Halite
+   Magnesite               Magnesite
+   fix_fCO2(g)             fix_fCO2(g)
+*   Values of matrix variables
+    3.995568255610341E-01
+   -3.596579466924949E+00
+   -5.319197542172059E-01
+   -8.433949311032414E+00
+   -6.154028868168849E+00
+   -1.991076146832567E+00
+   -1.283799617856016E+00
+   -7.066544791294508E-01
+   -2.081735069830912E+00
+   -1.643207831783142E+01
+   -2.003734174180060E+00
+   -5.984940415903985E-01
+   -2.965268616204914E+00
+   -9.960577446666388E-01

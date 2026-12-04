@@ -1,0 +1,218 @@
+EQ6 input file name= heatsw.6i
+Description= "Heat seawater from 25C to 350C"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  *** NOTICE ***
+
+    This test case may not produce the expected results, as the
+  thermodynamic data of Janecky (1982) for Mg1.25SO4(OH)0.5:0.5H2O
+  and Mg1.5SO4(OH) are consistent with an old version of SUPCRT.
+
+  **************
+
+  Heat sea water from 25C to 350C.
+
+  Purpose: to test the ability of the code to compute a geochemically
+important reaction path reaction. This process has been investigated
+experimentally by Bischoff and Seyfried (1978) and by Janecky (1982).
+Precipitation of carbonate phases is prevented by means of nxmod suppress
+options, following Janecky (1982). This is done on the EQ3NR test case input
+file swgeo.3i, which initializes the present input file.
+
+  The expected major products are:
+
+    Anhydrite (CaSO4)
+    Mg1.25SO4(OH)0.5:0.5H2O
+    Mg1.5SO4(OH)
+    Brucite (Mg(OH)2)
+
+  Note that unit change in the reaction progress variable corresponds
+to an increase of 100C in the temperature.
+
+  The option switch iopt(4) is set to 1 to direct the code to allow the
+precipitation of solid solutions.
+
+
+                            References
+
+Bischoff, J. L., and Seyfried, W. E., 1978, Hydrothermal chemistry of
+  seawater form 25 to 350C: American Journal of Science, v. 278, p. 838-860.
+
+Janecky, D. R., 1982, Serpentinization of Peridotite within the Oceanic
+  Crust: Experimental and Theoretical Investigations of Seawater-Peridotite
+  Interaction at 200C and 300C, 500 bars: Ph. D. thesis, The University of
+  Minnesota, Minneapolis, Minnesota, 244 p.
+
+endit.
+     jtemp=  1
+    tempcb=  2.50000E+01
+      ttk1=  1.00000E+02      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  0
+*-----------------------------------------------------------------------------
+    xistti=  0.00000E+00    ximaxi=  3.25000E+00
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  2.50000E-01    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    1    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+    tolxsf=  0.00000E+00
+    tolsat=  0.00000E+00
+    ntrymx=   0
+    dlxmx0=  0.00000E+00
+    dlxdmp=  0.00000E+00
+*-----------------------------------------------------------------------------
+EQ3NR input file name= swgeo.3i
+Description= "Sea water, major geochemistry, carbonates suppressed"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Sea water, including the major geochemical components and dissolved
+oxygen. This is a pared-down representation based on the benchmark sea water
+test case of Nordstrom et al. (1979, Table III).
+
+  Purpose: to provide a baseline case for testing basis switching options
+in EQ3NR, and to initialize the EQ6 test case input files heatsw.6i and
+heatswfl.6i, which simulate the heating of sea water from 25C to 350C in a
+closed system and a fluid-centered flow-through open system, respectively.
+
+  In order to properly initialize the above noted EQ6 test case input files,
+the precipitation of carbonate phases is suppressed by means of nxmod
+options (see Janecky, 1982).
+
+
+                            References
+
+Janecky, D.R., 1982, Serpentinization of Peridotite within the Oceanic
+  Crust: Experimental and Theoretical Investigations of Seawater-Peridotite
+  Interaction at 200C and 300C, 500 bars: Ph.D. thesis, The University of
+  Minnesota, Minneapolis, Minnesota, 244 p.
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  7
+   species= Carbonate-Calcite
+    option= -1              xlkmod=  0.00000E+00
+   species= Calcite
+    option= -1              xlkmod=  0.00000E+00
+   species= Aragonite
+    option= -1              xlkmod=  0.00000E+00
+   species= Dolomite
+    option= -1              xlkmod=  0.00000E+00
+   species= Dolomite-ord
+    option= -1              xlkmod=  0.00000E+00
+   species= Dolomite-dis
+    option= -1              xlkmod=  0.00000E+00
+   species= Magnesite
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct= 12                 kbt= 15                 kmt= 15
+       kxt= 15                kdim= 15                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+*       Mass balance totals     Aqueous mass balance totals
+       5.550844204530900E+01       5.550844204530900E+01
+       7.412475478493648E-08       7.412475478493648E-08
+       1.028743952069484E-02       1.028743952069484E-02
+       5.458822602012662E-01       5.458822602012662E-01
+       3.581213006048575E-08       3.581213006048575E-08
+      -1.608095800505187E-04      -1.608095800505187E-04
+       2.022000004891722E-03       2.022000004891722E-03
+       1.020760493854287E-02       1.020760493854287E-02
+       5.314955796478922E-02       5.314955796478922E-02
+       4.683822415871942E-01       4.683822415871942E-01
+       2.823129714705182E-02       2.823129714705182E-02
+       7.123325066257606E-05       7.123325066257606E-05
+       8.953032079254986E-09       8.953032079254986E-09
+       3.079124387877438E-37       3.079124387877438E-37
+       2.015495374697564E-04       2.015495374697564E-04
+         Electrical imbalance=     9.364714149177056E-04
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+*   Values of matrix variables
+    1.744358983526984E+00
+   -1.617439804803815E+01
+   -2.033011566217342E+00
+   -2.803732699632855E-01
+   -1.491805680348098E+01
+   -8.107944377121242E+00
+   -2.893043821370944E+00
+   -2.000818400589749E+00
+   -1.390170830549442E+00
+   -3.517743267226014E-01
+   -1.878807889504410E+00
+   -4.247365106764100E+00
+   -1.643177502054231E+01
+   -3.651157276647919E+01
+   -3.695618194159717E+00

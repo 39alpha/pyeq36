@@ -1,0 +1,282 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= j13wtitr.6i
+Description= "Alkalinity titration of J-13 well water"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Simulate a standard alkalinity titration of the J-13 well water reported
+by Harrar et al. (1990). This calculation is initialized by the EQ3NR test
+case input file j13w.3i.
+
+  The analytical data relevant to the carbonate system is given in terms of
+alkalinity. Harrar et al. (1990) gives this as 128.9 mg/L "HCO3-". The HCO3-
+total concentration was estimated as 140.4 mg/L by looking at the ratio of
+HCO3- species to putative total HCO3-.
+
+  Purpose: to confirm that the estimated value of total HCO3- is consistent
+not agree with the reported alkalinity, the total HCO3- value assumed on the
+EQ3NR test case input file j13w.3i should be adjusted.
+
+  The 0.1 N H2SO4 solution used in this titration simulation is treated as a
+special reactant. Its gross composition was obtained from EQ3NR using the
+input file h2so4p1.3i. Each unit of reaction progress corresponds to the
+addition of an amount of this fluid containing 1 kg of solvent water. To a
+very good approximation, 0.001 unit of reaction progress corresponds to the
+addition of 1 ml of solution to 1 L of sample fluid. Multiplying the value
+of reaction progress at the titration end point by 5,000 gives the
+alkalinity in units of mg/L CaCO3. Multiplying this result by 1.2192 gives
+the alkalinity in units of mg/L HCO3- (note that this factor is twice the
+ratio of the molecular weights).
+
+  The topic of alkalinity is unfortunately more complex than one would
+think. It is very easy to misinterpret the data reported as part of a
+chemical analysis. For more details, see the section on alkalinity in
+Chapter 2 of the EQ3NR Theoretical Manual and User's Guide (Wolery, 1992)
+and also the relevant section of Standard Methods (1976).
+
+
+                            References
+
+Harrar, J.E., Carley, J.F., Isherwood, W.F., and Raber, E., 1990, Report of
+  the Committee to Review the Use of J-13 Well Water in Nevada Nuclear Waste
+  Storage Investigations: UCID-21867, Lawrence Livermore National Laboratory,
+  Livermore, California.
+
+Standard Methods for the Examination of Water and Wastewater, 1976, Prepared
+  and jointly published by the American Public Health Association, the
+  American Water Works Association, and the Water Pollution Control
+  Federation: American Public Health Association, 1015 Eighteenth Street NW,
+  Washington, DC.
+
+Wolery, T.J., 1992, EQ3NR, A Computer Program for Geochemical Aqueous
+  Speciation-Solubility Calculations: Theoretical Manual, User's Guide, and
+  Related Documentation: UCRL-MA-110662 PT III, Lawrence Livermore National
+  Laboratory, Livermore, California.
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  1
+*-----------------------------------------------------------------------------
+  reactant= Aqueous H2SO4, 0.1 N
+     jcode=  2               jreac=  0
+      morr=  9.76000E-01      modr=  2.40000E-02
+     vreac=  0.00000E+00
+* Elemental composition
+   O           5.570895364010290E+01
+   H           1.111168701265550E+02
+   C           1.059405461284710E-05
+   S           5.000000274353950E-02
+   endit.
+* Reaction
+   Aqueous H2SO4, 0.1 N       -1.000000000000000E+00
+   HCO3-                       1.059405461284710E-05
+   SO4--                       5.000000274353950E-02
+   H+                          1.000105995416918E-01
+   H2O                         5.550842446647936E+01
+   O2(g)                       2.486902427776272E-04
+   endit.
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  2.40000E-02    ximaxi=  1.00000E+38
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  2.00000E-03    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  1
+    option= All    
+    nxopex=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-08
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= j13wtitr.6i
+Description= "Alkalinity titration of J-13 well water"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Simulate a standard alkalinity titration of the J-13 well water reported
+by Harrar et al. (1990). This calculation is initialized by the EQ3NR test
+case input file j13w.3i.
+
+  The analytical data relevant to the carbonate system is given in terms of
+alkalinity. Harrar et al. (1990) gives this as 128.9 mg/L "HCO3-". The HCO3-
+total concentration was estimated as 140.4 mg/L by looking at the ratio of
+HCO3- species to putative total HCO3-.
+
+  Purpose: to confirm that the estimated value of total HCO3- is consistent
+not agree with the reported alkalinity, the total HCO3- value assumed on the
+EQ3NR test case input file j13w.3i should be adjusted.
+
+  The 0.1 N H2SO4 solution used in this titration simulation is treated as a
+special reactant. Its gross composition was obtained from EQ3NR using the
+input file h2so4p1.3i. Each unit of reaction progress corresponds to the
+addition of an amount of this fluid containing 1 kg of solvent water. To a
+very good approximation, 0.001 unit of reaction progress corresponds to the
+addition of 1 ml of solution to 1 L of sample fluid. Multiplying the value
+of reaction progress at the titration end point by 5,000 gives the
+alkalinity in units of mg/L CaCO3. Multiplying this result by 1.2192 gives
+the alkalinity in units of mg/L HCO3- (note that this factor is twice the
+ratio of the molecular weights).
+
+  The topic of alkalinity is unfortunately more complex than one would
+think. It is very easy to misinterpret the data reported as part of a
+chemical analysis. For more details, see the section on alkalinity in
+Chapter 2 of the EQ3NR Theoretical Manual and User's Guide (Wolery, 1992)
+and also the relevant section of Standard Methods (1976).
+
+
+                            References
+
+Harrar, J.E., Carley, J.F., Isherwood, W.F., and Raber, E., 1990, Report of
+  the Committee to Review the Use of J-13 Well Water in Nevada Nuclear Waste
+  Storage Investigations: UCID-21867, Lawrence Livermore National Laboratory,
+  Livermore, California.
+
+Standard Methods for the Examination of Water and Wastewater, 1976, Prepared
+  and jointly published by the American Public Health Association, the
+  American Water Works Association, and the Water Pollution Control
+  Federation: American Public Health Association, 1015 Eighteenth Street NW,
+  Washington, DC.
+
+Wolery, T.J., 1992, EQ3NR, A Computer Program for Geochemical Aqueous
+  Speciation-Solubility Calculations: Theoretical Manual, User's Guide, and
+  Related Documentation: UCRL-MA-110662 PT III, Lawrence Livermore National
+  Laboratory, Livermore, California.
+
+endit.
+*   Special basis switches
+    nsbswt=   1
+species= NH3(aq)                 Aqueous solution
+  switch with= NO3-                    Aqueous solution
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct= 19                 kbt= 20                 kmt= 20
+       kxt= 20                kdim= 20                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   B(OH)3(aq)              Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   F-                      Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   HPO4--                  Aqueous solution            0
+   K+                      Aqueous solution            0
+   Li+                     Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Mn++                    Aqueous solution            0
+   NO3-                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   Sr++                    Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.684047235052704E+01       5.684047235052724E+01
+       2.964990140374125E-07       2.964990139123192E-07
+       1.238820293743796E-05       1.238820293743797E-05
+       3.243674834232196E-04       3.243674834144341E-04
+       2.013950982577269E-04       2.013950982577177E-04
+       1.147465049691545E-04       1.147465049668109E-04
+       7.162425917370932E-07       7.162425916922900E-07
+       2.560515242754247E-03       2.560515242562494E-03
+       2.301247060404859E-03       2.301247060218507E-03
+       1.250269589982788E-06       1.250269589779843E-06
+       1.289058603572424E-04       1.289058603570927E-04
+       6.915430053312224E-06       6.915430053305966E-06
+       8.269903312664340E-05       8.269903312377347E-05
+       2.184278473916076E-07       2.184278473877310E-07
+       1.416016207742524E-04       1.416016207742282E-04
+       1.992190439491384E-03       1.992190439489843E-03
+       1.391539837428046E-03       1.391539837411522E-03
+       1.014740955622589E-03       1.014740955622589E-03
+       4.565167770121208E-07       4.565167769938977E-07
+       1.811537375568810E-04       1.811537375566256E-04
+         Electrical imbalance=    -3.823862121174254E-05
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   B(OH)3(aq)              Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   F-                      Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   HPO4--                  Aqueous solution
+   K+                      Aqueous solution
+   Li+                     Aqueous solution
+   Mg++                    Aqueous solution
+   Mn++                    Aqueous solution
+   NO3-                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   Sr++                    Aqueous solution
+   O2(g)                   Aqueous solution
+*   Values of matrix variables
+    1.754675217624049E+00
+   -1.098972294551603E+01
+   -4.906995697722000E+00
+   -3.527890126893888E+00
+   -3.696137723638079E+00
+   -4.052031343953425E+00
+   -1.219957692795837E+01
+   -3.660133652267079E+00
+   -5.249102127040341E+00
+   -9.327420896651633E+00
+   -3.892884570713299E+00
+   -5.162637933360824E+00
+   -4.133115204087725E+00
+   -6.685838742002561E+00
+   -3.849407044945600E+00
+   -2.702777929997551E+00
+   -2.877994000092025E+00
+   -2.993645494035922E+00
+   -6.399082397170502E+00
+   -8.539042052412392E-01

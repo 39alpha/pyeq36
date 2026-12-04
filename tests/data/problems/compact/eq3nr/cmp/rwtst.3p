@@ -1,0 +1,231 @@
+* Title of previous run
+EQ3NR input file name= rwtst.3i
+Description= "River water, full benchmark test case"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  River water, the full benchmark test case (insofar as the data file
+permits) of Nordstrom et al. (1979, Table III). A pared-down version of this
+test case is in rwpar.3i.
+
+  The species N2(aq) and N3- have each been suppressed by setting jflag = -1
+to prevent their inclusion in the mass balance for NH3(aq), the strict basis
+species for nitrogen.
+
+  Purpose: to test the code on a large problem involving a dilute solution.
+This test case has been used previously in inter-code comparisons (See
+Nordstrom et al., 1979).
+
+  Data for the following were originally specified as:
+
+    HCO3-    :   alkalinity = 75.2  mg/L HCO3- (total alkalinity,
+                                                not the conventional
+                                                HCO3 alkalinity)
+    SiO2(aq) :   Si         = 8.52   mg/L
+    H3BO3(aq):   B          = 0.050  mg/L
+    HPO4-    :   PO4---     = 0.210  mg/L
+    HS-      :   H2S(aq)    = 0.002  mg/L
+    H2AsO4-  :   As         = 0.002  mg/L
+    CrO4--   :   Cr         = 0.0005 mg/L
+    MoO4--   :   Mo         = 0.0005 mg/L
+    NH3(aq)  :   NH4+       = 0.144  mg/L
+
+
+The pH (8.01) lies well in between the pKa values of carbonic acid (~6.3 and
+~10.3), so equating the total molality of HCO3- to the reported alkalinity is
+not likely to cause a problem. This can be confirmed by simulating the
+alkalinity titration. This is the purpose of the EQ6 test case represented by
+the EQ6 input file rwtitr.6i (which is initialized the the EQ3NR test case
+input file rwpar.3i).
+
+  The total alkalinity of 75.2 mg/L HCO3- noted above is equivalent to 61.7
+mg/L CaCO3 (total alkalinity). This is the more standard way of reporting
+alkalinity (see Standard Methods, 1976).
+
+
+                            References
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+Standard Methods for the Examination of Water and Wastewater, 1976, Prepared
+  and jointly published by the American Public Health Association, the
+  American Water Works Association, and the Water Pollution Control
+  Federation: American Public Health Association, 1015 Eighteenth Street NW,
+  Washington, DC.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  9.50000E+00
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct= 30                 kbt= 37                 kmt= 37
+       kxt= 37                kdim= 37                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ag+                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   B(OH)3(aq)              Aqueous solution            0
+   Br-                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cd++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   Co++                    Aqueous solution            0
+   CrO4--                  Aqueous solution            0
+   Cu++                    Aqueous solution            0
+   F-                      Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   H2AsO4-                 Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   HPO4--                  Aqueous solution            0
+   Hg++                    Aqueous solution            0
+   I-                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Mn++                    Aqueous solution            0
+   MoO4--                  Aqueous solution            0
+   NH3(aq)                 Aqueous solution            0
+   Na+                     Aqueous solution            0
+   Ni++                    Aqueous solution            0
+   Pb++                    Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   Zn++                    Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   HS-                     Aqueous solution           30
+   Fe+++                   Aqueous solution           30
+   H2(aq)                  Aqueous solution           30
+   NO2-                    Aqueous solution           30
+   NO3-                    Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550840534500950E+01       5.550840534500950E+01
+       3.708229292803485E-10       3.708229292803485E-10
+       1.853118924137134E-07       1.853118924137134E-07
+       4.624875407713810E-06       4.624875407713810E-06
+       7.509011169634445E-08       7.509011169634445E-08
+       3.044064219641791E-04       3.044064219641791E-04
+       8.895926977804068E-10       8.895926977804068E-10
+       2.792453175703080E-04       2.792453175703080E-04
+       8.484182493956281E-09       8.484182493956281E-09
+       9.612591485232434E-09       9.612591485232434E-09
+       7.868316239640189E-09       7.868316239640189E-09
+       5.263601395367884E-06       5.263601395367884E-06
+       2.685909845233921E-07       2.685909845233921E-07
+       3.017128674690176E-05       3.017128674690176E-05
+       2.669456352227467E-08       2.669456352227467E-08
+       1.232440648182615E-03       1.232440648182615E-03
+       2.211206063017016E-06       2.211206063017016E-06
+       4.985293621391864E-11       4.985293621391864E-11
+       1.418389821489671E-08       1.418389821489671E-08
+       3.580718513327825E-05       3.580718513327825E-05
+       3.085784964508747E-04       3.085784964508747E-04
+       8.009021450545967E-08       8.009021450545967E-08
+       5.211407696433638E-09       5.211407696433638E-09
+       7.982709109804390E-06       7.982709109804390E-06
+       5.219713189810081E-04       5.219713189810081E-04
+       3.066962149422710E-08       3.066962149422710E-08
+       1.447876516692416E-10       1.447876516692416E-10
+       8.015523430059632E-05       8.015523430059632E-05
+       3.033571309931883E-04       3.033571309931883E-04
+       7.493500891198155E-09       7.493500891198155E-09
+       2.345885679996228E-08       2.345885679996228E-08
+       5.868064380122778E-08       5.868064380122778E-08
+       1.253424594479989E-08       1.253424594479989E-08
+       7.270855453122100E-36       7.270855453122100E-36
+       4.129937590657903E-07       4.129937590657903E-07
+       1.448271771011708E-05       1.448271771011708E-05
+       3.418878370320800E-04       3.418878370320800E-04
+         Electrical imbalance=     1.185396424758694E-04
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ag+                     Aqueous solution
+   Al+++                   Aqueous solution
+   B(OH)3(aq)              Aqueous solution
+   Br-                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cd++                    Aqueous solution
+   Cl-                     Aqueous solution
+   Co++                    Aqueous solution
+   CrO4--                  Aqueous solution
+   Cu++                    Aqueous solution
+   F-                      Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   H2AsO4-                 Aqueous solution
+   HCO3-                   Aqueous solution
+   HPO4--                  Aqueous solution
+   Hg++                    Aqueous solution
+   I-                      Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Mn++                    Aqueous solution
+   MoO4--                  Aqueous solution
+   NH3(aq)                 Aqueous solution
+   Na+                     Aqueous solution
+   Ni++                    Aqueous solution
+   Pb++                    Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   Zn++                    Aqueous solution
+   O2(g)                   Aqueous solution
+   HS-                     Aqueous solution
+   Fe+++                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   NO2-                    Aqueous solution
+   NO3-                    Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -9.671701530451477E+00
+   -1.399889846059538E+01
+   -5.353397629648370E+00
+   -7.124425156449270E+00
+   -3.526250151490343E+00
+   -9.114694666139123E+00
+   -3.554152709398986E+00
+   -1.088318225741469E+01
+   -8.028501508399659E+00
+   -9.766685013861753E+00
+   -5.283860059352654E+00
+   -6.822955827971607E+00
+   -7.988268447799555E+00
+   -4.258339552308923E+01
+   -2.926071527985771E+00
+   -5.830904784158162E+00
+   -1.364587527140801E+01
+   -7.848209845512114E+00
+   -4.446233463266317E+00
+   -3.520607235459622E+00
+   -7.164443902106244E+00
+   -8.283044949979393E+00
+   -6.857682006347614E+00
+   -3.283503566268642E+00
+   -7.516150757618481E+00
+   -1.113005779871373E+01
+   -4.121839478866166E+00
+   -3.521196188237847E+00
+   -8.182491360962837E+00
+   -2.444179139429292E+01
+   -2.204904504697475E+01
+   -1.975904228839360E+01
+   -3.513841448918029E+01
+   -6.384066089970305E+00
+   -4.839676987444657E+00
+   -3.466116349346171E+00

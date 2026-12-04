@@ -1,0 +1,333 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= j13wsf.6i
+Description= "Reaction of J-13 well water with spent nuclear fuel"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  React spent nuclear fuel with J-13 well water. The O2 and CO2 fugacities
+are fixed at atmospheric values using nffg options. The spent nuclear fuel
+is treated as a special reactant. One "mole" is equivalent to 100 grams. The
+spent fuel composition corresponds to average PWR spent fuel with burnup of
+33,000 MWd/MTIHM at 1,000 years This was computed by Henry Shaw (LLNL,
+1/12/89) as a correction to the data published in Table 2 of Bruton and Shaw
+(1988).
+
+  Purpose: to test the ability of the code to model reaction in a large,
+complex system, whose components exhibit a variety of chemical behaviors.
+Results may be roughly compared with those reported by Bruton and Shaw
+(1988); changes in thermodynamic data preclude meaningful exact comparison.
+
+
+                            References
+
+Bruton, C.J., and Shaw, H.F., 1988, Geochemical simulation of reaction
+  between spent fuel waste form and J-13 water at 25C and 90C: In Apted,
+  M.J., and Westerman, R.E., editors, Scientific Basis for Nuclear Waste
+  Management XI, Materials Research Society Symposium Proceedings, v. 112,
+  Materials Research Society, Pittsburgh, Pennsylvania, p. 485-494.
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  1
+*-----------------------------------------------------------------------------
+  reactant= Spent Fuel
+     jcode=  2               jreac=  0
+      morr=  1.00000E+00      modr=  2.86719E-07
+     vreac=  0.00000E+00
+* Elemental composition
+   C           1.312200000000000E-03
+   Ca          4.280000000000000E-09
+   Ni          2.094000000000000E-02
+   Se          2.415000000000000E-05
+   Tc          7.750000000000000E-04
+   Sn          3.173600000000000E-03
+   I           1.500000000000000E-04
+   Cs          1.140000000000000E-03
+   Pb          1.830000000000000E-11
+   Ra          1.400000000000000E-09
+   Th          3.710000000000000E-07
+   U           4.054300000000000E-01
+   Np          5.980000000000000E-04
+   Pu          3.142000000000000E-03
+   Am          1.402000000000000E-04
+   O           8.518600000000000E-01
+   endit.
+* Reaction
+   Spent Fuel                 -1.000000000000000E+00
+   HCO3-                       1.312200000000000E-03
+   Ca++                        4.280000000000000E-09
+   Ni++                        2.094000000000000E-02
+   SeO3--                      2.415000000000000E-05
+   TcO4-                       7.750000000000000E-04
+   Sn++                        3.173600000000000E-03
+   I-                          1.500000000000000E-04
+   Cs+                         1.140000000000000E-03
+   Pb++                        1.830000000000000E-11
+   Ra++                        1.400000000000000E-09
+   Th++++                      3.710000000000000E-07
+   UO2++                       4.054300000000000E-01
+   Np++++                      5.980000000000000E-04
+   Pu++++                      3.142000000000000E-03
+   Am+++                       1.402000000000000E-04
+   H+                         -8.733237953966000E-01
+   H2O                         4.360057976983000E-01
+   O2(g)                      -2.010574238491500E-01
+   endit.
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  2.86719E-07    ximaxi=  1.00000E+00
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=           10
+    dlxprn=  1.00000E-01    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  2
+   species= O2(g)
+     moffg=  0.00000E+00    xlkffg= -7.00000E-01
+   species= CO2(g)
+     moffg=  0.00000E+00    xlkffg= -3.50000E+00
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-08
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= j13wsf.6i
+Description= "Reaction of J-13 well water with spent nuclear fuel"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  React spent nuclear fuel with J-13 well water. The O2 and CO2 fugacities
+are fixed at atmospheric values using nffg options. The spent nuclear fuel
+is treated as a special reactant. One "mole" is equivalent to 100 grams. The
+spent fuel composition corresponds to average PWR spent fuel with burnup of
+33,000 MWd/MTIHM at 1,000 years This was computed by Henry Shaw (LLNL,
+1/12/89) as a correction to the data published in Table 2 of Bruton and Shaw
+(1988).
+
+  Purpose: to test the ability of the code to model reaction in a large,
+complex system, whose components exhibit a variety of chemical behaviors.
+Results may be roughly compared with those reported by Bruton and Shaw
+(1988); changes in thermodynamic data preclude meaningful exact comparison.
+
+
+                            References
+
+Bruton, C.J., and Shaw, H.F., 1988, Geochemical simulation of reaction
+  between spent fuel waste form and J-13 water at 25C and 90C: In Apted,
+  M.J., and Westerman, R.E., editors, Scientific Basis for Nuclear Waste
+  Management XI, Materials Research Society Symposium Proceedings, v. 112,
+  Materials Research Society, Pittsburgh, Pennsylvania, p. 485-494.
+
+endit.
+*   Special basis switches
+    nsbswt=   1
+species= NH3(aq)                 Aqueous solution
+  switch with= NO3-                    Aqueous solution
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct= 32                 kbt= 34                 kmt= 45
+       kxt= 45                kdim= 45                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Am+++                   Aqueous solution            0
+   B(OH)3(aq)              Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   Cs+                     Aqueous solution            0
+   Cu++                    Aqueous solution            0
+   F-                      Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   HPO4--                  Aqueous solution            0
+   I-                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Li+                     Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Mn++                    Aqueous solution            0
+   NO3-                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   Ni++                    Aqueous solution            0
+   Np++++                  Aqueous solution            0
+   Pb++                    Aqueous solution            0
+   Pu++++                  Aqueous solution            0
+   Ra++                    Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SeO3--                  Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   Sn++                    Aqueous solution            0
+   Sr++                    Aqueous solution            0
+   TcO4-                   Aqueous solution            0
+   Th++++                  Aqueous solution            0
+   UO2++                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.500819939447798E+01       5.550871269938258E+01
+       2.964990138725051E-07       1.252836185043196E-08
+       4.119801855196493E-11       4.119801853808333E-11
+       1.238820293749129E-05       1.238820293765250E-05
+       3.243674834146107E-04       2.135858927110313E-04
+       2.013950982576971E-04       2.013950982576901E-04
+       3.278597799458504E-10       3.278597799458460E-10
+       1.000000000346740E-12       1.000000000180679E-12
+       1.147465049689603E-04       1.143300984640307E-04
+       7.162425915076534E-07       2.694717053294487E-13
+       5.003017067763988E-01      -3.234299016116546E-05
+       5.023009931792722E-01       1.607851209576501E-03
+       1.250269589611083E-06       1.050074887044684E-09
+       4.400786578234874E-11       4.400786578227881E-11
+       1.289058603571544E-04       1.289054040525341E-04
+       6.915430053308662E-06       6.915430053307561E-06
+       8.269903312301716E-05       1.384493020872361E-05
+       2.184278473759726E-07       1.695337200565167E-16
+       1.416016208254558E-04       1.416016208254359E-04
+       1.992190439488544E-03       1.992180096583698E-03
+       6.004898063215895E-09       6.004898063181969E-09
+       1.724580249201049E-10       1.724580248258381E-10
+       1.000005247300378E-12       1.000005247123091E-12
+       9.018714285887670E-10       4.850399406971064E-13
+       1.000401406747302E-12       1.000401406747301E-12
+       1.915397715738004E-04       1.915397715721819E-04
+       7.924266391101353E-12       7.924266391101347E-12
+       1.014740955623470E-03       1.040231479792164E-04
+       9.109317523126137E-10       9.109317522253151E-10
+       4.565167769993406E-07       4.565167769945278E-07
+       2.232073065421352E-10       2.232073065421348E-10
+       1.106372789038590E-12       6.774056546265937E-15
+       1.162455268275842E-07       1.162455268659054E-07
+       4.999981254999455E-01       2.519962278166120E-04
+         Electrical imbalance=     1.034577240427307E-04
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Am+++                   Aqueous solution
+   B(OH)3(aq)              Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   Cs+                     Aqueous solution
+   Cu++                    Aqueous solution
+   F-                      Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   HPO4--                  Aqueous solution
+   I-                      Aqueous solution
+   K+                      Aqueous solution
+   Li+                     Aqueous solution
+   Mg++                    Aqueous solution
+   Mn++                    Aqueous solution
+   NO3-                    Aqueous solution
+   Na+                     Aqueous solution
+   Ni++                    Aqueous solution
+   Np++++                  Aqueous solution
+   Pb++                    Aqueous solution
+   Pu++++                  Aqueous solution
+   Ra++                    Aqueous solution
+   SO4--                   Aqueous solution
+   SeO3--                  Aqueous solution
+   SiO2(aq)                Aqueous solution
+   Sn++                    Aqueous solution
+   Sr++                    Aqueous solution
+   TcO4-                   Aqueous solution
+   Th++++                  Aqueous solution
+   UO2++                   Aqueous solution
+   O2(g)                   Aqueous solution
+   Calcite                 Calcite
+   Dolomite-ord            Dolomite-ord
+   Fluorapatite            Fluorapatite
+   Nontronite-Ca           Nontronite-Ca
+   PuO2                    PuO2
+   Pyrolusite              Pyrolusite
+   Quartz                  Quartz
+   Stilbite                Stilbite
+   Thorianite              Thorianite
+   fix_fO2(g)              fix_fO2(g)
+   fix_fCO2(g)             fix_fCO2(g)
+*   Values of matrix variables
+    1.744361198464384E+00
+   -1.875390020696814E+01
+   -1.365047684674415E+01
+   -4.980715357704499E+00
+   -3.697796697226952E+00
+   -3.696097989280453E+00
+   -9.484368173116923E+00
+   -1.423007940578192E+01
+   -3.942352606743870E+00
+   -2.505655449391710E+01
+   -8.456279270461661E+00
+   -2.807908651290731E+00
+   -9.055887514982324E+00
+   -2.263943337793710E+01
+   -3.890213846650492E+00
+   -5.160561718371748E+00
+   -4.884811945389780E+00
+   -1.649754669722695E+01
+   -3.849279060567364E+00
+   -2.702056185517753E+00
+   -8.228648197482034E+00
+   -4.486226211878359E+01
+   -1.384630071395702E+01
+   -4.088141232309765E+01
+   -1.199982570624365E+01
+   -3.730388302526471E+00
+   -2.328544178167138E+01
+   -3.999297785062600E+00
+   -6.265303714274680E+01
+   -6.355970466766042E+00
+   -9.651291593161904E+00
+   -3.168741567951377E+01
+   -1.496129217939814E+01
+   -7.000000000000000E-01
+   -4.401112476556117E+00
+   -4.162070175670576E+00
+   -6.380482494762888E+00
+   -6.445970016207268E+00
+   -9.045089004263449E+00
+   -6.660691994551826E+00
+   -3.041491142000278E+00
+   -7.118896409888186E+00
+   -1.195876576944080E+01
+   -3.012508114955840E-01
+   -3.005822735741610E-01

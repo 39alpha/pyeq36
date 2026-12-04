@@ -1,0 +1,183 @@
+EQ6 input file name= crisqtz.6i
+Description= "Convert cristobalite to quartz at 250C"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Convert cristobalite ("Cristobalite(alpha)") to quartz at 250C, using the
+rate law models of Rimstidt and Barnes (1980). This is a kinetics problem
+that extends over about 10 years of model time. The aqueous solution is
+initially saturated with cristobalite (about 708 mg/L dissolved SiO2, or
+322 mg/L dissolved Si). This is test problem 3 from Delany, Puigdomenech,
+and Wolery (1986, p. 22-23, 38-40).
+
+  Purpose: to test the kinetics mode of EQ6 in the case of simultaneous
+dissolution and precipitation of a single component (SiO2). Results may be
+compared with Figures 4 and 5 of Delany, Puigdomenech, and Wolery (1986).
+
+  The problem beings with 1 g of cristobalite. The specific surface area is
+fixed at 500 cm2/g. The total surface area thus decreases during the run.
+A geometric model of the specific surface area would probably be more
+realistic.
+
+  The precipitation rate law for quartz is expressed in terms of a reversal
+of the net rate form for dissolution, as the precipitation rate law code
+nrk(2,nrc) is set to -1. Thus, the specified rate constant is k(+) (the
+dissolution rate constant) instead of k(-) (the precipitation rate
+constant).
+
+  The option switch iopt(15) is set to 1 to indicate that this problem has
+no redox aspect.
+
+  Note that the silica polymorphs tridymite, chalcedony, and SiO2(am) have
+been suppressed by means of nxmod options. These were set on the EQ3NR test
+case input file cristoba.3i, which was used to initialize the present EQ6
+test case.
+
+
+                            References
+
+Delany, J.M., Puigdomenech, I., and Wolery, T.J., 1986, Precipitation
+  Kinetics Option for the EQ6 Geochemical Reaction Path Code: UCRL-53642,
+  Lawrence Livermore National Laboratory, Livermore, California, 44 p.
+
+Rimstidt, J.D., and Barnes, H.L., 1980, The kinetics of silica-water
+  reactions: Geochimica et Cosmochimica Acta, v. 44, p. 1683-1699.
+
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+02
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  2
+*-----------------------------------------------------------------------------
+  reactant= Cristobalite(alpha)
+     jcode=  0               jreac=  0
+      morr=  1.66400E-02      modr=  0.00000E+00
+       nsk=  1               sfcar=  0.00000E+00    ssfcar=  5.00000E+02
+      fkrc=  1.00000E+00
+      nrk1=  2                nrk2= -1
+     imech=  1
+       rkb=  3.60000E-12      trkb=  2.50000E+02      iact=  0
+      eact=  0.00000E+00      hact=  0.00000E+00
+     ndact=  0              csigma=  1.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Quartz
+     jcode=  0               jreac=  0
+      morr=  1.00000E-05      modr=  0.00000E+00
+       nsk=  1               sfcar=  0.00000E+00    ssfcar=  5.00000E+02
+      fkrc=  1.00000E+00
+      nrk1=  2                nrk2= -1
+     imech=  1
+       rkb=  1.50000E-12      trkb=  2.50000E+02      iact=  0
+      eact=  0.00000E+00      hact=  0.00000E+00
+     ndact=  0              csigma=  1.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  0.00000E+00    ximaxi=  1.00000E+00
+    tistti=  0.00000E+00    timmxi=  3.16000E+08
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          500
+    dlxprn=  1.00000E+38    dlxprl=  1.00000E+00
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=           25
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    1    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    1    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  0.00000E+00     toldl=  0.00000E+00
+    itermx=   0
+    tolxsf=  0.00000E+00
+    tolsat=  0.00000E+00
+    ntrymx=   0
+    dlxmx0=  0.00000E+00
+    dlxdmp=  0.00000E+00
+*-----------------------------------------------------------------------------
+EQ3NR input file name= cristoba.3i
+Description= "Cristobalite(alpha) saturated water at 250C"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Cristobalite(alpha) saturated water at 250C.
+
+  Purpose: to initialize the EQ6 test case input file crisqtz.6i, which
+simulates the transformation of cristobalite to quartz at 250C. That is
+test problem 3 from Delany, Puigdomenech, and Wolery (1986, p. 22-23,
+ 38-40).
+
+  Note that the dissolved gas species O2(aq) and H2(aq) have been
+suppressed. This is because this problem has no redox aspect. The EQ6
+option switch iopt(15) should then be set to 1 to indicate this to that
+code.
+
+  Note also that the silica polymorphs tridymite, chalcedony, and
+SiO2(am) have been suppressed by means of nxmod suppress options.
+
+
+                            References
+
+Delany, J.M., Puigdomenech, I., and Wolery, T.J., 1986, Precipitation
+  Kinetics Option for the EQ6 Geochemical Reaction Path Code: UCRL-53642,
+  Lawrence Livermore National Laboratory, Livermore, California, 44 p.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+02
+    pressi=  3.97365E+01
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  3
+   species= Tridymite
+    option= -1              xlkmod=  0.00000E+00
+   species= Chalcedony
+    option= -1              xlkmod=  0.00000E+00
+   species= SiO2(am)
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  3                 kbt=  4                 kmt=  4
+       kxt=  4                kdim=  4                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.550843928744610E+01       5.550843928744610E+01
+       9.525224305053508E-17       9.525224305053508E-17
+       1.147885218618111E-02       1.147885218618111E-02
+       2.252735142010968E-17       2.252735142010968E-17
+         Electrical imbalance=     9.525224305053508E-17
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   H+                      Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+*   Values of matrix variables
+    1.744358983526984E+00
+   -5.374106054379616E+00
+   -1.940199999999998E+00
+    0.000000000000000E+00

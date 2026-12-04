@@ -94,6 +94,16 @@ Run the test suite and report code coverage.
 just coverage
 ```
 
+Run checks, tests and coverage reporting in parallel with `pytest-xdist`
+whenever possible
+```sh
+just -- check -n auto
+
+just -- test -n auto
+
+just -- coverage -n auto
+```
+
 Run only the Hypothesis (property-based) tests, optionally with a settings
 profile (`dev`, `default` or `thorough`; see `tests/conftest.py`).
 ```sh
@@ -145,11 +155,18 @@ take, details about how code units should be documented, etc...
   5. `@return`, omitted for functions that return `None`
   6. `@throws`, one per exception (or distinct cause of an exception)
   7. `@note` and `@warning`
+  8. `@todo` at the user's direction
+- Doxygen ends the brief at the first full stop, so avoid abbreviations such as
+  "e.g.", "i.e." and "etc." in docstrings and `##` comments; rephrase instead.
+- Keep docstring lines in the source to 80 characters or fewer, except for the
+  one-line summary. This does not apply to the tests.
 - Private helpers are documented as fully as public functions.
 - Document the code as it is. If the code appears to be wrong, document its
   current behavior and flag the discrepancy rather than documenting the
   intended behavior.
 - Document the parameters of parametrized tests and fixtures with `@param`.
+- Do not include implementation details that are not immediately relevant to a
+  user of the public API.
 
 ### Changelog
 
@@ -158,6 +175,7 @@ take, details about how code units should be documented, etc...
 - Only include changes relative to the `main` branch. Changes internal to the
   `dev` or a feature branch (e.g. something added and then changed, or added
   and then removed) should not appear.
+- Changes to tests do not belong in the CHANGELOG.
 
 ### Spelling
 

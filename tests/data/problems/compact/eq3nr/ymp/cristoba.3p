@@ -1,0 +1,75 @@
+* Title of previous run
+EQ3NR input file name= cristoba.3i
+Description= "Cristobalite(alpha) saturated water at 250C"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Cristobalite(alpha) saturated water at 250C.
+
+  Purpose: to initialize the EQ6 test case input file crisqtz.6i, which
+simulates the transformation of cristobalite to quartz at 250C. That is
+test problem 3 from Delany, Puigdomenech, and Wolery (1986, p. 22-23,
+ 38-40).
+
+  Note that the dissolved gas species O2(aq) and H2(aq) have been
+suppressed. This is because this problem has no redox aspect. The EQ6
+option switch iopt(15) should then be set to 1 to indicate this to that
+code.
+
+  Note also that the silica polymorphs tridymite, chalcedony, and
+SiO2(am) have been suppressed by means of nxmod suppress options.
+
+
+                            References
+
+Delany, J.M., Puigdomenech, I., and Wolery, T.J., 1986, Precipitation
+  Kinetics Option for the EQ6 Geochemical Reaction Path Code: UCRL-53642,
+  Lawrence Livermore National Laboratory, Livermore, California, 44 p.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+02
+    pressi=  3.97365E+01
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  3
+   species= Tridymite
+    option= -1              xlkmod=  0.00000E+00
+   species= Chalcedony
+    option= -1              xlkmod=  0.00000E+00
+   species= SiO2(am)
+    option= -1              xlkmod=  0.00000E+00
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  3                 kbt=  4                 kmt=  4
+       kxt=  4                kdim=  4                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+* Mass balance totals (ES and aqueous solution)
+       5.550843944463788E+01       5.550843944463788E+01
+       1.285440260094181E-16       1.285440260094181E-16
+       1.327676194921597E-02       1.327676194921597E-02
+       3.012092208817118E-12       3.012092208817118E-12
+         Electrical imbalance=     1.285440260094181E-16
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   H+                      Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -5.358244396112267E+00
+   -1.876999999999999E+00
+    0.000000000000000E+00

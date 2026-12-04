@@ -1,0 +1,171 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= f24vc7b3.6i
+Description= "React three salt minerals to find invariant point 'B3'"
+Version level= 8.0
+Revised 12/30/08    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+  Add 10.0 moles each of Halite (NaCl), Borax (Na2B4O7.10H2O), and Teepleite
+(NaBO2.NaCl.2H2O) to "pure" water containing trace amounts of Na, Cl, and
+BO3. A reaction path is calculated to achieve this. The objective is to
+find the invariant point "B3". The invariant point involves these three
+minerals.
+
+  Note that ClO4-, O2(aq), and H2(aq) are suppressed in the initializing
+EQ3NR run. That carries over into the present EQ6 run. This is done for
+consistency with the original FMT test problem. Here also iopt(15) is set
+to -1 to suppress all redox reactions. This is necessary to prevent the code
+from trying to calculate the redox state in the absence of any species
+needed to define it.
+
+                            References
+
+  None
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  3
+*-----------------------------------------------------------------------------
+  reactant= Halite
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  4.34702E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Borax
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  9.12217E-02
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Teepleite(20C)
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  2.40249E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  4.34702E+00    ximaxi=  1.00000E+01
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=         2500
+    dlxprn=  1.00000E+38    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=         2500
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    1    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    1   -1    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-08
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= f24vc7b3.6i
+Description= "React three salt minerals to find invariant point 'B3'"
+Version level= 8.0
+Revised 12/30/08    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+  Add 10.0 moles each of Halite (NaCl), Borax (Na2B4O7.10H2O), and Teepleite
+(NaBO2.NaCl.2H2O) to "pure" water containing trace amounts of Na, Cl, and
+BO3. A reaction path is calculated to achieve this. The objective is to
+find the invariant point "B3". The invariant point involves these three
+minerals.
+
+  Note that ClO4-, O2(aq), and H2(aq) are suppressed in the initializing
+EQ3NR run. That carries over into the present EQ6 run. This is done for
+consistency with the original FMT test problem. Here also iopt(15) is set
+to -1 to suppress all redox reactions. This is necessary to prevent the code
+from trying to calculate the redox state in the absence of any species
+needed to define it.
+
+                            References
+
+  None
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  3
+   species= ClO4-
+    option= -1              xlkmod=  0.00000E+00
+   species= O2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= H2(aq)
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1   -1    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  5                 kbt=  6                 kmt=  9
+       kxt=  9                kdim=  9                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   B(OH)4-                 Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       6.550843516221005E+01       5.552940958774999E+01
+       5.000000000000001E+01       1.573822139096889E+00
+       2.000000000000002E+01       5.832591889338802E+00
+       2.000000000000001E+01       4.194899656164273E-02
+       5.000000000000003E+01       7.364465014848294E+00
+       0.000000000000000E+00       0.000000000000000E+00
+         Electrical imbalance=     4.501186021268555E-20
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   B(OH)4-                 Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   Na+                     Aqueous solution
+   O2(g)                   Aqueous solution
+   Halite                  Halite
+   Borax                   Borax
+   Teepleite(20C)          Teepleite(20C)
+*   Values of matrix variables
+    1.745670842410991E+00
+    1.724137829860751E-01
+    7.658615895949679E-01
+   -1.206085554165716E+01
+    8.671412033798459E-01
+   -7.000000000000000E-01
+    7.526116858742160E-01
+    9.990881328948504E-01
+    9.299334310561558E-01

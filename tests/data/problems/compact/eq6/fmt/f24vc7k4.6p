@@ -1,0 +1,175 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= f24vc7k4.6i
+Description= "React three salt minerals to find invariant point 'K4'"
+Version level= 8.0
+Revised 10/13/08    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+  Add 20.0 moles of Potassium Carbonate (K2CO3.3/2H2O) and 10 moles each of
+K-Na-Carbonate (KNaCO3.6H2O) and Sylvite (KCl) to "pure" water containing
+trace amounts of Na, K, Cl, and HCO3. A reaction path is calculated to
+achieve this. The objective is to find the invariant point "K4".
+The invariant point involves these three minerals.
+
+  Note that ClO4-, O2(aq), and H2(aq) are suppressed in the initializing
+EQ3NR run. That carries over into the present EQ6 run. This is done for
+consistency with the original FMT test problem. Here also iopt(15) is set
+to -1 to suppress all redox reactions. This is necessary to prevent the code
+from trying to calculate the redox state in the absence of any species
+needed to define it.
+
+                            References
+
+  None
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  3
+*-----------------------------------------------------------------------------
+  reactant= K2CO3.3/2H2O
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  1.04440E+01
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= KNaCO3.6H2O
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  4.40527E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Sylvite
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  2.45998E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  1.04440E+01    ximaxi=  2.00000E+01
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=         2500
+    dlxprn=  1.00000E+38    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=         2500
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    1    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    1   -1    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-08
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= f24vc7k4.6i
+Description= "React three salt minerals to find invariant point 'K4'"
+Version level= 8.0
+Revised 10/13/08    Revisor= T.J. Wolery
+This is part of the WIPP EQ3/6-FMT comparison study.
+
+  Add 20.0 moles of Potassium Carbonate (K2CO3.3/2H2O) and 10 moles each of
+K-Na-Carbonate (KNaCO3.6H2O) and Sylvite (KCl) to "pure" water containing
+trace amounts of Na, K, Cl, and HCO3. A reaction path is calculated to
+achieve this. The objective is to find the invariant point "K4".
+The invariant point involves these three minerals.
+
+  Note that ClO4-, O2(aq), and H2(aq) are suppressed in the initializing
+EQ3NR run. That carries over into the present EQ6 run. This is done for
+consistency with the original FMT test problem. Here also iopt(15) is set
+to -1 to suppress all redox reactions. This is necessary to prevent the code
+from trying to calculate the redox state in the absence of any species
+needed to define it.
+
+                            References
+
+  None
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  3
+   species= ClO4-
+    option= -1              xlkmod=  0.00000E+00
+   species= O2(aq)
+    option= -1              xlkmod=  0.00000E+00
+   species= H2(aq)
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1   -1    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  6                 kbt=  7                 kmt= 10
+       kxt= 10                kdim= 10                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       1.455084351622100E+02       8.872961628718328E+01
+       3.000000000000001E+01       1.336776204138370E+01
+       9.999999999999996E+00       3.762437703542680E-01
+      -3.000000000000001E+01      -1.336776203982387E+01
+       6.000000000000004E+01       2.418520968033815E+01
+       9.999999999999998E+00       2.926563179818158E+00
+       0.000000000000000E+00       0.000000000000000E+00
+         Electrical imbalance=     1.323488980084844E-23
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   HCO3-                   Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   Na+                     Aqueous solution
+   O2(g)                   Aqueous solution
+   K2CO3.3/2H2O            K2CO3.3/2H2O
+   KNaCO3.6H2O             KNaCO3.6H2O
+   Sylvite                 Sylvite
+*   Values of matrix variables
+    1.948004103522178E+00
+   -1.880188955713791E+00
+   -4.245306821573391E-01
+   -1.298862221895462E+01
+    1.383549856976451E+00
+    4.663579042746357E-01
+   -7.000000000000000E-01
+    9.804033128815622E-01
+    8.496304787719320E-01
+    9.833446137644026E-01

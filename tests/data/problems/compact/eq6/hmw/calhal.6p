@@ -1,0 +1,195 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= calhal.6i
+Description= "Calcite saturated NaCl brine, PHRQPITZ test problem 5b"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Add halite (NaCl) to the calcite saturated fresh water defined in the
+EQ3NR test case input file calnacl.3i, until halite saturation is reached.
+Saturation with calcite is maintained by adding calcite as a reactant.
+Because the solution is initially saturated, the calcite reactant is almost
+immediately converted to product mineral status, regardless of the value of
+specified relative rate of dissolution. The log pCO2 is fixed at -2.0 by
+means of an nffg option. This is test problem 5b from the PHRQPITZ manual
+(Plummer et al., 1988). This problem has no redox aspect.
+
+  Purpose: to compare against results obtained from PHRQPITZ (Plummer et al.,
+1988), and to initialize the EQ6 test case input file fwbrmix.6i, which
+represents PHRQPITZ test problem 5c. In that test case, this brine will be
+mixed with the original fluid (also at the same fixed value of log pCO2).
+For comparison with the results of PHRQPITZ (Plummer et al., 1988,
+p. 102-119), the Harvie-Moller-Weare model (Harvie, Moller, and Weare,
+1984) should be employed.
+
+  The print option switch iopr(9) is set to 1 to direct the code to write a
+table of mean ionic activity coefficients.
+
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+
+Plummer, L.N., Parkhurst, D.L., Fleming, G.W., and Dunkle, S.A., 1988,
+  A Computer Program Incorporating Pitzer's Equations for Calculation of
+  Geochemical Reactions in Brines: Water Resources Investigations Report
+  88-4153, U.S. Geological Survey, Reston, Virginia, 310 p.
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  2
+*-----------------------------------------------------------------------------
+  reactant= Calcite
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  8.01738E-07
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+  reactant= Halite
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  6.10286E+00
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  6.10286E+00    ximaxi=  6.50000E+00
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  1.00000E+00    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0    0    1    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  1
+   species= CO2(g)
+     moffg=  0.00000E+00    xlkffg= -2.00000E+00
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-08
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= calhal.6i
+Description= "Calcite saturated NaCl brine, PHRQPITZ test problem 5b"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Add halite (NaCl) to the calcite saturated fresh water defined in the
+EQ3NR test case input file calnacl.3i, until halite saturation is reached.
+Saturation with calcite is maintained by adding calcite as a reactant.
+Because the solution is initially saturated, the calcite reactant is almost
+immediately converted to product mineral status, regardless of the value of
+specified relative rate of dissolution. The log pCO2 is fixed at -2.0 by
+means of an nffg option. This is test problem 5b from the PHRQPITZ manual
+(Plummer et al., 1988). This problem has no redox aspect.
+
+  Purpose: to compare against results obtained from PHRQPITZ (Plummer et al.,
+1988), and to initialize the EQ6 test case input file fwbrmix.6i, which
+represents PHRQPITZ test problem 5c. In that test case, this brine will be
+mixed with the original fluid (also at the same fixed value of log pCO2).
+For comparison with the results of PHRQPITZ (Plummer et al., 1988,
+p. 102-119), the Harvie-Moller-Weare model (Harvie, Moller, and Weare,
+1984) should be employed.
+
+  The print option switch iopr(9) is set to 1 to direct the code to write a
+table of mean ionic activity coefficients.
+
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+
+Plummer, L.N., Parkhurst, D.L., Fleming, G.W., and Dunkle, S.A., 1988,
+  A Computer Program Incorporating Pitzer's Equations for Calculation of
+  Geochemical Reactions in Brines: Water Resources Investigations Report
+  88-4153, U.S. Geological Survey, Reston, Virginia, 310 p.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  6                 kbt=  7                 kmt= 10
+       kxt= 10                kdim= 10                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   Na+                     Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.540810581615434E+01       5.550758088585633E+01
+       5.017219404321233E-01       2.517842284531817E-03
+       6.500000000100002E+00       6.100086790922268E+00
+      -3.996805471366541E-01       4.848131055870798E-05
+       6.037633337273594E-01       5.084165876185390E-03
+       6.500000000100002E+00       6.100086790922268E+00
+       0.000000000000000E+00       0.000000000000000E+00
+         Electrical imbalance=     2.330197666766676E-13
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   Na+                     Aqueous solution
+   O2(g)                   Aqueous solution
+   Calcite                 Calcite
+   Halite                  Halite
+   fix_fCO2(g)             fix_fCO2(g)
+*   Values of matrix variables
+    1.744353107460779E+00
+   -2.599931385590864E+00
+    7.853360141174024E-01
+   -7.843678085770119E+00
+   -2.307493833392427E+00
+    7.853360141174024E-01
+    0.000000000000000E+00
+   -3.017218580299310E-01
+   -3.980342508289947E-01
+   -1.002285747866487E+00

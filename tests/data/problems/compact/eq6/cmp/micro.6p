@@ -1,0 +1,189 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= micro.6i
+Description= "Microcline dissolution in pH 4 HCl"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  React "Maximum_Microcline" (KAlSi3O8) with a pH 4.0 HCl solution at 25C.
+There is no time frame in this calculation. Precipitation of quartz, chal-
+cedony, and tridymite is prevented by means of nxmod suppress options that
+are inherited from the initializing EQ3NR input file, ph4hcl.3i. This is
+test problem 3 of INTERA (1983, p. 65-73); it is similar to test problem 5
+of Parkhurst, Thorstenson, and Plummer (1980). INTERA (1983) reported that
+the product minerals formed were gibbsite, kaolinite, and muscovite. The run
+terminates when the solution becomes saturated with microcline.
+
+  The original problem called for suppression of only quartz. Chalcedony and
+tridymite were apparently not on the data file used by INTERA (1983).
+
+  Purpose: to compare against results obtained in a previous comparison of
+EQ3/6 with PHREEQE (Parkhurst, Thorstenson, and Plummer, 1980) made by
+INTERA (1983).
+
+  This problem has no redox aspect. The option switch iopt(15) is set to 1
+to indicate this to the code.
+
+
+                            References
+
+INTERA Environmental Consultants, Inc., 1983, Geochemical Models Suitable
+  for Performance Assessment of Nuclear Waste Storage: Comparison of
+  PHREEQE and EQ3/EQ6: Office of Nuclear Waste Isolation, Battelle Project
+  Management Division, Columbus, Ohio, ONWI-473, 114 p.
+
+Parkhurst, D.L., Thorstenson, D.C., and Plummer, L.N., 1980, PHREEQE-
+  A Computer Program for Geochemical Calculations: Water Resources
+  Investigations Report 80-96, U.S. Geological Survey, Reston, Virginia,
+  210 p.
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  1
+*-----------------------------------------------------------------------------
+  reactant= Maximum_Microcline
+     jcode=  0               jreac=  2
+      morr=  0.00000E+00      modr=  1.49579E-04
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  1.49579E-04    ximaxi=  1.00000E+00
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  1.00000E+00    dlxprl=  1.00000E+00
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    1    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-08
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= micro.6i
+Description= "Microcline dissolution in pH 4 HCl"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  React "Maximum_Microcline" (KAlSi3O8) with a pH 4.0 HCl solution at 25C.
+There is no time frame in this calculation. Precipitation of quartz, chal-
+cedony, and tridymite is prevented by means of nxmod suppress options that
+are inherited from the initializing EQ3NR input file, ph4hcl.3i. This is
+test problem 3 of INTERA (1983, p. 65-73); it is similar to test problem 5
+of Parkhurst, Thorstenson, and Plummer (1980). INTERA (1983) reported that
+the product minerals formed were gibbsite, kaolinite, and muscovite. The run
+terminates when the solution becomes saturated with microcline.
+
+  The original problem called for suppression of only quartz. Chalcedony and
+tridymite were apparently not on the data file used by INTERA (1983).
+
+  Purpose: to compare against results obtained in a previous comparison of
+EQ3/6 with PHREEQE (Parkhurst, Thorstenson, and Plummer, 1980) made by
+INTERA (1983).
+
+  This problem has no redox aspect. The option switch iopt(15) is set to 1
+to indicate this to the code.
+
+
+                            References
+
+INTERA Environmental Consultants, Inc., 1983, Geochemical Models Suitable
+  for Performance Assessment of Nuclear Waste Storage: Comparison of
+  PHREEQE and EQ3/EQ6: Office of Nuclear Waste Isolation, Battelle Project
+  Management Division, Columbus, Ohio, ONWI-473, 114 p.
+
+Parkhurst, D.L., Thorstenson, D.C., and Plummer, L.N., 1980, PHREEQE-
+  A Computer Program for Geochemical Calculations: Water Resources
+  Investigations Report 80-96, U.S. Geological Survey, Reston, Virginia,
+  210 p.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  3
+   species= Quartz
+    option= -1              xlkmod=  0.00000E+00
+   species= Chalcedony
+    option= -1              xlkmod=  0.00000E+00
+   species= Tridymite
+    option= -1              xlkmod=  0.00000E+00
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct=  6                 kbt=  7                 kmt= 10
+       kxt= 10                kdim= 10                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.750843506189443E+01       5.550843134299805E+01
+       1.000000000001000E+00       2.947747723668986E-09
+       1.011629092597910E-04       1.011629092597910E-04
+      -3.999898837094739E+00      -9.887524019056770E-07
+       1.000000000001000E+00       1.021428184185255E-04
+       3.000000000001000E+00       2.989788735291542E-04
+       2.331489422794826E-18       0.000000000000000E+00
+         Electrical imbalance=    -4.065758146820642E-20
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+   Kaolinite               Kaolinite
+   Maximum_Microcline      Maximum_Microcline
+   Muscovite               Muscovite
+*   Values of matrix variables
+    1.744358946398620E+00
+   -1.512392741492289E+01
+   -3.994980080851779E+00
+   -7.361536794456740E+00
+   -3.990793571436241E+00
+   -3.525498074201441E+00
+   -7.000000000000000E-01
+   -5.428898223270610E+00
+   -6.492665039176118E-05
+   -4.324724544701328E+00

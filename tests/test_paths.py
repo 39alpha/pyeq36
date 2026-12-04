@@ -1,12 +1,24 @@
 """Test the path resolution utilities in `eq36.paths`."""
 
+import errno
+import os
 import sys
 from pathlib import Path
 
 import pytest
 
 from eq36 import paths
-from eq36.paths import get_bin, get_execpath, get_lib, get_libpath, remove_exe
+from eq36.paths import (
+    MAX_FILEPATH_BYTES,
+    check_filepath_compatibility,
+    get_bin,
+    get_execpath,
+    get_lib,
+    get_libpath,
+    remove_exe,
+)
+from tests.ansi import ANSI_UNENCODABLE, NON_ASCII, ansi_encodable, requires_non_ascii
+from tests.runs import TOO_LONG
 
 
 def test_get_bin() -> None:
@@ -29,34 +41,57 @@ def test_executable_paths_are_found(executable: str) -> None:
 
 def test_get_bin_raises_if_missing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """
-    Ensure that `get_bin` raises a `RuntimeError` if the `bin` directory does not exist.
+    Ensure that `get_bin` raises a `FileNotFoundError`, naming the path, if the `bin` directory does not exist.
 
     @param monkeypatch The pytest monkeypatch fixture
     @param tmp_path    A temporary directory without a `bin` subdirectory
     """
     monkeypatch.setattr(paths, "__file__", str(tmp_path / "paths.py"))
-    with pytest.raises(RuntimeError, match="is not a directory") as excinfo:
+    with pytest.raises(FileNotFoundError, match="does not exist") as excinfo:
         _ = get_bin()
 
+    assert excinfo.value.errno == errno.ENOENT
+    assert excinfo.value.filename == str((tmp_path / "bin").resolve())
+    assert str(excinfo.value).count(repr(excinfo.value.filename)) == 1
+    assert "EQ36_BIN" not in str(excinfo.value)
+
+
+def test_get_bin_raises_if_not_a_directory(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """
+    Ensure that `get_bin` raises a `NotADirectoryError`, naming the path, if the `bin` path is a file.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory in which `bin` is a file
+    """
+    (tmp_path / "bin").touch()
+    monkeypatch.setattr(paths, "__file__", str(tmp_path / "paths.py"))
+    with pytest.raises(NotADirectoryError, match="is not a directory") as excinfo:
+        _ = get_bin()
+
+    assert str((tmp_path / "bin").resolve()) in str(excinfo.value)
     assert "EQ36_BIN" not in str(excinfo.value)
 
 
 def test_get_execpath_raises_if_bin_is_missing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """
-    Ensure that `get_execpath` raises a `RuntimeError` if the `bin` directory does not exist.
+    Ensure that `get_execpath` raises a `FileNotFoundError` if the `bin` directory does not exist.
 
     @param monkeypatch The pytest monkeypatch fixture
     @param tmp_path    A temporary directory without a `bin` subdirectory
     """
     monkeypatch.setattr(paths, "__file__", str(tmp_path / "paths.py"))
-    with pytest.raises(RuntimeError, match="is not a directory"):
+    with pytest.raises(FileNotFoundError, match="does not exist"):
         _ = get_execpath("eqpt")
 
 
 def test_get_execpath_raises_if_not_found() -> None:
-    """Ensure that `get_execpath` raises a `RuntimeError` if the executable does not exist."""
-    with pytest.raises(RuntimeError, match="command not found"):
+    """Ensure that `get_execpath` raises a `FileNotFoundError`, naming the path, if the executable does not exist."""
+    with pytest.raises(FileNotFoundError, match="command not found") as excinfo:
         _ = get_execpath("not-an-eq36-executable")
+
+    assert excinfo.value.errno == errno.ENOENT
+    assert Path(excinfo.value.filename).name.startswith("not-an-eq36-executable")
+    assert str(excinfo.value).count(repr(excinfo.value.filename)) == 1
 
 
 @pytest.mark.skipif(sys.platform.startswith("win"), reason="the executables are suffixed on windows")
@@ -66,15 +101,17 @@ def test_get_execpath_adds_exe_suffix_on_windows(monkeypatch: pytest.MonkeyPatch
     Ensure that `get_execpath` searches for an `.exe` suffixed executable on Windows.
 
     The platform is faked, so the unsuffixed executable that is installed is
-    not found; the error message reveals which file was searched for. A
+    not found; the error's `filename` reveals which file was searched for. A
     command which is already suffixed should not be suffixed again.
 
     @param monkeypatch The pytest monkeypatch fixture
     @param executable  The name of the command to search for
     """
     monkeypatch.setattr(sys, "platform", "win32")
-    with pytest.raises(RuntimeError, match=r"[/\\]eqpt\.exe command not found"):
+    with pytest.raises(FileNotFoundError, match="command not found") as excinfo:
         _ = get_execpath(executable)
+
+    assert Path(excinfo.value.filename).name == "eqpt.exe"
 
 
 ## The suffix of executables on the current platform
@@ -129,23 +166,53 @@ def test_get_bin_resolves_relative_eq36_bin(monkeypatch: pytest.MonkeyPatch, tmp
     assert get_bin() == (tmp_path / "bin").resolve()
 
 
-@pytest.mark.parametrize("name", ["missing", "file"])
+@pytest.mark.parametrize(
+    ("name", "error", "match"),
+    [
+        ("missing", FileNotFoundError, "from EQ36_BIN does not exist"),
+        ("file", NotADirectoryError, "from EQ36_BIN is not a directory"),
+    ],
+)
 def test_get_bin_raises_if_eq36_bin_is_not_a_directory(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     name: str,
+    error: type[OSError],
+    match: str,
 ) -> None:
     """
-    Ensure that `get_bin` raises a `RuntimeError`, naming `EQ36_BIN`, if `EQ36_BIN` is not a directory.
+    Ensure that `get_bin` raises an appropriate `OSError`, naming `EQ36_BIN`, if `EQ36_BIN` is not a directory.
 
     @param monkeypatch The pytest monkeypatch fixture
     @param tmp_path    A temporary directory in which `file` (but not `missing`) exists
     @param name        The name of the path, within `tmp_path`, to use as `EQ36_BIN`
+    @param error       The type of error expected
+    @param match       A pattern the error message is expected to match
     """
     (tmp_path / "file").touch()
     monkeypatch.setenv("EQ36_BIN", str(tmp_path / name))
-    with pytest.raises(RuntimeError, match="from EQ36_BIN is not a directory"):
+    with pytest.raises(error, match=match):
         _ = get_bin()
+
+
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="`~user` does not fail to expand on Windows")
+def test_get_bin_raises_if_eq36_bin_cannot_be_expanded(monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Ensure that `get_bin` raises a `FileNotFoundError`, naming `EQ36_BIN`, if `EQ36_BIN` cannot be expanded.
+
+    `Path.expanduser` raises a `RuntimeError` for `~user` if the user is
+    unknown; this is the cause of the raised error.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    """
+    path = "~not-an-eq36-user/bin"
+    monkeypatch.setenv("EQ36_BIN", path)
+    with pytest.raises(FileNotFoundError, match="from EQ36_BIN does not exist") as excinfo:
+        _ = get_bin()
+
+    assert excinfo.value.errno == errno.ENOENT
+    assert excinfo.value.filename == path
+    assert isinstance(excinfo.value.__cause__, RuntimeError)
 
 
 def test_get_execpath_uses_eq36_bin(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -194,13 +261,13 @@ def test_get_execpath_ignores_case_of_exe_suffix(monkeypatch: pytest.MonkeyPatch
 
 def test_get_execpath_raises_if_not_in_eq36_bin(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """
-    Ensure that `get_execpath` raises a `RuntimeError` if the executable is not in the directory given by `EQ36_BIN`.
+    Ensure that `get_execpath` raises a `FileNotFoundError` if the executable is not in the `EQ36_BIN` directory.
 
     @param monkeypatch The pytest monkeypatch fixture
     @param tmp_path    An empty temporary directory to use as the `bin` directory
     """
     monkeypatch.setenv("EQ36_BIN", str(tmp_path))
-    with pytest.raises(RuntimeError, match="command not found"):
+    with pytest.raises(FileNotFoundError, match="command not found"):
         _ = get_execpath("eqpt")
 
 
@@ -231,14 +298,33 @@ def test_get_lib() -> None:
 
 def test_get_lib_raises_if_missing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """
-    Ensure that `get_lib` raises a `RuntimeError` if the `lib` directory does not exist.
+    Ensure that `get_lib` raises a `FileNotFoundError`, naming the path, if the `lib` directory does not exist.
 
     @param monkeypatch The pytest monkeypatch fixture
     @param tmp_path    A temporary directory without a `lib` subdirectory
     """
     monkeypatch.setattr(paths, "__file__", str(tmp_path / "paths.py"))
-    with pytest.raises(RuntimeError, match="is not a directory"):
+    with pytest.raises(FileNotFoundError, match="does not exist") as excinfo:
         _ = get_lib()
+
+    assert excinfo.value.errno == errno.ENOENT
+    assert excinfo.value.filename == str((tmp_path / "lib").resolve())
+    assert str(excinfo.value).count(repr(excinfo.value.filename)) == 1
+
+
+def test_get_lib_raises_if_not_a_directory(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """
+    Ensure that `get_lib` raises a `NotADirectoryError`, naming the path, if the `lib` path is a file.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory in which `lib` is a file
+    """
+    (tmp_path / "lib").touch()
+    monkeypatch.setattr(paths, "__file__", str(tmp_path / "paths.py"))
+    with pytest.raises(NotADirectoryError, match="is not a directory") as excinfo:
+        _ = get_lib()
+
+    assert str((tmp_path / "lib").resolve()) in str(excinfo.value)
 
 
 ## The suffix of shared libraries on the current platform
@@ -319,22 +405,143 @@ def test_get_libpath_searches_subdirectories(monkeypatch: pytest.MonkeyPatch, li
 
 def test_get_libpath_raises_if_not_found(lib_dir: Path) -> None:
     """
-    Ensure that `get_libpath` raises a `RuntimeError` if the library is not in the `lib` directory.
+    Ensure that `get_libpath` raises a `FileNotFoundError`, naming the path, if the library is not in `lib`.
 
     @param lib_dir The (empty) temporary `lib` directory
     """
-    _ = lib_dir
-    with pytest.raises(RuntimeError, match="library not found"):
+    with pytest.raises(FileNotFoundError, match="library not found") as excinfo:
         _ = get_libpath("pyeq36")
+
+    assert excinfo.value.errno == errno.ENOENT
+    assert Path(excinfo.value.filename).parent == lib_dir
+    assert str(excinfo.value).count(repr(excinfo.value.filename)) == 1
 
 
 def test_get_libpath_raises_if_lib_is_missing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """
-    Ensure that `get_libpath` raises a `RuntimeError` if the `lib` directory does not exist.
+    Ensure that `get_libpath` raises a `FileNotFoundError` if the `lib` directory does not exist.
 
     @param monkeypatch The pytest monkeypatch fixture
     @param tmp_path    A temporary directory without a `lib` subdirectory
     """
     monkeypatch.setattr(paths, "__file__", str(tmp_path / "paths.py"))
-    with pytest.raises(RuntimeError, match="is not a directory"):
+    with pytest.raises(FileNotFoundError) as excinfo:
         _ = get_libpath("pyeq36")
+
+    assert excinfo.value.filename == str((tmp_path / "lib").resolve())
+
+
+@pytest.mark.parametrize(
+    "filepath",
+    [
+        "ok.d1",
+        Path("dir", "ok.d1"),
+        pytest.param(f"{NON_ASCII}.d1", marks=requires_non_ascii),
+        pytest.param(Path(NON_ASCII, f"{NON_ASCII}.d1"), marks=requires_non_ascii),
+    ],
+)
+def test_check_filepath_compatibility_returns_string(filepath: str | Path) -> None:
+    """
+    Ensure that `check_filepath_compatibility` returns an encodable filepath as a string.
+
+    The non-ASCII filepaths are skipped if the ANSI code page cannot represent them.
+
+    @param filepath The filepath to check
+    """
+    assert check_filepath_compatibility(filepath) == str(filepath)
+
+
+@pytest.mark.parametrize("filepath", [f"{ANSI_UNENCODABLE}.d1", Path(ANSI_UNENCODABLE, "ok.d1")])
+def test_check_filepath_compatibility_ignores_ansi_code_page_on_other_platforms(
+    monkeypatch: pytest.MonkeyPatch, filepath: str | Path
+) -> None:
+    """
+    Ensure that `check_filepath_compatibility` does not use the ANSI code page on platforms other than Windows.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param filepath    A filepath which no ANSI code page other than UTF-8 can represent
+    """
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert check_filepath_compatibility(filepath) == str(filepath)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("win"), reason="the ANSI code page is only used on Windows")
+@pytest.mark.skipif(ansi_encodable(ANSI_UNENCODABLE), reason="the ANSI code page is UTF-8")
+@pytest.mark.parametrize("filepath", [f"{ANSI_UNENCODABLE}.d1", Path(ANSI_UNENCODABLE, "ok.d1")])
+def test_check_filepath_compatibility_raises_on_windows(filepath: str | Path) -> None:
+    """
+    Ensure that `check_filepath_compatibility` raises `UnicodeEncodeError`, naming the filepath, on Windows.
+
+    @param filepath A filepath which no ANSI code page other than UTF-8 can represent
+    """
+    with pytest.raises(UnicodeEncodeError) as excinfo:
+        _ = check_filepath_compatibility(filepath)
+
+    assert repr(str(filepath)) in str(excinfo.value)
+    assert excinfo.value.object == str(filepath)
+    assert isinstance(excinfo.value.__cause__, UnicodeEncodeError)
+
+
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="filepaths are encoded with the ANSI code page on Windows")
+@pytest.mark.parametrize("filepath", ["\ud800.d1", Path("\ud800", "ok.d1")])
+def test_check_filepath_compatibility_raises_for_unencodable_filepath(filepath: str | Path) -> None:
+    """
+    Ensure that `check_filepath_compatibility` raises `UnicodeEncodeError`, naming the filepath, on other platforms.
+
+    A lone surrogate that `os.fsencode` cannot map back to a byte cannot be encoded on any filesystem encoding.
+
+    @param filepath A filepath containing a lone surrogate
+    """
+    with pytest.raises(UnicodeEncodeError) as excinfo:
+        _ = check_filepath_compatibility(filepath)
+
+    assert repr(str(filepath)) in str(excinfo.value)
+    assert excinfo.value.object == str(filepath)
+    assert isinstance(excinfo.value.__cause__, UnicodeEncodeError)
+
+
+@pytest.mark.parametrize(
+    "filepath", ["a" * (MAX_FILEPATH_BYTES - 3) + ".d1", Path("a" * (MAX_FILEPATH_BYTES - 6), "ok.d1")]
+)
+def test_check_filepath_compatibility_accepts_maximum_length(filepath: str | Path) -> None:
+    """
+    Ensure that `check_filepath_compatibility` accepts a filepath of exactly `MAX_FILEPATH_BYTES` bytes.
+
+    @param filepath An ASCII filepath of `MAX_FILEPATH_BYTES` bytes
+    """
+    assert len(str(filepath)) == MAX_FILEPATH_BYTES
+    assert check_filepath_compatibility(filepath) == str(filepath)
+
+
+@pytest.mark.parametrize("filepath", [TOO_LONG, Path("a" * (MAX_FILEPATH_BYTES - 5), "ok.d1")])
+def test_check_filepath_compatibility_rejects_long_filepaths(filepath: str | Path) -> None:
+    """
+    Ensure that `check_filepath_compatibility` raises `ValueError` for a filepath over `MAX_FILEPATH_BYTES` bytes.
+
+    The binaries would otherwise silently truncate it.
+
+    @param filepath An ASCII filepath of `MAX_FILEPATH_BYTES + 1` bytes
+    """
+    assert len(str(filepath)) == MAX_FILEPATH_BYTES + 1
+    with pytest.raises(ValueError, match=str(MAX_FILEPATH_BYTES)):
+        _ = check_filepath_compatibility(filepath)
+
+
+@requires_non_ascii
+def test_check_filepath_compatibility_counts_encoded_bytes() -> None:
+    """
+    Ensure that `check_filepath_compatibility` limits the length of the encoded filepath, not the number of characters.
+
+    The filepath has fewer than `MAX_FILEPATH_BYTES` characters. It is encoded as
+    the binaries receive it, with the ANSI code page (`mbcs`) on Windows and
+    `os.fsencode` elsewhere, which may take more than one byte per character,
+    e.g. two for `NON_ASCII` in UTF-8.
+    """
+    filepath = NON_ASCII * (MAX_FILEPATH_BYTES // 2 + 1)
+    encoded = filepath.encode("mbcs") if sys.platform.startswith("win") else os.fsencode(filepath)
+
+    if len(encoded) > MAX_FILEPATH_BYTES:
+        with pytest.raises(ValueError, match=str(MAX_FILEPATH_BYTES)):
+            _ = check_filepath_compatibility(filepath)
+    else:
+        assert check_filepath_compatibility(filepath) == filepath

@@ -1,0 +1,199 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= heatqf.6i
+Description= "Heat a quenched fluid to find the in situ pH"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Heat quenched fluid from a hydrothermal experiment involving the reaction
+of water with vitric tuff. This fluid is for day 16 of the 150C experiment
+reported by Knauss and Peifer (1986, Appendix B2, p. 31). In Table 4, p. 12,
+they report a calculated in situ pH of 6.39.
+
+  Purpose: to test the ability of the code to compute the high temperature,
+in situ pH of a fluid from the measured quench pH.
+
+  In previous versions of this test case, the temperature was stepped up
+as a function of reaction progress. That was done to avoid convergence
+problems which sometimes occurred if the code jumped directly to the in situ
+temperature and pressure. As of version 8.0, EQ6 incorporates a
+pre-Newton-Raphson optimization routine which eliminates that problem. In
+the present form of this test case, therefore, the code jumps directly to
+the in situ values of temperature and pressure.
+
+  For an example of how to step the temperature as a function of reaction
+progress, see the test case input file heatsw.6i.
+
+  The nxopt mineral subset-selection suppression option "all" is used to
+prevent the formation of any pure mineral precipitates. The option switch
+iopt(4) is set to 0 to prevent the formation of any solid solutions.
+
+
+                            References
+
+Knauss, K.G., and Peifer, D.W., 1986, Reaction of Vitric Topopah Spring Tuff
+  and J-13 Ground Water under Hydrothermal Conditions Using Dickson-Type,
+  Gold-Bag Rocking Autoclaves: UCRL-53795, Lawrence Livermore National
+  Laboratory, Livermore, California, 39 p.
+endit.
+     jtemp=  0
+    tempcb=  1.50000E+02
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  0
+*-----------------------------------------------------------------------------
+    xistti=  0.00000E+00    ximaxi=  1.25000E+00
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  1.00000E+38    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  1
+    option= All    
+    nxopex=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-02
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= heatqf.6i
+Description= "Heat a quenched fluid to find the in situ pH"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Heat quenched fluid from a hydrothermal experiment involving the reaction
+of water with vitric tuff. This fluid is for day 16 of the 150C experiment
+reported by Knauss and Peifer (1986, Appendix B2, p. 31). In Table 4, p. 12,
+they report a calculated in situ pH of 6.39.
+
+  Purpose: to test the ability of the code to compute the high temperature,
+in situ pH of a fluid from the measured quench pH.
+
+  In previous versions of this test case, the temperature was stepped up
+as a function of reaction progress. That was done to avoid convergence
+problems which sometimes occurred if the code jumped directly to the in situ
+temperature and pressure. As of version 8.0, EQ6 incorporates a
+pre-Newton-Raphson optimization routine which eliminates that problem. In
+the present form of this test case, therefore, the code jumps directly to
+the in situ values of temperature and pressure.
+
+  For an example of how to step the temperature as a function of reaction
+progress, see the test case input file heatsw.6i.
+
+  The nxopt mineral subset-selection suppression option "all" is used to
+prevent the formation of any pure mineral precipitates. The option switch
+iopt(4) is set to 0 to prevent the formation of any solid solutions.
+
+
+                            References
+
+Knauss, K.G., and Peifer, D.W., 1986, Reaction of Vitric Topopah Spring Tuff
+  and J-13 Ground Water under Hydrothermal Conditions Using Dickson-Type,
+  Gold-Bag Rocking Autoclaves: UCRL-53795, Lawrence Livermore National
+  Laboratory, Livermore, California, 39 p.
+
+endit.
+*   Special basis switches
+    nsbswt=   1
+species= NH3(aq)                 Aqueous solution
+  switch with= NO3-                    Aqueous solution
+    tempci=  1.50000E+02
+    pressi=  4.75720E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct= 13                 kbt= 14                 kmt= 14
+       kxt= 14                kdim= 14                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   F-                      Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   NO3-                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.550709911262884E+01       5.550709911262859E+01
+       5.188732805619394E-05       5.188732807456301E-05
+       1.347372623627811E-04       1.347372623730563E-04
+       2.115494729599371E-04       2.115494729600226E-04
+       1.210628271894326E-04       1.210628271898301E-04
+       1.331923346431067E-03       1.331923346658609E-03
+       2.330492713360314E-03       2.330492713656592E-03
+       4.092249535169624E-04       4.092249535177525E-04
+       6.171569637799996E-06       6.171569638386554E-06
+       1.064431317893930E-04       1.064431317893930E-04
+       2.542000202718029E-03       2.542000202721858E-03
+       2.383837374770654E-04       2.383837374902359E-04
+       5.553863488463548E-03       5.553863488459415E-03
+       2.519955071321742E-04       2.519955071328070E-04
+         Electrical imbalance=     1.474312530582594E-03
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   F-                      Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   NO3-                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+*   Values of matrix variables
+    1.744359734348529E+00
+   -1.608205590883799E+01
+   -3.929445341534929E+00
+   -3.675357470610817E+00
+   -3.922900369139508E+00
+   -6.341986735557152E+00
+   -3.119545355015720E+00
+   -3.390306702100716E+00
+   -5.284673132238534E+00
+   -3.972882503898657E+00
+   -2.596759117492741E+00
+   -3.668734971434068E+00
+   -2.257200569777250E+00
+   -5.627840236526318E-01

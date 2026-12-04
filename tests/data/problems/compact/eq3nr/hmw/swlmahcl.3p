@@ -1,0 +1,96 @@
+* Title of previous run
+EQ3NR input file name= swlmahcl.3i
+Description= "Sea water, using log a(+/-) HCl as input in place of pH"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Sea water, including only the major ions. This is a considerably
+pared-down version of swtst.3i, which contains the full benchmark sea water
+test case of Nordstrom et al. (1979, Table III). This input file is a
+variant of swmajp.3i, which uses Pitzer's equations. Here the input for pH
+(8.22) has been replaced by one for log a(+/-) HCl (-4.33585), the value
+obtained as output from running swmajp.3i and using the thermodynamic data
+base of Harvie, Moller, and Weare (1984). The output of running the present
+input file should include a pH of 8.22.
+
+
+  Purpose: to test the log a(+/-) MX (log mean activity) input option.
+
+
+                            References
+
+Harvie, C.E., Moller, N., and Weare, J.H., 1984, The prediction of mineral
+  solubilities in natural waters: The Na-K-Mg-Ca-H-Cl-SO4-OH-HCO3-CO3-CO2-
+  H2O system to high ionic strengths at 25C: Geochimica et Cosmochimica
+  Acta, v. 48, p. 723-751.
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  9                 kbt= 10                 kmt= 10
+       kxt= 10                kdim= 10                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+* Mass balance totals (ES and aqueous solution)
+       5.550842922077865E+01       5.550842922077865E+01
+       1.028743998161610E-02       1.028743998161610E-02
+       5.458822859533455E-01       5.458822859533455E-01
+      -1.881477641283034E-04      -1.881477641283034E-04
+       2.022000000000945E-03       2.022000000000945E-03
+       1.020760541906509E-02       1.020760541906509E-02
+       5.314956022864536E-02       5.314956022864536E-02
+       4.683822635656014E-01       4.683822635656014E-01
+       2.823129810680724E-02       2.823129810680724E-02
+       0.000000000000000E+00       0.000000000000000E+00
+         Electrical imbalance=     9.088394741001427E-04
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.988730825869092E+00
+   -2.629009984537654E-01
+   -8.113360770508839E+00
+   -2.740940036875851E+00
+   -1.991076126204687E+00
+   -1.275206030844644E+00
+   -3.293995589058859E-01
+   -1.549269187892039E+00
+   -1.643199674836293E+01

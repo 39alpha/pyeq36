@@ -1,0 +1,79 @@
+* Title of previous run
+EQ3NR input file name= arcmir.3i
+Description= "Arc + Mir saturation, K2SO4-Na2SO4-H2O system, 0C"
+Version level= 8.0
+Revised 12/02/01    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Arcanite + Mirabilite saturated solution in the system K2SO4-Na2SO4-H2O
+at 0C.
+
+  Purpose: to test any "high" temperature Pitzer data file. The results can
+be compared with the relevant point in Fig. 2a of Greenberg and Moller
+(1989). Note that this input file does not aim to reproduce the entire
+figure, just one point.
+
+
+                            References
+
+Greenberg, J.P., and Moller, N., 1989, The prediction of mineral solublities
+  in natural waters: A chemical equilibrium model for the Na-K-Ca-Cl-SO4-H2O
+  system to high concentration from 0 to 250C, Geochimica et Cosmochimica
+  Acta, v. 53, p. 2503-2518.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  0.00000E+00
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     1    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  5                 kbt=  8                 kmt=  8
+       kxt=  8                kdim=  8                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   H+                      Aqueous solution            0
+   K+                      Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550843506574762E+01       5.550843506574762E+01
+       3.762170521537178E-06       3.762170521537178E-06
+       1.022366776653367E+00       1.022366776653367E+00
+       8.698621995743611E-01       8.698621995743611E-01
+       9.461163691996268E-01       9.461163691996268E-01
+      -4.152312751372718E-50      -4.152312751372718E-50
+       1.538418166388822E-49       1.538418166388822E-49
+       2.106736435277521E-04       2.106736435277521E-04
+         Electrical imbalance=    -1.004307748075917E-12
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   H+                      Aqueous solution
+   K+                      Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -6.000000000000000E+00
+    9.606727991014993E-03
+   -6.054954129459909E-02
+   -2.405671325383517E-02
+   -7.000000000000000E-01
+   -4.881292560037915E+01
+   -3.676389793705802E+00

@@ -1,0 +1,81 @@
+* Title of previous run
+EQ3NR input file name= cahco3.3i
+Description= "CaHCO3 solution, supersaturated with calcite"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+   Calcium bicarbonate solution, supersaturated with calcite.
+
+  Purpose: to initialize the EQ6 test case input file pptcal.6i, which
+simulates the precipitation of calcite from supersaturated solution at
+25C. That run simulates an experiment (Run #7) reported by Reddy, Plummer,
+and Busenberg (1981). It uses a TST-form rate law which requires only one
+rate constant (Delany, Puigdomenech, and Wolery, 1986, p. 21-22).
+
+  The dissolved gases O2 and H2 have been suppressed, because this problem
+has no redox aspect.
+
+  Aragonite (CaCO3) and monohydrocalcite (CaCO3:H2O) are suppressed by
+means of nxmod options.
+
+
+                            References
+
+Delany, J.M., Puigdomenech, I., and Wolery, T.J., 1986, Precipitation
+  Kinetics Option for the EQ6 Geochemical Reaction Path Code: UCRL-53642,
+  Lawrence Livermore National Laboratory, Livermore, California, 44 p.
+
+Reddy, M.M., Plummer, L.N. , and Busenberg, E., 1981, Crystal growth of
+  calcite from calcium bicarbonate solutions at constant pCO2 and 25C:
+  A test of a calcite dissolution model: Geochimica et Cosmochimica Acta,
+  v. 45, p. 1281-1289.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  2
+   species= Aragonite
+    option= -1              xlkmod=  0.00000E+00
+   species= Monohydrocalcite
+    option= -1              xlkmod=  0.00000E+00
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct=  4                 kbt=  5                 kmt=  5
+       kxt=  5                kdim=  5                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+* Mass balance totals (ES and aqueous solution)
+       5.550746864884486E+01       5.550746864884486E+01
+       1.273200001481498E-02       1.273200001481498E-02
+       4.210243951021503E-04       4.210243951021503E-04
+       2.588502441226983E-02       2.588502441226983E-02
+       4.211688881765859E-19       4.211688881765859E-19
+         Electrical imbalance=     1.246228814588690E-11
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   O2(g)                   Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -1.964205857732858E+00
+   -7.567924204508620E+00
+   -1.638928214315473E+00
+    0.000000000000000E+00

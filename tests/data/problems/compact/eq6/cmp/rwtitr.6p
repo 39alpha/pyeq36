@@ -1,0 +1,292 @@
+Note: This main title is a carry-over from a previous run.
+EQ6 input file name= rwtitr.6i
+Description= "Alkalinity titration of river water"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Simulate a standard alkalinity titration of the water from the the river
+water test case of Nordstrom et al. (1979, Table III). This calculation is
+initialized by the EQ3NR input file rwpar.3i. The model constraints on that
+file include all solute components present above 0.05 mg/L, plus nitrite,
+sulfide, iron, and aluminum. Other solutes are ignored (the full river water
+test case is in the EQ3NR input file rwtst.3i). They are not significant
+with regard to the alkalinity of this water.
+
+  The analytical data relevant to the carbonate system is given in terms of
+alkalinity. Nordstrom et al. (1979) report the total alkalinity as 75.2 mg/L
+HCO3-. This is equivalent to 61.7 mg/L CaCO3. The latter is the more
+standard way of reporting alkalinity (Standard Methods, 1976). The total
+concentration of HCO3- has been estimated from the total alkalinity and the
+pH. This is simplified by the fact that for this water, the CO3 and OH
+alkalinities are essentially zero, and the total alkalinity is essentially
+equal to the HCO3 alkalinity (other sources of alkalinity being negligible).
+
+  Purpose: to confirm that the estimated value of total HCO3- is consistent
+with the reported alkalinity data. If it doesn't match, the estimated value
+of total HCO3- should be adjusted and the problem re-run until a match is
+obtained.
+
+  The temperature of the river water given by Nordstrom et al. (1979) is
+9.5C. The alkalinity is presumed to be measured at room temperature (25C).
+
+  The 0.1 N H2SO4 solution used in this titration simulation is treated as a
+special reactant. Its gross composition was obtained from EQ3NR using the
+input file h2so4p1.3i. Each unit of reaction progress corresponds to the
+addition of an amount of this fluid containing 1 kg of solvent water. To a
+very good approximation, 0.001 unit of reaction progress corresponds to the
+addition of 1 ml of solution to 1 L of sample fluid. Multiplying the value
+of reaction progress at the titration end point by 5,000 gives the
+alkalinity in units of mg/L CaCO3. Multiplying this result by 1.2192 gives
+the alkalinity in units of mg/L HCO3- (note that this factor is twice the
+ratio of the molecular weights).
+
+  The topic of alkalinity is unfortunately more complex than one would
+think. It is very easy to misinterpret the data reported as part of a
+chemical analysis. For more details, see the section on alkalinity in
+Chapter 2 of the EQ3NR Theoretical Manual and User's Guide (Wolery, 1992)
+and also the relevant section of Standard Methods (1976).
+
+
+                            References
+
+Nordstrom, D.K., Jenne, E.A., and Ball, J.W., 1979, Redox equilibria of
+  iron in acid mine waters, in Jenne, E.A. ,editor, Chemical Modeling in
+  Aqueous Systems, ACS Symposium Series, v. 93, American Chemical Society,
+  Washington, DC, p. 51-79.
+
+Standard Methods for the Examination of Water and Wastewater, 1976, Prepared
+  and jointly published by the American Public Health Association, the
+  American Water Works Association, and the Water Pollution Control
+  Federation: American Public Health Association, 1015 Eighteenth Street NW,
+  Washington, DC.
+
+Wolery, T.J., 1992, EQ3NR, A Computer Program for Geochemical Aqueous
+  Speciation-Solubility Calculations: Theoretical Manual, User's Guide, and
+  Related Documentation: UCRL-MA-110662 PT III, Lawrence Livermore National
+  Laboratory, Livermore, California.
+endit.
+     jtemp=  0
+    tempcb=  2.50000E+01
+      ttk1=  0.00000E+00      ttk2=  0.00000E+00
+    jpress=  0
+    pressb=  0.00000E+00
+      ptk1=  0.00000E+00      ptk2=  0.00000E+00
+      nrct=  1
+*-----------------------------------------------------------------------------
+  reactant= Aqueous H2SO4, 0.1 N
+     jcode=  2               jreac=  0
+      morr=  9.85000E-01      modr=  1.50000E-02
+     vreac=  0.00000E+00
+* Elemental composition
+   O           5.570895364010290E+01
+   H           1.111168701265550E+02
+   C           1.059405461284710E-05
+   S           5.000000274353950E-02
+   endit.
+* Reaction
+   Aqueous H2SO4, 0.1 N       -1.000000000000000E+00
+   HCO3-                       1.059405461284710E-05
+   SO4--                       5.000000274353950E-02
+   H+                          1.000105995416918E-01
+   H2O                         5.550842446647936E+01
+   O2(g)                       2.486902427776272E-04
+   endit.
+       nsk=  0               sfcar=  0.00000E+00    ssfcar=  0.00000E+00
+      fkrc=  1.00000E+00
+      nrk1=  1                nrk2=  0
+      rkb1=  1.00000E+00      rkb2=  0.00000E+00      rkb3=  0.00000E+00
+*-----------------------------------------------------------------------------
+    xistti=  1.50000E-02    ximaxi=  1.00000E+38
+    tistti=  0.00000E+00    timmxi=  1.00000E+38
+    phmini= -1.00000E+38    phmaxi=  1.00000E+38
+    ehmini= -1.00000E+38    ehmaxi=  1.00000E+38
+    o2mini= -1.00000E+38    o2maxi=  1.00000E+38
+    awmini= -1.00000E+38    awmaxi=  1.00000E+38
+    kstpmx=          200
+    dlxprn=  1.00000E-03    dlxprl=  1.00000E+38
+    dltprn=  1.00000E+38    dltprl=  1.00000E+38
+    dlhprn=  1.00000E+38    dleprn=  1.00000E+38
+    dloprn=  1.00000E+38    dlaprn=  1.00000E+38
+    ksppmx=          100
+    dlxplo=  1.00000E+38    dlxpll=  1.00000E+38
+    dltplo=  1.00000E+38    dltpll=  1.00000E+38
+    dlhplo=  1.00000E+38    dleplo=  1.00000E+38
+    dloplo=  1.00000E+38    dlaplo=  1.00000E+38
+    ksplmx=        10000
+*               1    2    3    4    5    6    7    8    9   10
+  iopt1-10=     0    0    0    0    0    0    0    0    0    0
+ iopt11-20=     0    0    0    0    0    0    0    0    0    0
+  iopr1-10=     0    0    0    0    0    0    0   -1    0    0
+ iopr11-20=     0    0    0    0    0    0    0    0    0    0
+  iodb1-10=     0    0    0    0    0    0    0    0    0    0
+ iodb11-20=     0    0    0    0    0    0    0    0    0    0
+     nxopt=  1
+    option= All    
+    nxopex=  0
+      nffg=  0
+    nordmx=   6
+     tolbt=  1.00000E-06     toldl=  1.00000E-06
+    itermx= 200
+    tolxsf=  1.00000E-06
+    tolsat=  5.00000E-04
+    ntrymx= 100
+    dlxmx0=  1.00000E-08
+    dlxdmp=  1.00000E+38
+*-----------------------------------------------------------------------------
+EQ6 input file name= rwtitr.6i
+Description= "Alkalinity titration of river water"
+Version level= 8.0
+Revised 02/18/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Simulate a standard alkalinity titration of the water from the the river
+water test case of Nordstrom et al. (1979, Table III). This calculation is
+initialized by the EQ3NR input file rwpar.3i. The model constraints on that
+file include all solute components present above 0.05 mg/L, plus nitrite,
+sulfide, iron, and aluminum. Other solutes are ignored (the full river water
+test case is in the EQ3NR input file rwtst.3i). They are not significant
+with regard to the alkalinity of this water.
+
+  The analytical data relevant to the carbonate system is given in terms of
+alkalinity. Nordstrom et al. (1979) report the total alkalinity as 75.2 mg/L
+HCO3-. This is equivalent to 61.7 mg/L CaCO3. The latter is the more
+standard way of reporting alkalinity (Standard Methods, 1976). The total
+concentration of HCO3- has been estimated from the total alkalinity and the
+pH. This is simplified by the fact that for this water, the CO3 and OH
+alkalinities are essentially zero, and the total alkalinity is essentially
+equal to the HCO3 alkalinity (other sources of alkalinity being negligible).
+
+  Purpose: to confirm that the estimated value of total HCO3- is consistent
+with the reported alkalinity data. If it doesn't match, the estimated value
+of total HCO3- should be adjusted and the problem re-run until a match is
+obtained.
+
+  The temperature of the river water given by Nordstrom et al. (1979) is
+9.5C. The alkalinity is presumed to be measured at room temperature (25C).
+
+  The 0.1 N H2SO4 solution used in this titration simulation is treated as a
+special reactant. Its gross composition was obtained from EQ3NR using the
+input file h2so4p1.3i. Each unit of reaction progress corresponds to the
+addition of an amount of this fluid containing 1 kg of solvent water. To a
+very good approximation, 0.001 unit of reaction progress corresponds to the
+addition of 1 ml of solution to 1 L of sample fluid. Multiplying the value
+of reaction progress at the titration end point by 5,000 gives the
+alkalinity in units of mg/L CaCO3. Multiplying this result by 1.2192 gives
+the alkalinity in units of mg/L HCO3- (note that this factor is twice the
+ratio of the molecular weights).
+
+  The topic of alkalinity is unfortunately more complex than one would
+think. It is very easy to misinterpret the data reported as part of a
+chemical analysis. For more details, see the section on alkalinity in
+Chapter 2 of the EQ3NR Theoretical Manual and User's Guide (Wolery, 1992)
+and also the relevant section of Standard Methods (1976).
+
+
+                            References
+
+Nordstrom, D.K., Jenne, E.A., and Ball, J.W., 1979, Redox equilibria of
+  iron in acid mine waters, in Jenne, E.A. ,editor, Chemical Modeling in
+  Aqueous Systems, ACS Symposium Series, v. 93, American Chemical Society,
+  Washington, DC, p. 51-79.
+
+Standard Methods for the Examination of Water and Wastewater, 1976, Prepared
+  and jointly published by the American Public Health Association, the
+  American Water Works Association, and the Water Pollution Control
+  Federation: American Public Health Association, 1015 Eighteenth Street NW,
+  Washington, DC.
+
+Wolery, T.J., 1992, EQ3NR, A Computer Program for Geochemical Aqueous
+  Speciation-Solubility Calculations: Theoretical Manual, User's Guide, and
+  Related Documentation: UCRL-MA-110662 PT III, Lawrence Livermore National
+  Laboratory, Livermore, California.
+
+endit.
+*   Special basis switches
+    nsbswt=   0
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchanger creation
+    qgexsh=        F
+       net=   0
+     nxmod=  0
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+       kct= 16                 kbt= 17                 kmt= 17
+       kxt= 17                kdim= 17                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Al+++                   Aqueous solution            0
+   B(OH)3(aq)              Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   F-                      Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   HPO4--                  Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   NH3(aq)                 Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   SiO2(aq)                Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+*       Mass balance totals     Aqueous mass balance totals
+       5.634101681830756E+01       5.634101681830888E+01
+       1.853118836093654E-07       1.853118828713465E-07
+       4.624875188045270E-06       4.624875188045279E-06
+       3.044064075055206E-04       3.044064074275794E-04
+       2.792453043068666E-04       2.792453043067054E-04
+       5.263601145360210E-06       5.263601142604894E-06
+       2.811252171134531E-07       2.811252168712609E-07
+       1.515548238286594E-03       1.515548236871334E-03
+       1.232599500463715E-03       1.232599499116766E-03
+       2.211205957972655E-06       2.211205952825238E-06
+       3.580718343252806E-05       3.580718343215241E-05
+       3.085784817940407E-04       3.085784816481840E-04
+       2.287865436422680E-05       2.287865438922612E-05
+       5.219712941886904E-04       5.219712941839292E-04
+       8.302139522873990E-04       8.302139520220985E-04
+       3.033571165845136E-04       3.033571165845137E-04
+       3.751123435920224E-04       3.751123436367410E-04
+         Electrical imbalance=     1.184559581853067E-04
+*   Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Al+++                   Aqueous solution
+   B(OH)3(aq)              Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   F-                      Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   HPO4--                  Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   NH3(aq)                 Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   SiO2(aq)                Aqueous solution
+   O2(g)                   Aqueous solution
+*   Values of matrix variables
+    1.750834339329651E+00
+   -8.485277722492894E+00
+   -5.334901000065296E+00
+   -3.541755106251461E+00
+   -3.554158743384819E+00
+   -5.441644970846703E+00
+   -1.234771924368173E+01
+   -3.540106357110225E+00
+   -5.656419248614802E+00
+   -9.230676994259671E+00
+   -4.447956134208858E+00
+   -3.559947621016973E+00
+   -6.336246800273691E+01
+   -3.284050549720126E+00
+   -3.118225330882550E+00
+   -3.518046008120018E+00
+   -5.902671618176522E-01

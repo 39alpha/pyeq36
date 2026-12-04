@@ -1,0 +1,98 @@
+* Title of previous run
+EQ3NR input file name= swmjdofe.3i
+Description= "Sea water, major ions plus O2(aq) and dissolved Fe"
+Version level= 8.0
+Revised 02/14/97    Revisor= T.J. Wolery
+This is part of the EQ3/6 Test Case Library
+
+  Sea water, including only the major ions plus dissolved oxygen and iron.
+This is a considerably pared-down version of swtst.3i, which contains the
+full benchmark sea water test case of Nordstrom et al. (1979, Table III).
+It is equivalent to swmaj.3i with dissolved oxygen and iron added.
+
+  Purpose: to initialize the EQ6 test case pyrsw.6i.
+
+
+                            References
+
+Nordstrom, D.K., et al., 1979, A comparison of computerized chemical models
+  for equilibrium calculations in aqueous systems, in Jenne, E.A., editor,
+  Chemical Modeling in Aqueous Systems, ACS Symposium Series, v. 93,
+  American Chemical Society, Washington, DC, p. 857-892.
+
+endit.
+* Special basis switches
+    nsbswt=   0
+* Original temperature and pressure
+    tempci=  2.50000E+01
+    pressi=  1.01320E+00
+* Ion exchangers
+       net=   0
+* Alter/suppress options
+     nxmod=  0
+* Iopg options
+*               1    2    3    4    5    6    7    8    9   10
+  iopg1-10=     0    0    0    0    0    0    0    0    0    0
+ iopg11-20=     0    0    0    0    0    0    0    0    0    0
+* Matrix index limits
+       kct= 10                 kbt= 13                 kmt= 13
+       kxt= 13                kdim= 13                kprs=  0
+* Data file basis species and jflgi values
+   H2O                     Aqueous solution            0
+   Ca++                    Aqueous solution            0
+   Cl-                     Aqueous solution            0
+   Fe++                    Aqueous solution            0
+   H+                      Aqueous solution            0
+   HCO3-                   Aqueous solution            0
+   K+                      Aqueous solution            0
+   Mg++                    Aqueous solution            0
+   Na+                     Aqueous solution            0
+   SO4--                   Aqueous solution            0
+   O2(g)                   Aqueous solution            0
+   H2(aq)                  Aqueous solution           30
+   O2(aq)                  Aqueous solution           30
+* Mass balance totals (ES and aqueous solution)
+       5.550843226392949E+01       5.550843226392949E+01
+       1.028743998568630E-02       1.028743998568630E-02
+       5.458822859728195E-01       5.458822859728195E-01
+       3.581341387401810E-08       3.581341387401810E-08
+      -1.357183926916405E-04      -1.357183926916405E-04
+       2.022000000654290E-03       2.022000000654290E-03
+       1.020760541959243E-02       1.020760541959243E-02
+       5.314956025480144E-02       5.314956025480144E-02
+       4.683822635925413E-01       4.683822635925413E-01
+       2.823129814441256E-02       2.823129814441256E-02
+       8.953352916141741E-09       8.953352916141741E-09
+       3.068593197493254E-37       3.068593197493254E-37
+       2.015495470428457E-04       2.015495470428457E-04
+         Electrical imbalance=     9.613404649463364E-04
+* Ordinary basis switches
+    nobswt=   0
+* Matrix species or entities
+   H2O                     Aqueous solution
+   Ca++                    Aqueous solution
+   Cl-                     Aqueous solution
+   Fe++                    Aqueous solution
+   H+                      Aqueous solution
+   HCO3-                   Aqueous solution
+   K+                      Aqueous solution
+   Mg++                    Aqueous solution
+   Na+                     Aqueous solution
+   SO4--                   Aqueous solution
+   O2(g)                   Aqueous solution
+   H2(aq)                  Aqueous solution
+   O2(aq)                  Aqueous solution
+* Values of matrix variables
+    1.744358983526984E+00
+   -2.041368441536208E+00
+   -2.802827330198822E-01
+   -1.485174207696660E+01
+   -8.059729620345895E+00
+   -2.872926725728711E+00
+   -2.000670499628804E+00
+   -1.342222796902881E+00
+   -3.525295679283889E-01
+   -1.773467480124225E+00
+   -1.643180628887216E+01
+   -3.651306068204523E+01
+   -3.695618173531837E+00
