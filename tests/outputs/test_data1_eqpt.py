@@ -21,6 +21,7 @@ from eq36.outputs.data1 import Data1, read_data1
 from tests.eqpt_reference import D1F, DATA_DIR, ENCODING, REL_10SF, TOL_3DP, TOL_4DP, TOL_5DP
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
     from types import ModuleType
 
@@ -39,15 +40,15 @@ def parsed(database: str) -> Data1:
     return read_data1(DATA_DIR / f"{database}.d1")
 
 
-def molar_masses(species: tuple[Species, ...]) -> dict[str, float]:
+def molar_masses(species: Mapping[str, Species]) -> dict[str, float]:
     """
     Get the molar masses of species, keyed by name.
 
-    @param species The species
+    @param species The species, keyed by name
 
     @return The molar masses, keyed by name
     """
-    return {s.name: s.molar_mass for s in species}
+    return {name: s.molar_mass for name, s in species.items()}
 
 
 @pytest.mark.parametrize("fmt", [pytest.param(msgspec.msgpack, id="msgpack"), pytest.param(msgspec.yaml, id="yaml")])
@@ -78,7 +79,7 @@ def test_reads_elements(parsed: Data1, d1f: D1F) -> None:
     @param parsed The parsed data
     @param d1f    The reference values
     """
-    assert dict(parsed.elements) == pytest.approx(
+    assert parsed.elements == pytest.approx(
         d1f.elements,
         abs=TOL_5DP,
     )
@@ -136,7 +137,7 @@ def test_reads_basis_species(parsed: Data1, d1f: D1F) -> None:
     @param d1f    The reference values
     """
     basis = [s for s in d1f.aqueous if s.reaction_size == 0]
-    assert {s.name: (dict(s.composition), s.charge) for s in parsed.basis_species} == {
+    assert {name: (s.composition, s.charge) for name, s in parsed.basis_species.items()} == {
         s.name: ({element: int(count) for element, count in s.composition.items()}, int(s.charge)) for s in basis
     }
     assert molar_masses(parsed.basis_species) == pytest.approx({s.name: s.molar_mass for s in basis}, abs=TOL_3DP)
@@ -164,7 +165,7 @@ def test_reads_solid_solutions(parsed: Data1, d1f: D1F) -> None:
     @param d1f    The reference values
     """
     minerals = {s.name: s.molar_mass for s in d1f.minerals}
-    actual = {ss.name: dict(ss.end_members) for ss in parsed.solid_solutions}
+    actual = {name: ss.end_members for name, ss in parsed.solid_solutions.items()}
     expected = {name: {member: minerals[member] for member in members} for name, members in d1f.solid_solutions.items()}
     assert actual.keys() == expected.keys()
     for name, members in expected.items():
@@ -245,8 +246,8 @@ def test_reads_no_solid_solutions_without_gases(monkeypatch: pytest.MonkeyPatch,
     _ = eqpt("nogas.d0")
 
     parsed = read_data1(tmp_path / "nogas.d1")
-    assert parsed.gases == ()
-    assert parsed.solid_solutions == ()
+    assert parsed.gases == {}
+    assert parsed.solid_solutions == {}
 
 
 @pytest.mark.parametrize(

@@ -62,18 +62,18 @@ def test_basis_species_validates_species_fields(name: str, molar_mass: float, ma
     @param match      A pattern matching the expected error message
     """
     with pytest.raises(ValueError, match=match):
-        _ = BasisSpecies(name=name, molar_mass=molar_mass, composition=(("H", 1),), charge=1, volume=None)
+        _ = BasisSpecies(name=name, molar_mass=molar_mass, composition={"H": 1}, charge=1, volume=None)
 
 
 @pytest.mark.parametrize(
     ("composition", "volume", "match"),
     [
-        ((("H", -1),), None, "negative count"),
-        ((("H", 1),), np.float64(-1.0), "negative volume"),
-        ((("H", 1),), np.float64(np.nan), "non-finite volume"),
-        ((("H", 1),), np.float64(np.inf), "non-finite volume"),
-        ((), np.float64(-1.0), "negative volume"),
-        ((), np.float64(np.nan), "non-finite volume"),
+        ({"H": -1}, None, "negative count"),
+        ({"H": 1}, np.float64(-1.0), "negative volume"),
+        ({"H": 1}, np.float64(np.nan), "non-finite volume"),
+        ({"H": 1}, np.float64(np.inf), "non-finite volume"),
+        ({}, np.float64(-1.0), "negative volume"),
+        ({}, np.float64(np.nan), "non-finite volume"),
     ],
     ids=[
         "negative-count",
@@ -85,7 +85,7 @@ def test_basis_species_validates_species_fields(name: str, molar_mass: float, ma
     ],
 )
 def test_basis_species_rejects_invalid_arguments(
-    composition: tuple[tuple[str, int], ...],
+    composition: dict[str, int],
     volume: np.float64 | None,
     match: str,
 ) -> None:
@@ -103,17 +103,15 @@ def test_basis_species_rejects_invalid_arguments(
 @pytest.mark.parametrize(
     ("name", "end_members", "match"),
     [
-        ("", (("A", np.float64(1.0)),), "empty name"),
-        ("SS", (), "no end members"),
-        ("SS", (("A", np.float64(-1.0)),), "end member 'A' of solid solution 'SS' has negative molar mass"),
-        ("SS", (("A", np.float64(np.nan)),), "end member 'A' of solid solution 'SS' has non-finite molar mass"),
-        ("SS", (("A", np.float64(np.inf)),), "end member 'A' of solid solution 'SS' has non-finite molar mass"),
+        ("", {"A": np.float64(1.0)}, "empty name"),
+        ("SS", {}, "no end members"),
+        ("SS", {"A": np.float64(-1.0)}, "end member 'A' of solid solution 'SS' has negative molar mass"),
+        ("SS", {"A": np.float64(np.nan)}, "end member 'A' of solid solution 'SS' has non-finite molar mass"),
+        ("SS", {"A": np.float64(np.inf)}, "end member 'A' of solid solution 'SS' has non-finite molar mass"),
     ],
     ids=["empty-name", "no-end-members", "negative-molar-mass", "nan-molar-mass", "infinite-molar-mass"],
 )
-def test_solid_solution_rejects_invalid_arguments(
-    name: str, end_members: tuple[tuple[str, float], ...], match: str
-) -> None:
+def test_solid_solution_rejects_invalid_arguments(name: str, end_members: dict[str, float], match: str) -> None:
     """
     Ensure that `SolidSolution` raises a `ValueError` for invalid arguments.
 
@@ -150,7 +148,7 @@ def test_basis_species_converts_numpy_values(volume: float | np.floating | None)
     @param volume The molar volume of the species, or `None`
     """
     # pyrefly: ignore[bad-argument-type]
-    species = BasisSpecies(name="H+", molar_mass=np.float32(1.0), composition=(("H", 1),), charge=1, volume=volume)
+    species = BasisSpecies(name="H+", molar_mass=np.float32(1.0), composition={"H": 1}, charge=1, volume=volume)
     assert type(species.molar_mass) is float
     if volume is None:
         assert species.volume is None
@@ -161,10 +159,11 @@ def test_basis_species_converts_numpy_values(volume: float | np.floating | None)
 
 def test_solid_solution_converts_numpy_end_member_masses() -> None:
     """Ensure that numpy end-member molar masses are stored as Python `float`s, in order."""
-    # pyrefly: ignore[bad-argument-type]
-    ss = SolidSolution(name="SS", end_members=(("A", np.float64(40.0)), ("B", np.float32(60.0))))
-    assert ss.end_members == (("A", 40.0), ("B", 60.0))
-    assert all(type(mass) is float for _, mass in ss.end_members)
+    # pyrefly: ignore[bad-assignment]
+    ss = SolidSolution(name="SS", end_members={"A": np.float64(40.0), "B": np.float32(60.0)})
+    assert ss.end_members == {"A": 40.0, "B": 60.0}
+    assert list(ss.end_members) == ["A", "B"]
+    assert all(type(mass) is float for mass in ss.end_members.values())
 
 
 ## One instance of each species and solid-solution type
@@ -174,31 +173,36 @@ INSTANCES = [
     pytest.param(Liquid(name="H2O(l)", molar_mass=18.015), id="liquid"),
     pytest.param(Gas(name="CO2(g)", molar_mass=44.01), id="gas"),
     pytest.param(
-        BasisSpecies(
-            name="HCO3-", molar_mass=61.02, composition=(("C", 1), ("H", 1), ("O", 3)), charge=-1, volume=None
-        ),
+        BasisSpecies(name="HCO3-", molar_mass=61.02, composition={"C": 1, "H": 1, "O": 3}, charge=-1, volume=None),
         id="basis",
     ),
     pytest.param(
-        BasisSpecies(name="H+", molar_mass=1.008, composition=(("H", 1),), charge=1, volume=0.0),
+        BasisSpecies(name="H+", molar_mass=1.008, composition={"H": 1}, charge=1, volume=0.0),
         id="basis-with-volume",
     ),
-    pytest.param(SolidSolution(name="SS", end_members=(("A", 40.0), ("B", 60.0))), id="solid-solution"),
+    pytest.param(SolidSolution(name="SS", end_members={"A": 40.0, "B": 60.0}), id="solid-solution"),
 ]
 
 
 @pytest.mark.parametrize("instance", INSTANCES)
-def test_is_frozen_and_hashable(instance: Species | SolidSolution) -> None:
+def test_is_frozen(instance: Species | SolidSolution) -> None:
     """
-    Ensure that species and solid solutions cannot be modified, and that equal ones hash equally.
+    Ensure that the fields of species and solid solutions cannot be reassigned.
 
     @param instance The species or solid solution
     """
     with pytest.raises(AttributeError):
         instance.name = "other"  # pyrefly: ignore[read-only]
-    copy = msgspec.structs.replace(instance)
-    assert copy == instance
-    assert hash(copy) == hash(instance)
+
+
+@pytest.mark.parametrize("cls", SIMPLE_SPECIES)
+def test_simple_species_is_hashable(cls: type[Species]) -> None:
+    """
+    Ensure that equal species without container fields hash equally.
+
+    @param cls The species type
+    """
+    assert hash(cls(name="X", molar_mass=1.0)) == hash(cls(name="X", molar_mass=np.float64(1.0)))
 
 
 @pytest.mark.parametrize("fmt", FORMATS)
@@ -219,10 +223,10 @@ def test_round_trip(fmt: ModuleType, instance: Species | SolidSolution) -> None:
         (Mineral, {"name": "X", "molar_mass": -1.0}, "negative molar mass"),
         (
             BasisSpecies,
-            {"name": "H+", "molar_mass": 1.0, "composition": [["H", -1]], "charge": 1, "volume": None},
+            {"name": "H+", "molar_mass": 1.0, "composition": {"H": -1}, "charge": 1, "volume": None},
             "negative count",
         ),
-        (SolidSolution, {"name": "SS", "end_members": []}, "no end members"),
+        (SolidSolution, {"name": "SS", "end_members": {}}, "no end members"),
     ],
     ids=["species", "basis-species", "solid-solution"],
 )
@@ -245,7 +249,7 @@ def solid_solution() -> SolidSolution:
 
     @return The solid solution
     """
-    return SolidSolution(name="SS", end_members=(("A", 40.0), ("B", 60.0)))
+    return SolidSolution(name="SS", end_members={"A": 40.0, "B": 60.0})
 
 
 @pytest.mark.parametrize(
@@ -330,10 +334,8 @@ MAX_FRACTION = 1e6
 ## underflow nor overflow
 MOLE_FRACTIONS = st.floats(min_value=1e-6, max_value=MAX_FRACTION).map(np.float64)
 
-## End members, as `(name, molar mass)` pairs with unique names
-END_MEMBERS = st.dictionaries(st.text(min_size=1, max_size=8), MOLAR_MASSES, min_size=1, max_size=5).map(
-    lambda end_members: tuple(end_members.items())
-)
+## End members, mapping end-member names to molar masses
+END_MEMBERS = st.dictionaries(st.text(min_size=1, max_size=8), MOLAR_MASSES, min_size=1, max_size=5)
 
 
 @st.composite
@@ -350,7 +352,7 @@ def compositions(
     @return The solid solution and its mole fractions
     """
     end_members = draw(END_MEMBERS)
-    mole_fractions = {name: draw(fractions) for name, _ in end_members}
+    mole_fractions = {name: draw(fractions) for name in end_members}
     return SolidSolution(name="SS", end_members=end_members), mole_fractions
 
 
@@ -362,7 +364,7 @@ def tolerance(solid_solution: SolidSolution) -> float:
 
     @return A tolerance relative to the largest end-member molar mass
     """
-    return 1e-9 * max(1.0, *(mass for _, mass in solid_solution.end_members))
+    return 1e-9 * max(1.0, *solid_solution.end_members.values())
 
 
 def assert_bounded(solid_solution: SolidSolution, molar_mass: float | np.floating) -> None:
@@ -372,7 +374,7 @@ def assert_bounded(solid_solution: SolidSolution, molar_mass: float | np.floatin
     @param solid_solution The solid solution
     @param molar_mass     The molar mass
     """
-    masses = [mass for _, mass in solid_solution.end_members]
+    masses = solid_solution.end_members.values()
     tol = tolerance(solid_solution)
     assert min(masses) - tol <= molar_mass <= max(masses) + tol
 
@@ -422,7 +424,7 @@ def test_solid_solution_molar_mass_of_pure_end_member(
     present = data.draw(st.sampled_from(sorted(mole_fractions)))
     pure = {name: (fraction if name == present else np.float64(0.0)) for name, fraction in mole_fractions.items()}
     assert solid_solution.molar_mass(pure) == pytest.approx(
-        dict(solid_solution.end_members)[present],
+        solid_solution.end_members[present],
         abs=tolerance(solid_solution),
     )
 
@@ -437,7 +439,7 @@ def test_solid_solution_molar_mass_is_independent_of_order(
     @param composition The solid solution and its mole fractions
     """
     solid_solution, mole_fractions = composition
-    reordered = SolidSolution(name=solid_solution.name, end_members=tuple(reversed(solid_solution.end_members)))
+    reordered = SolidSolution(name=solid_solution.name, end_members=dict(reversed(solid_solution.end_members.items())))
     assert reordered.molar_mass(dict(reversed(mole_fractions.items()))) == pytest.approx(
         solid_solution.molar_mass(mole_fractions),
         abs=tolerance(solid_solution),
@@ -449,7 +451,7 @@ ARBITRARY_FRACTIONS = st.floats().map(np.float64)
 
 
 @given(compositions(fractions=ARBITRARY_FRACTIONS))
-@example((SolidSolution(name="SS", end_members=(("0", 1.5),)), {"0": np.float64(5e-324)}))
+@example((SolidSolution(name="SS", end_members={"0": 1.5}), {"0": np.float64(5e-324)}))
 def test_solid_solution_molar_mass_is_bounded_or_rejected(
     composition: tuple[SolidSolution, dict[str, np.float64]],
 ) -> None:

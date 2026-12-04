@@ -43,9 +43,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MAX_FILEPATH_BYTES` bytes, which the binaries would silently truncate.
 - **`Data1`, its species and `SolidSolution`** are frozen `msgspec.Struct`s that
   hold only Python values, so they can be serialized with `msgspec`.
-- **`Data1` collections** are tuples in file order rather than dictionaries
-  keyed by name, as are `BasisSpecies.composition` and
-  `SolidSolution.end_members`.
 - **Molar masses, volumes and atomic weights** in `eq36.outputs.data1` are
   `float`s rather than `np.float64`s, as are the values its methods return.
 - **`BasisSpecies.volume`** defaults to `None`.

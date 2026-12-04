@@ -135,22 +135,22 @@ def basis_species(*species: BasisSpecies) -> Data1:
     """
     return Data1(
         activity_model="SEDH",
-        elements=(("H", 1.0),),
-        basis_species=species,
-        aqueous_species=tuple(AqueousSpecies(name=s.name, molar_mass=s.molar_mass) for s in species),
-        minerals=(),
-        liquids=(),
-        gases=(),
-        solid_solutions=(),
+        elements={"H": 1.0},
+        basis_species={s.name: s for s in species},
+        aqueous_species={s.name: AqueousSpecies(name=s.name, molar_mass=s.molar_mass) for s in species},
+        minerals={},
+        liquids={},
+        gases={},
+        solid_solutions={},
         tp_curve=PiecewisePolynomial(pieces=(Polynomial(coeffs=(1.0,)),)),
     )
 
 
 ## The basis species `H+`
-H_PLUS = BasisSpecies(name="H+", molar_mass=1.0, composition=(("H", 1),), charge=1, volume=None)
+H_PLUS = BasisSpecies(name="H+", molar_mass=1.0, composition={"H": 1}, charge=1, volume=None)
 
 ## A (fictitious) second basis species containing hydrogen
-H2_PLUS = BasisSpecies(name="H2+", molar_mass=2.0, composition=(("H", 2),), charge=2, volume=None)
+H2_PLUS = BasisSpecies(name="H2+", molar_mass=2.0, composition={"H": 2}, charge=2, volume=None)
 
 
 def test_get_basis_species_finds_species() -> None:
@@ -163,7 +163,7 @@ def test_get_basis_species_prefers_species_of_only_that_element() -> None:
     water = BasisSpecies(
         name="H2O",
         molar_mass=18.0,
-        composition=(("H", 2), ("O", 1)),
+        composition={"H": 2, "O": 1},
         charge=0,
         volume=None,
     )
@@ -187,8 +187,9 @@ def test_read_data1_reads_metadata(parsed: Data1) -> None:
 
     @param parsed The parsed data
     """
-    assert parsed.elements == (("H", 1.0), ("O", 16.0))
-    assert all(type(weight) is float for _, weight in parsed.elements)
+    assert parsed.elements == {"H": 1.0, "O": 16.0}
+    assert list(parsed.elements) == ["H", "O"]
+    assert all(type(weight) is float for weight in parsed.elements.values())
     assert parsed.tp_curve is not None
     assert [piece.domain for piece in parsed.tp_curve.pieces] == [(0.0, 5.0), (5.0, 10.0)]
     assert [piece.coeffs for piece in parsed.tp_curve.pieces] == [(1.0,), (1.0,)]
@@ -200,9 +201,9 @@ def test_read_data1_reads_basis_species(parsed: Data1) -> None:
 
     @param parsed The parsed data
     """
-    assert parsed.basis_species == (
-        BasisSpecies(name="H+", molar_mass=1.0, composition=(("H", 2), ("O", 1)), charge=1, volume=None),
-    )
+    assert parsed.basis_species == {
+        "H+": BasisSpecies(name="H+", molar_mass=1.0, composition={"H": 2, "O": 1}, charge=1, volume=None),
+    }
 
 
 @pytest.mark.parametrize(
@@ -231,8 +232,9 @@ def test_read_data1_reads_species(parsed: Data1, category: str, expected: Specie
     """
     species = expected if isinstance(expected, list) else [expected]
     actual = getattr(parsed, category)
-    assert actual == tuple(species)
-    assert all(type(s.molar_mass) is float for s in actual)
+    assert actual == {s.name: s for s in species}
+    assert list(actual) == [s.name for s in species]
+    assert all(type(s.molar_mass) is float for s in actual.values())
 
 
 def test_read_data1_reads_solid_solutions(parsed: Data1) -> None:
@@ -241,8 +243,8 @@ def test_read_data1_reads_solid_solutions(parsed: Data1) -> None:
 
     @param parsed The parsed data
     """
-    assert parsed.solid_solutions == (SolidSolution(name="SOLID1", end_members=(("EM1", 50.0), ("EM2", 70.0))),)
-    assert all(type(mass) is float for _, mass in parsed.solid_solutions[0].end_members)
+    assert parsed.solid_solutions == {"SOLID1": SolidSolution(name="SOLID1", end_members={"EM1": 50.0, "EM2": 70.0})}
+    assert all(type(mass) is float for mass in parsed.solid_solutions["SOLID1"].end_members.values())
 
 
 @pytest.mark.parametrize(
@@ -274,7 +276,7 @@ def test_read_data1_returns_no_species_for_zero_range(
     """
     setattr(payload, start, np.int32(0))
     setattr(payload, stop, getattr(payload, previous_stop))
-    assert getattr(read_data1("fake.d1"), category) == ()
+    assert getattr(read_data1("fake.d1"), category) == {}
 
 
 def test_read_data1_returns_no_solid_solutions_for_zero_range(payload: Data) -> None:
@@ -297,7 +299,7 @@ def test_read_data1_returns_no_solid_solutions_for_zero_range(payload: Data) -> 
     payload.last_gas_index = payload.last_liquid_index
     payload.first_solid_solution_index = np.int32(0)
     payload.last_solid_solution_index = np.int32(0)
-    assert read_data1("fake.d1").solid_solutions == ()
+    assert read_data1("fake.d1").solid_solutions == {}
 
 
 def test_read_data1_reads_only_basis_species(payload: Data) -> None:
@@ -319,10 +321,10 @@ def test_read_data1_reads_only_basis_species(payload: Data) -> None:
         setattr(payload, f"first_{category}_index", np.int32(0))
     payload.last_solid_solution_index = np.int32(0)
     parsed = read_data1("fake.d1")
-    assert [s.name for s in parsed.basis_species] == ["H+"]
-    assert parsed.basis_species[0].composition == (("H", 2), ("O", 1))
-    assert parsed.minerals == parsed.liquids == parsed.gases == ()
-    assert parsed.solid_solutions == ()
+    assert list(parsed.basis_species) == ["H+"]
+    assert parsed.basis_species["H+"].composition == {"H": 2, "O": 1}
+    assert parsed.minerals == parsed.liquids == parsed.gases == {}
+    assert parsed.solid_solutions == {}
 
 
 def test_read_data1_preserves_nonzero_basis_species_volume(payload: Data) -> None:
@@ -333,7 +335,7 @@ def test_read_data1_preserves_nonzero_basis_species_volume(payload: Data) -> Non
     """
     volume = np.float64(1.5)
     payload.volumes = np.array([volume, *[0.0] * len(OTHER_NAMES)])
-    parsed_volume = read_data1("fake.d1").basis_species[0].volume
+    parsed_volume = read_data1("fake.d1").basis_species["H+"].volume
     assert parsed_volume == volume
     assert type(parsed_volume) is float
 
@@ -341,9 +343,9 @@ def test_read_data1_preserves_nonzero_basis_species_volume(payload: Data) -> Non
 @pytest.mark.parametrize(
     ("composition_element_indices", "composition_counts", "expected"),
     [
-        ([0], [0.0], ()),
-        ([0, 1], [0.0, 2.0], (("H", 2),)),
-        ([1, 0], [2.0, 0.0], (("H", 2),)),
+        ([0], [0.0], {}),
+        ([0, 1], [0.0, 2.0], {"H": 2}),
+        ([1, 0], [2.0, 0.0], {"H": 2}),
     ],
     ids=["null-only", "null-first", "null-last"],
 )
@@ -351,7 +353,7 @@ def test_read_data1_skips_null_element(
     payload: Data,
     composition_element_indices: list[int],
     composition_counts: list[float],
-    expected: tuple[tuple[str, int], ...],
+    expected: dict[str, int],
 ) -> None:
     """
     Ensure that `read_data1` skips the null element (index 0) in a basis species' composition.
@@ -370,7 +372,7 @@ def test_read_data1_skips_null_element(
     )
     payload.composition_element_indices = np.array(composition_element_indices, dtype=np.int32)
     payload.composition_counts = np.array(composition_counts)
-    assert read_data1("fake.d1").basis_species[0].composition == expected
+    assert read_data1("fake.d1").basis_species["H+"].composition == expected
 
 
 def disable_species_ranges(payload: Data) -> None:
@@ -646,15 +648,14 @@ def test_does_not_record_filename(parsed: Data1) -> None:
     assert not hasattr(parsed, "filename")
 
 
-def test_is_frozen_and_hashable(parsed: Data1) -> None:
+def test_is_frozen(parsed: Data1) -> None:
     """
-    Ensure that the parsed data cannot be modified, and that equal data hash equally.
+    Ensure that the fields of the parsed data cannot be reassigned.
 
     @param parsed The parsed data
     """
     with pytest.raises(AttributeError):
-        parsed.minerals = ()  # pyrefly: ignore[read-only]
-    assert hash(parsed) == hash(read_data1("fake.d1"))
+        parsed.minerals = {}  # pyrefly: ignore[read-only]
 
 
 @pytest.mark.parametrize("fmt", [pytest.param(msgspec.msgpack, id="msgpack"), pytest.param(msgspec.yaml, id="yaml")])
