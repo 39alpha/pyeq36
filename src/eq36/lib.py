@@ -328,6 +328,18 @@ class Data:
     composition_element_indices: Array1D[np.int32]
     ## The element counts of the species' compositions (`cessa`)
     composition_counts: Array1D[np.float64]
+    ## The 1-based start and end indices into `reaction_coefficients` and
+    ## `reaction_species_indices` for each species' reaction (`ndrsra`)
+    reaction_ranges: Array2D[np.int32]
+    ## The 1-based species index of each reaction coefficient; 0 for the null
+    ## species of a strict basis species (`ndrsa`)
+    reaction_species_indices: Array1D[np.int32]
+    ## The 1-based species index of each basis species, strict and auxiliary; 0
+    ## if its name matched no species (`nbaspa`)
+    basis_species_indices: Array1D[np.int32]
+    ## The number of basis species, strict and auxiliary, which is the number of
+    ## valid entries in `basis_species_indices` (`nbta`)
+    num_basis_species: np.int32
     ## The 1-based index of the first aqueous species (`narn1a`)
     first_aqueous_index: np.int32
     ## The 1-based index of the last aqueous species (`narn2a`)
@@ -711,6 +723,10 @@ def read_raw_data1(filename: str | Path) -> Data:
         composition_ranges=nessra,
         composition_element_indices=nessa,
         composition_counts=cessa,
+        reaction_ranges=ndrsra,
+        reaction_species_indices=ndrsa,
+        basis_species_indices=nbaspa,
+        num_basis_species=np.int32(nbta.value),
         first_aqueous_index=np.int32(narn1a.value),
         last_aqueous_index=np.int32(narn2a.value),
         first_mineral_index=np.int32(nmrn1a.value),

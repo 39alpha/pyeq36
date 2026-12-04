@@ -17,7 +17,7 @@ from eq36.lib import Data, Data1Error
 from eq36.outputs import data1
 from eq36.outputs.data1 import (
     AqueousSpecies,
-    BasisSpecies,
+    BasisType,
     Data1,
     Gas,
     Liquid,
@@ -95,6 +95,10 @@ def payload(mocker: MockerFixture) -> Data:
         composition_ranges=np.array([[1, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0]], dtype=np.int32),
         composition_element_indices=np.array([1, 2], dtype=np.int32),
         composition_counts=np.array([2.0, 1.0]),
+        reaction_ranges=np.array([[1, *[2] * len(OTHER_NAMES)], [1, *[3] * len(OTHER_NAMES)]], dtype=np.int32),
+        reaction_species_indices=np.array([0, 1, 1], dtype=np.int32),
+        basis_species_indices=np.array([1], dtype=np.int32),
+        num_basis_species=np.int32(1),
         first_aqueous_index=np.int32(1),
         last_aqueous_index=np.int32(1),
         first_mineral_index=np.int32(2),
@@ -123,21 +127,20 @@ def parsed(payload: Data) -> Data1:
     return read_data1("fake.d1")
 
 
-def basis_species(*species: BasisSpecies) -> Data1:
+def with_aqueous_species(*species: AqueousSpecies) -> Data1:
     """
-    Construct a `Data1` containing only hydrogen and the given basis species.
+    Construct a `Data1` containing only hydrogen and the given aqueous species.
 
     The temperature-pressure curve is a constant 1 bar over all temperatures.
 
-    @param species The basis species
+    @param species The aqueous species, in order
 
     @return The data
     """
     return Data1(
         activity_model="SEDH",
         elements={"H": 1.0},
-        basis_species={s.name: s for s in species},
-        aqueous_species={s.name: AqueousSpecies(name=s.name, molar_mass=s.molar_mass) for s in species},
+        aqueous_species={s.name: s for s in species},
         minerals={},
         liquids={},
         gases={},
@@ -146,39 +149,99 @@ def basis_species(*species: BasisSpecies) -> Data1:
     )
 
 
-## The basis species `H+`
-H_PLUS = BasisSpecies(name="H+", molar_mass=1.0, composition={"H": 1}, charge=1, volume=None)
+## The strict basis species `H+`
+H_PLUS = AqueousSpecies(name="H+", molar_mass=1.0, composition={"H": 1}, charge=1, basis=BasisType.STRICT)
 
-## A (fictitious) second basis species containing hydrogen
-H2_PLUS = BasisSpecies(name="H2+", molar_mass=2.0, composition={"H": 2}, charge=2, volume=None)
+## A (fictitious) second strict basis species containing hydrogen
+H2_PLUS = AqueousSpecies(name="H2+", molar_mass=2.0, composition={"H": 2}, charge=2, basis=BasisType.STRICT)
+
+## The strict basis species `H2O`
+WATER = AqueousSpecies(name="H2O", molar_mass=18.0, composition={"H": 2, "O": 1}, charge=0, basis=BasisType.STRICT)
+
+## The auxiliary basis species `CO3--`
+CARBONATE = AqueousSpecies(
+    name="CO3--", molar_mass=60.0, composition={"C": 1, "O": 3}, charge=-2, basis=BasisType.AUXILIARY
+)
+
+## The auxiliary basis species `HCO3-`
+BICARBONATE = AqueousSpecies(
+    name="HCO3-", molar_mass=61.0, composition={"C": 1, "H": 1, "O": 3}, charge=-1, basis=BasisType.AUXILIARY
+)
+
+## The auxiliary basis species `HS-`
+BISULFIDE = AqueousSpecies(
+    name="HS-", molar_mass=33.1, composition={"H": 1, "S": 1}, charge=-1, basis=BasisType.AUXILIARY
+)
+
+## The non-basis aqueous species `NaCl(aq)`
+SALT = AqueousSpecies(name="NaCl(aq)", molar_mass=58.4, composition={"Cl": 1, "Na": 1}, charge=0)
+
+## A `Data1` with strict basis, auxiliary basis and non-basis aqueous species, interleaved
+MIXED = with_aqueous_species(WATER, CARBONATE, H_PLUS, SALT, BICARBONATE, BISULFIDE)
 
 
-def test_get_basis_species_finds_species() -> None:
-    """Ensure that `get_basis_species` returns the basis species containing an element."""
-    assert basis_species(H_PLUS).get_basis_species("H") == H_PLUS
+def test_get_strict_basis_species_finds_species() -> None:
+    """Ensure that `get_strict_basis_species` returns the strict basis species containing an element."""
+    assert with_aqueous_species(H_PLUS).get_strict_basis_species("H") == H_PLUS
 
 
-def test_get_basis_species_prefers_species_of_only_that_element() -> None:
-    """Ensure that `get_basis_species` returns the basis species consisting only of an element shared by others."""
-    water = BasisSpecies(
-        name="H2O",
-        molar_mass=18.0,
-        composition={"H": 2, "O": 1},
-        charge=0,
-        volume=None,
-    )
-    assert basis_species(water, H_PLUS).get_basis_species("H") == H_PLUS
+def test_get_strict_basis_species_prefers_species_of_only_that_element() -> None:
+    """Ensure that `get_strict_basis_species` returns the strict basis species consisting only of a shared element."""
+    assert with_aqueous_species(WATER, H_PLUS).get_strict_basis_species("H") == H_PLUS
 
 
-def test_get_basis_species_returns_none_if_missing() -> None:
-    """Ensure that `get_basis_species` returns `None` if no basis species contains the element."""
-    assert basis_species(H_PLUS).get_basis_species("Na") is None
+def test_get_strict_basis_species_returns_none_if_missing() -> None:
+    """Ensure that `get_strict_basis_species` returns `None` if no strict basis species contains the element."""
+    assert with_aqueous_species(H_PLUS).get_strict_basis_species("Na") is None
 
 
-def test_get_basis_species_rejects_multiple_matches() -> None:
-    """Ensure that `get_basis_species` raises if more than one basis species contains the element."""
+def test_get_strict_basis_species_rejects_multiple_matches() -> None:
+    """Ensure that `get_strict_basis_species` raises if more than one strict basis species contains the element."""
     with pytest.raises(ValueError, match="multiple basis species"):
-        _ = basis_species(H_PLUS, H2_PLUS).get_basis_species("H")
+        _ = with_aqueous_species(H_PLUS, H2_PLUS).get_strict_basis_species("H")
+
+
+@pytest.mark.parametrize("element", ["C", "S", "Na"])
+def test_get_strict_basis_species_ignores_other_species(element: str) -> None:
+    """
+    Ensure that `get_strict_basis_species` ignores auxiliary basis and non-basis species containing the element.
+
+    @param element An element found only in auxiliary basis or non-basis species
+    """
+    assert MIXED.get_strict_basis_species(element) is None
+
+
+def test_basis_properties_partition_aqueous_species() -> None:
+    """Ensure that the strict, auxiliary and non-basis properties split the aqueous species, each in file order."""
+    assert MIXED.strict_basis_species == {"H2O": WATER, "H+": H_PLUS}
+    assert list(MIXED.strict_basis_species) == ["H2O", "H+"]
+    assert MIXED.auxiliary_basis_species == {"CO3--": CARBONATE, "HCO3-": BICARBONATE, "HS-": BISULFIDE}
+    assert list(MIXED.auxiliary_basis_species) == ["CO3--", "HCO3-", "HS-"]
+    assert MIXED.non_basis_species == {"NaCl(aq)": SALT}
+
+
+@pytest.mark.parametrize(
+    ("element", "expected"),
+    [
+        ("C", (CARBONATE, BICARBONATE)),
+        ("O", (CARBONATE, BICARBONATE)),
+        ("H", (BICARBONATE, BISULFIDE)),
+        ("S", (BISULFIDE,)),
+        ("Na", ()),
+        ("Xe", ()),
+    ],
+    ids=["C", "O", "H", "S", "non-basis-only", "absent"],
+)
+def test_get_auxiliary_basis_species(element: str, expected: tuple[AqueousSpecies, ...]) -> None:
+    """
+    Ensure that `get_auxiliary_basis_species` returns every auxiliary basis species containing an element, in order.
+
+    Unlike `get_strict_basis_species`, `H` and `O` get no special treatment.
+
+    @param element  The element
+    @param expected The expected auxiliary basis species
+    """
+    assert MIXED.get_auxiliary_basis_species(element) == expected
 
 
 def test_read_data1_reads_metadata(parsed: Data1) -> None:
@@ -195,21 +258,57 @@ def test_read_data1_reads_metadata(parsed: Data1) -> None:
     assert [piece.coeffs for piece in parsed.tp_curve.pieces] == [(1.0,), (1.0,)]
 
 
-def test_read_data1_reads_basis_species(parsed: Data1) -> None:
+def test_read_data1_reads_aqueous_species(parsed: Data1) -> None:
     """
-    Ensure that `read_data1` constructs the basis species.
+    Ensure that `read_data1` constructs the aqueous species, with their compositions, charges and basis roles.
 
     @param parsed The parsed data
     """
-    assert parsed.basis_species == {
-        "H+": BasisSpecies(name="H+", molar_mass=1.0, composition={"H": 2, "O": 1}, charge=1, volume=None),
-    }
+    h_plus = AqueousSpecies(name="H+", molar_mass=1.0, composition={"H": 2, "O": 1}, charge=1, basis=BasisType.STRICT)
+    assert parsed.aqueous_species == {"H+": h_plus}
+    assert parsed.strict_basis_species == {"H+": h_plus}
+    assert parsed.auxiliary_basis_species == parsed.non_basis_species == {}
+
+
+@pytest.mark.parametrize(
+    ("reaction_range", "num_basis_species", "basis_species_indices", "expected"),
+    [
+        ((1, 1), 1, [1], BasisType.STRICT),
+        ((2, 3), 1, [1], BasisType.AUXILIARY),
+        ((1, 1), 0, [1], None),
+        ((1, 1), 1, [0], None),
+    ],
+    ids=["strict", "auxiliary", "not-in-basis", "unmatched-basis-entry"],
+)
+def test_read_data1_classifies_basis_role(
+    payload: Data,
+    reaction_range: tuple[int, int],
+    num_basis_species: int,
+    basis_species_indices: list[int],
+    expected: BasisType | None,
+) -> None:
+    """
+    Ensure that `read_data1` marks a basis species as strict if its reaction is only the null species, else auxiliary.
+
+    A species is a basis species only if it is among the first `num_basis_species` entries of
+    `basis_species_indices`; an entry of 0, for a name that matched no species, is ignored. In the payload, the
+    first entry of `reaction_species_indices` is the null species, and the second and third make up a reaction.
+
+    @param payload               The payload returned by the mocked `read_raw_data1`
+    @param reaction_range        The 1-based start and end of the reaction of `H+` in `reaction_species_indices`
+    @param num_basis_species     The number of valid entries in `basis_species_indices`
+    @param basis_species_indices The 1-based species indices of the basis species
+    @param expected              The expected basis role of `H+`
+    """
+    payload.reaction_ranges[:, 0] = reaction_range
+    payload.num_basis_species = np.int32(num_basis_species)
+    payload.basis_species_indices = np.array(basis_species_indices, dtype=np.int32)
+    assert read_data1("fake.d1").aqueous_species["H+"].basis is expected
 
 
 @pytest.mark.parametrize(
     ("category", "expected"),
     [
-        ("aqueous_species", AqueousSpecies(name="H+", molar_mass=np.float64(1.0))),
         (
             "minerals",
             [
@@ -321,21 +420,21 @@ def test_read_data1_reads_only_basis_species(payload: Data) -> None:
         setattr(payload, f"first_{category}_index", np.int32(0))
     payload.last_solid_solution_index = np.int32(0)
     parsed = read_data1("fake.d1")
-    assert list(parsed.basis_species) == ["H+"]
-    assert parsed.basis_species["H+"].composition == {"H": 2, "O": 1}
+    assert list(parsed.strict_basis_species) == ["H+"]
+    assert parsed.aqueous_species["H+"].composition == {"H": 2, "O": 1}
     assert parsed.minerals == parsed.liquids == parsed.gases == {}
     assert parsed.solid_solutions == {}
 
 
-def test_read_data1_preserves_nonzero_basis_species_volume(payload: Data) -> None:
+def test_read_data1_preserves_nonzero_aqueous_species_volume(payload: Data) -> None:
     """
-    Ensure that `read_data1` preserves a nonzero basis-species volume.
+    Ensure that `read_data1` preserves a nonzero aqueous-species volume.
 
     @param payload The payload returned by the mocked `read_raw_data1`
     """
     volume = np.float64(1.5)
     payload.volumes = np.array([volume, *[0.0] * len(OTHER_NAMES)])
-    parsed_volume = read_data1("fake.d1").basis_species["H+"].volume
+    parsed_volume = read_data1("fake.d1").aqueous_species["H+"].volume
     assert parsed_volume == volume
     assert type(parsed_volume) is float
 
@@ -356,7 +455,7 @@ def test_read_data1_skips_null_element(
     expected: dict[str, int],
 ) -> None:
     """
-    Ensure that `read_data1` skips the null element (index 0) in a basis species' composition.
+    Ensure that `read_data1` skips the null element (index 0) in an aqueous species' composition.
 
     @param payload                     The payload returned by the mocked `read_raw_data1`
     @param composition_element_indices The element indices of the composition of `H+`
@@ -372,19 +471,7 @@ def test_read_data1_skips_null_element(
     )
     payload.composition_element_indices = np.array(composition_element_indices, dtype=np.int32)
     payload.composition_counts = np.array(composition_counts)
-    assert read_data1("fake.d1").basis_species["H+"].composition == expected
-
-
-def disable_species_ranges(payload: Data) -> None:
-    """
-    Set the start of the aqueous, mineral, liquid and gas ranges to zero so that only basis species are parsed.
-
-    @param payload The payload to modify
-    """
-    payload.first_aqueous_index = np.int32(0)
-    payload.first_mineral_index = np.int32(0)
-    payload.first_liquid_index = np.int32(0)
-    payload.first_gas_index = np.int32(0)
+    assert read_data1("fake.d1").aqueous_species["H+"].composition == expected
 
 
 @pytest.mark.parametrize(
@@ -451,19 +538,17 @@ def test_decode_rejects_unknown_activity_model(parsed: Data1) -> None:
 
 
 @pytest.mark.parametrize(
-    ("field", "index", "value", "basis_only"),
+    ("field", "index", "value"),
     [
-        ("element_names", 1, b"O\xe9", False),
-        ("species_names", 1, b"Calcit\xe9                 ", False),
-        ("species_names", 0, b"H\xc3\xa9+                    ", True),
-        ("species_names", 6, b"EM\xe9                     SOLID1", False),
-        ("species_names", 6, b"EM1                     SOLID\xe9", False),
+        ("element_names", 1, b"O\xe9"),
+        ("species_names", 1, b"Calcit\xe9                 "),
+        ("species_names", 0, b"H\xc3\xa9+                    "),
+        ("species_names", 6, b"EM\xe9                     SOLID1"),
+        ("species_names", 6, b"EM1                     SOLID\xe9"),
     ],
-    ids=["element-name", "species-name", "basis-species-name", "end-member-name", "solid-solution-name"],
+    ids=["element-name", "species-name", "aqueous-species-name", "end-member-name", "solid-solution-name"],
 )
-def test_read_data1_rejects_non_ascii_names(
-    payload: Data, field: str, index: int, value: bytes, *, basis_only: bool
-) -> None:
+def test_read_data1_rejects_non_ascii_names(payload: Data, field: str, index: int, value: bytes) -> None:
     """
     Ensure that `read_data1` raises a `Data1Error`, naming the file once, if a name is not ASCII.
 
@@ -471,11 +556,8 @@ def test_read_data1_rejects_non_ascii_names(
     @param field      The name of the payload field to modify
     @param index      The index of the entry to replace
     @param value      The replacement entry, containing a non-ASCII byte
-    @param basis_only Whether to disable all but the basis species, so that the basis-species loop reads the value
     """
     cast("Array1D[np.bytes_]", getattr(payload, field))[index] = value
-    if basis_only:
-        disable_species_ranges(payload)
     with pytest.raises(Data1Error, match=r"fake\.d1") as excinfo:
         _ = read_data1("fake.d1")
     assert str(excinfo.value).count("fake.d1") == 1
@@ -486,7 +568,7 @@ def test_read_data1_rejects_non_ascii_names(
     [
         ("species_molar_weights", 1, -1.0, "species 'Calcite' has negative molar mass"),
         ("species_molar_weights", 1, np.nan, "species 'Calcite' has non-finite molar mass"),
-        ("volumes", 0, np.nan, r"basis species 'H\+' has non-finite volume"),
+        ("volumes", 0, np.nan, r"aqueous species 'H\+' has non-finite volume"),
         ("species_molar_weights", 6, np.nan, "end member 'EM1' of solid solution 'SOLID1' has non-finite molar mass"),
         ("pressure_coefficients", (0, 1), 2.0, "polynomials 0 and 1 do not agree"),
     ],

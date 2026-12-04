@@ -12,6 +12,7 @@ built.
 from __future__ import annotations
 
 import math
+from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
 
@@ -97,9 +98,19 @@ class Species(Struct, frozen=True, kw_only=True, omit_defaults=True):
 SpeciesT = TypeVar("SpeciesT", bound=Species)
 
 
-class BasisSpecies(Species, frozen=True, kw_only=True, omit_defaults=True):
+class BasisType(str, Enum):
+    """The role of an aqueous species in the basis set."""
+
+    ## A strict basis species, which has no reaction on the data file
+    STRICT = "strict"
+    ## An auxiliary basis species, a basis species with a reaction in terms of
+    ## other basis species
+    AUXILIARY = "auxiliary"
+
+
+class AqueousSpecies(Species, frozen=True, kw_only=True, omit_defaults=True):
     """
-    A basis species, that is a species from which other species are formed.
+    An aqueous species, which may be a strict or auxiliary basis species.
 
     Its molar mass and volume may be numpy values, but are stored as Python
     `float`s, and its counts and charge are stored as Python `int`s. The
@@ -114,12 +125,15 @@ class BasisSpecies(Species, frozen=True, kw_only=True, omit_defaults=True):
     ## The (finite, non-negative) molar volume of the species, or `None` (the
     ## default) if unknown
     volume: float | None = None
+    ## The role of the species in the basis set, or `None` (the default) if it
+    ## is not a basis species
+    basis: BasisType | None = None
 
     def __post_init__(self) -> None:
         """
         Validate the fields, and convert them to Python `float`s and `int`s.
 
-        This runs when a basis species is constructed or decoded, after the
+        This runs when an aqueous species is constructed or decoded, after the
         validation of `Species`.
 
         @private
@@ -138,18 +152,18 @@ class BasisSpecies(Species, frozen=True, kw_only=True, omit_defaults=True):
 
         for name, count in self.composition.items():
             if count < 0:
-                msg = f"component {name!r} of basis species {self.name!r} has negative count"
+                msg = f"component {name!r} of aqueous species {self.name!r} has negative count"
                 raise ValueError(msg)
 
         if self.volume is not None:
             volume = float(self.volume)
 
             if not math.isfinite(volume):
-                msg = f"basis species {self.name!r} has non-finite volume"
+                msg = f"aqueous species {self.name!r} has non-finite volume"
                 raise ValueError(msg)
 
             if volume < 0:
-                msg = f"basis species {self.name!r} has negative volume"
+                msg = f"aqueous species {self.name!r} has negative volume"
                 raise ValueError(msg)
 
             force_setattr(self, "volume", volume)
@@ -158,10 +172,6 @@ class BasisSpecies(Species, frozen=True, kw_only=True, omit_defaults=True):
         force_setattr(self, "composition", {name: int(count) for name, count in self.composition.items()})
         # pyrefly: ignore[unnecessary-type-conversion]
         force_setattr(self, "charge", int(self.charge))
-
-
-class AqueousSpecies(Species, frozen=True, kw_only=True, omit_defaults=True):
-    """An aqueous species."""
 
 
 class Mineral(Species, frozen=True, kw_only=True, omit_defaults=True):
@@ -317,19 +327,71 @@ def _make_elements(data: Data, filename: Path) -> tuple[dict[str, float], list[s
     return elements, element_names
 
 
-def _make_basis_species(data: Data, element_names: list[str], filename: Path) -> dict[str, BasisSpecies]:
+def _composition(data: Data, element_names: list[str], species_index: int) -> dict[str, int]:
     """
-    Construct the basis species of a data1 file.
+    Construct the elemental composition of a species.
 
-    The basis species are the leading species whose corresponding entry of
-    `reaction_coefficients` is zero. The name of each is the first 24
-    characters of its entry. Its composition is read from
-    `composition_ranges`, `composition_element_indices` and
-    `composition_counts`, with the counts converted to integers. Entries for
-    the null element (index 0), which EQ3/6 assigns to species composed of no
-    elements (such as `e-`), are skipped, leaving such a species with an empty
-    composition. A zero volume is treated as unknown (`None`). If a name
-    repeats, only the last such species is kept, in the position of the first.
+    The composition is read from `composition_ranges`,
+    `composition_element_indices` and `composition_counts`, with the counts
+    converted to integers. Entries for the null element (index 0), which EQ3/6
+    assigns to species composed of no elements (such as `e-`), are skipped,
+    leaving such a species with an empty composition.
+
+    @private
+
+    @param data          The contents of the data1 file, as read by
+                         `read_raw_data1`
+    @param element_names The element names, in the order in which they appear
+                         in the file (see `_make_elements`)
+    @param species_index The 0-based index of the species
+
+    @return The composition, mapping element names to counts
+    """
+    a = int(data.composition_ranges[0, species_index])
+    b = int(data.composition_ranges[1, species_index])
+    indices = data.composition_element_indices[a - 1 : b]
+    counts = data.composition_counts[a - 1 : b]
+    return {element_names[k - 1]: int(n) for j, n in zip(indices, counts, strict=True) if (k := int(j)) != 0}
+
+
+def _basis_type(data: Data, species_index: int, basis_indices: set[int]) -> BasisType | None:
+    """
+    Determine whether a species is a strict or auxiliary basis species.
+
+    A strict basis species has no reaction on the data file, so EQ3/6 gives it
+    a reaction of only the null species (species index 0). Any other basis
+    species is an auxiliary basis species.
+
+    @private
+
+    @param data          The contents of the data1 file, as read by
+                         `read_raw_data1`
+    @param species_index The 0-based index of the species
+    @param basis_indices The 0-based indices of the basis species
+
+    @return `BasisType.STRICT` or `BasisType.AUXILIARY` for a basis species,
+            and `None` otherwise
+    """
+    if species_index not in basis_indices:
+        return None
+
+    a = int(data.reaction_ranges[0, species_index])
+    b = int(data.reaction_ranges[1, species_index])
+    if a == b and int(data.reaction_species_indices[a - 1]) == 0:
+        return BasisType.STRICT
+    return BasisType.AUXILIARY
+
+
+def _make_aqueous_species(data: Data, element_names: list[str], filename: Path) -> dict[str, AqueousSpecies]:
+    """
+    Construct the aqueous species of a data1 file.
+
+    The aqueous species are those in the aqueous index range. The name of each
+    is the first 24 characters of its entry, and its composition is read with
+    `_composition`. A zero volume is treated as unknown (`None`). The basis
+    species, strict and auxiliary, are those in `basis_species_indices`, and
+    each is marked with its role (see `_basis_type`). If a name repeats, only
+    the last such species is kept, in the position of the first.
 
     @private
 
@@ -339,39 +401,35 @@ def _make_basis_species(data: Data, element_names: list[str], filename: Path) ->
                          in the file (see `_make_elements`)
     @param filename      The path to the data1 file, used in error messages
 
-    @return The basis species, keyed by name in file order
+    @return The aqueous species, keyed by name in file order; empty if either
+            end of the aqueous index range is non-positive
 
     @throws eq36.lib.Data1Error if a name is not ASCII
-    @throws ValueError if `BasisSpecies` rejects a species
+    @throws ValueError if `AqueousSpecies` rejects a species
     """
-    basis_species: dict[str, BasisSpecies] = {}
-    for i, (raw_name, charge, volume) in enumerate(zip(data.species_names, data.charges, data.volumes, strict=True)):
-        if data.reaction_coefficients[i] != 0:
-            break
+    aqueous_species: dict[str, AqueousSpecies] = {}
+    start, stop = int(data.first_aqueous_index), int(data.last_aqueous_index)
+    if start <= 0 or stop <= 0:
+        return aqueous_species
 
-        name = _ascii_decode(raw_name[:24], filename)
+    count = int(data.num_basis_species)
+    basis_indices = {int(ns) - 1 for ns in data.basis_species_indices[:count] if ns > 0}
 
-        a = int(data.composition_ranges[0, i])
-        b = int(data.composition_ranges[1, i])
+    for i in range(start - 1, stop):
+        name = _ascii_decode(data.species_names[i][:24], filename)
 
-        indices = data.composition_element_indices[a - 1 : b]
-        counts = data.composition_counts[a - 1 : b]
+        volume = data.volumes[i]
 
-        composition = {
-            element_names[jdx - 1]: int(count)
-            for idx, count in zip(indices, counts, strict=True)
-            if (jdx := int(idx)) != 0
-        }
-
-        basis_species[name] = BasisSpecies(
+        aqueous_species[name] = AqueousSpecies(
             name=name,
-            molar_mass=data.species_molar_weights[i],
-            composition=composition,
-            charge=int(charge),
+            molar_mass=float(data.species_molar_weights[i]),
+            composition=_composition(data, element_names, i),
+            charge=int(data.charges[i]),
             volume=None if volume == 0.0 else volume,
+            basis=_basis_type(data, i, basis_indices),
         )
 
-    return basis_species
+    return aqueous_species
 
 
 def _make_species(
@@ -410,24 +468,6 @@ def _make_species(
         name = _ascii_decode(data.species_names[idx][:24], filename)
         result[name] = factory(name=name, molar_mass=weight)
     return result
-
-
-def _make_aqueous_species(data: Data, filename: Path) -> dict[str, AqueousSpecies]:
-    """
-    Construct the aqueous species of a data1 file (see `_make_species`).
-
-    @private
-
-    @param data     The contents of the data1 file, as read by `read_raw_data1`
-    @param filename The path to the data1 file, used in error messages
-
-    @return The aqueous species, keyed by name in file order; empty if either
-            end of the aqueous index range is non-positive
-
-    @throws eq36.lib.Data1Error if a name is not ASCII
-    @throws ValueError if `AqueousSpecies` rejects a species
-    """
-    return _make_species(data, data.first_aqueous_index, data.last_aqueous_index, AqueousSpecies, filename)
 
 
 def _make_mineral_species(data: Data, filename: Path) -> dict[str, Mineral]:
@@ -534,9 +574,8 @@ class Data1(Struct, frozen=True, kw_only=True, omit_defaults=True):
     activity_model: str
     ## The chemical elements, mapping element names to atomic weights
     elements: dict[str, float]
-    ## The (strict) basis species, keyed by name
-    basis_species: dict[str, BasisSpecies]
-    ## The aqueous species, including the basis species, keyed by name
+    ## The aqueous species, including the strict and auxiliary basis species,
+    ## keyed by name
     aqueous_species: dict[str, AqueousSpecies]
     ## The pure minerals, keyed by name
     minerals: dict[str, Mineral]
@@ -566,26 +605,56 @@ class Data1(Struct, frozen=True, kw_only=True, omit_defaults=True):
             msg = f'activity model is {self.activity_model!r}; expected "SEDH" or "Pitzer"'
             raise ValueError(msg)
 
-    def get_basis_species(self, element: str) -> BasisSpecies | None:
+    @property
+    def strict_basis_species(self) -> dict[str, AqueousSpecies]:
         """
-        Get the basis species whose composition includes an element.
+        Get the strict basis species.
 
-        `H` and `O` appear in many basis species (such as `H2O`), so for these
-        elements only basis species consisting solely of the element (such as
-        `H+` and `O2(g)`) are considered.
+        @return The aqueous species that are strict basis species, keyed by
+                name in file order
+        """
+        return {name: species for name, species in self.aqueous_species.items() if species.basis is BasisType.STRICT}
+
+    @property
+    def auxiliary_basis_species(self) -> dict[str, AqueousSpecies]:
+        """
+        Get the auxiliary basis species.
+
+        @return The aqueous species that are auxiliary basis species, keyed by
+                name in file order
+        """
+        return {name: species for name, species in self.aqueous_species.items() if species.basis is BasisType.AUXILIARY}
+
+    @property
+    def non_basis_species(self) -> dict[str, AqueousSpecies]:
+        """
+        Get the aqueous species that are not basis species.
+
+        @return The aqueous species that are neither strict nor auxiliary basis
+                species, keyed by name in file order
+        """
+        return {name: species for name, species in self.aqueous_species.items() if species.basis is None}
+
+    def get_strict_basis_species(self, element: str) -> AqueousSpecies | None:
+        """
+        Get the strict basis species whose composition includes an element.
+
+        `H` and `O` appear in many strict basis species (such as `H2O`), so for
+        these elements only strict basis species consisting solely of the
+        element (such as `H+` and `O2(g)`) are considered.
 
         @param element The name of the element
 
-        @return The basis species containing `element`, or `None` if there is
-                none; for `H` and `O`, `None` if no basis species consists
-                solely of `element`
+        @return The strict basis species containing `element`, or `None` if
+                there is none; for `H` and `O`, `None` if no strict basis
+                species consists solely of `element`
 
-        @throws ValueError if more than one basis species contains `element`
-                (for `H` and `O`, consists solely of `element`)
+        @throws ValueError if more than one strict basis species contains
+                `element` (for `H` and `O`, consists solely of `element`)
         """
         basis_species = [
             species
-            for species in self.basis_species.values()
+            for species in self.strict_basis_species.values()
             if element in species.composition and (element not in {"H", "O"} or len(species.composition) == 1)
         ]
 
@@ -593,7 +662,21 @@ class Data1(Struct, frozen=True, kw_only=True, omit_defaults=True):
             msg = f"data1 file contains multiple basis species for element {element}"
             raise ValueError(msg)
 
-        return None if not basis_species else basis_species[0]
+        return basis_species[0] if basis_species else None
+
+    def get_auxiliary_basis_species(self, element: str) -> tuple[AqueousSpecies, ...]:
+        """
+        Get the auxiliary basis species whose composition includes an element.
+
+        Unlike `get_strict_basis_species`, every auxiliary basis species
+        containing the element is returned, including for `H` and `O`.
+
+        @param element The name of the element
+
+        @return The auxiliary basis species containing `element`, in file
+                order; empty if there are none
+        """
+        return tuple(species for species in self.auxiliary_basis_species.values() if element in species.composition)
 
     def molar_mass(
         self,
@@ -717,11 +800,11 @@ def read_data1(filename: str | Path) -> Data1:
         )
         tp_curve = PiecewisePolynomial(pieces=pieces)
         elements, element_names = _make_elements(data, filename)
+        aqueous_species = _make_aqueous_species(data, element_names, filename)
         return Data1(
             activity_model=_ascii_decode(data.activity_model, filename),
             elements=elements,
-            basis_species=_make_basis_species(data, element_names, filename),
-            aqueous_species=_make_aqueous_species(data, filename),
+            aqueous_species=aqueous_species,
             minerals=_make_mineral_species(data, filename),
             liquids=_make_liquid_species(data, filename),
             gases=_make_gas_species(data, filename),
@@ -737,7 +820,7 @@ def read_data1(filename: str | Path) -> Data1:
 
 __all__ = [
     "AqueousSpecies",
-    "BasisSpecies",
+    "BasisType",
     "Data1",
     "Data1Error",
     "Gas",

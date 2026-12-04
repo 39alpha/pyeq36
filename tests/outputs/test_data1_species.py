@@ -10,7 +10,7 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from eq36.outputs.data1 import AqueousSpecies, BasisSpecies, Gas, Liquid, Mineral, SolidSolution, Species
+from eq36.outputs.data1 import AqueousSpecies, BasisType, Gas, Liquid, Mineral, SolidSolution, Species
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -22,7 +22,7 @@ FORMATS = [
 ]
 
 ## The species types that add no fields to `Species`
-SIMPLE_SPECIES = [AqueousSpecies, Mineral, Liquid, Gas]
+SIMPLE_SPECIES = [Mineral, Liquid, Gas]
 
 
 @pytest.mark.parametrize(
@@ -38,14 +38,14 @@ SIMPLE_SPECIES = [AqueousSpecies, Mineral, Liquid, Gas]
 )
 def test_species_rejects_invalid_arguments(name: str, molar_mass: float, match: str) -> None:
     """
-    Ensure that `Species` (via `AqueousSpecies`) raises a `ValueError` for invalid arguments.
+    Ensure that `Species` (via `Mineral`) raises a `ValueError` for invalid arguments.
 
     @param name       The name of the species
     @param molar_mass The molar mass of the species
     @param match      A pattern matching the expected error message
     """
     with pytest.raises(ValueError, match=match):
-        _ = AqueousSpecies(name=name, molar_mass=np.float64(molar_mass))
+        _ = Mineral(name=name, molar_mass=np.float64(molar_mass))
 
 
 @pytest.mark.parametrize(
@@ -53,27 +53,27 @@ def test_species_rejects_invalid_arguments(name: str, molar_mass: float, match: 
     [("", 1.0, "empty name"), ("H+", -1.0, "negative molar mass"), ("H+", np.nan, "non-finite molar mass")],
     ids=["empty-name", "negative-molar-mass", "nan-molar-mass"],
 )
-def test_basis_species_validates_species_fields(name: str, molar_mass: float, match: str) -> None:
+def test_aqueous_species_validates_species_fields(name: str, molar_mass: float, match: str) -> None:
     """
-    Ensure that `BasisSpecies` also validates the fields it inherits from `Species`.
+    Ensure that `AqueousSpecies` also validates the fields it inherits from `Species`.
 
     @param name       The name of the species
     @param molar_mass The molar mass of the species
     @param match      A pattern matching the expected error message
     """
     with pytest.raises(ValueError, match=match):
-        _ = BasisSpecies(name=name, molar_mass=molar_mass, composition={"H": 1}, charge=1, volume=None)
+        _ = AqueousSpecies(name=name, molar_mass=molar_mass, composition={"H": 1}, charge=1, volume=None)
 
 
 @pytest.mark.parametrize(
     ("composition", "volume", "match"),
     [
-        ({"H": -1}, None, "negative count"),
-        ({"H": 1}, np.float64(-1.0), "negative volume"),
-        ({"H": 1}, np.float64(np.nan), "non-finite volume"),
-        ({"H": 1}, np.float64(np.inf), "non-finite volume"),
-        ({}, np.float64(-1.0), "negative volume"),
-        ({}, np.float64(np.nan), "non-finite volume"),
+        ({"H": -1}, None, r"^component 'H' of aqueous species 'H\+' has negative count$"),
+        ({"H": 1}, np.float64(-1.0), r"^aqueous species 'H\+' has negative volume$"),
+        ({"H": 1}, np.float64(np.nan), r"^aqueous species 'H\+' has non-finite volume$"),
+        ({"H": 1}, np.float64(np.inf), r"^aqueous species 'H\+' has non-finite volume$"),
+        ({}, np.float64(-1.0), r"^aqueous species 'H\+' has negative volume$"),
+        ({}, np.float64(np.nan), r"^aqueous species 'H\+' has non-finite volume$"),
     ],
     ids=[
         "negative-count",
@@ -84,20 +84,20 @@ def test_basis_species_validates_species_fields(name: str, molar_mass: float, ma
         "empty-composition-nan-volume",
     ],
 )
-def test_basis_species_rejects_invalid_arguments(
+def test_aqueous_species_rejects_invalid_arguments(
     composition: dict[str, int],
     volume: np.float64 | None,
     match: str,
 ) -> None:
     """
-    Ensure that `BasisSpecies` raises a `ValueError` for invalid arguments.
+    Ensure that `AqueousSpecies` raises a `ValueError` for invalid arguments.
 
     @param composition The elemental composition of the species
     @param volume      The molar volume of the species
     @param match       A pattern matching the expected error message
     """
     with pytest.raises(ValueError, match=match):
-        _ = BasisSpecies(name="H+", molar_mass=np.float64(1.0), composition=composition, charge=1, volume=volume)
+        _ = AqueousSpecies(name="H+", molar_mass=np.float64(1.0), composition=composition, charge=1, volume=volume)
 
 
 @pytest.mark.parametrize(
@@ -141,14 +141,14 @@ def test_species_converts_numpy_molar_mass(cls: type[Species], ftype: type[np.fl
 @pytest.mark.parametrize(
     "volume", [np.float64(1.5), np.float32(1.5), 1.5, None], ids=["float64", "float32", "float", "none"]
 )
-def test_basis_species_converts_numpy_values(volume: float | np.floating | None) -> None:
+def test_aqueous_species_converts_numpy_values(volume: float | np.floating | None) -> None:
     """
-    Ensure that the numpy molar mass and volume of a basis species are stored as Python `float`s, and `None` as `None`.
+    Ensure that the numpy molar mass and volume of an aqueous species are stored as `float`s, and `None` as `None`.
 
     @param volume The molar volume of the species, or `None`
     """
     # pyrefly: ignore[bad-argument-type]
-    species = BasisSpecies(name="H+", molar_mass=np.float32(1.0), composition={"H": 1}, charge=1, volume=volume)
+    species = AqueousSpecies(name="H+", molar_mass=np.float32(1.0), composition={"H": 1}, charge=1, volume=volume)
     assert type(species.molar_mass) is float
     if volume is None:
         assert species.volume is None
@@ -168,17 +168,28 @@ def test_solid_solution_converts_numpy_end_member_masses() -> None:
 
 ## One instance of each species and solid-solution type
 INSTANCES = [
-    pytest.param(AqueousSpecies(name="Na+", molar_mass=22.99), id="aqueous"),
     pytest.param(Mineral(name="Halite", molar_mass=58.44), id="mineral"),
     pytest.param(Liquid(name="H2O(l)", molar_mass=18.015), id="liquid"),
     pytest.param(Gas(name="CO2(g)", molar_mass=44.01), id="gas"),
     pytest.param(
-        BasisSpecies(name="HCO3-", molar_mass=61.02, composition={"C": 1, "H": 1, "O": 3}, charge=-1, volume=None),
-        id="basis",
+        AqueousSpecies(name="NaCl(aq)", molar_mass=58.44, composition={"Cl": 1, "Na": 1}, charge=0),
+        id="aqueous-non-basis",
     ),
     pytest.param(
-        BasisSpecies(name="H+", molar_mass=1.008, composition={"H": 1}, charge=1, volume=0.0),
-        id="basis-with-volume",
+        AqueousSpecies(
+            name="HCO3-", molar_mass=61.02, composition={"C": 1, "H": 1, "O": 3}, charge=-1, basis=BasisType.STRICT
+        ),
+        id="aqueous-strict-basis",
+    ),
+    pytest.param(
+        AqueousSpecies(
+            name="CO3--", molar_mass=60.01, composition={"C": 1, "O": 3}, charge=-2, basis=BasisType.AUXILIARY
+        ),
+        id="aqueous-auxiliary-basis",
+    ),
+    pytest.param(
+        AqueousSpecies(name="H+", molar_mass=1.008, composition={"H": 1}, charge=1, volume=0.0),
+        id="aqueous-with-volume",
     ),
     pytest.param(SolidSolution(name="SS", end_members={"A": 40.0, "B": 60.0}), id="solid-solution"),
 ]
@@ -218,17 +229,40 @@ def test_round_trip(fmt: ModuleType, instance: Species | SolidSolution) -> None:
 
 
 @pytest.mark.parametrize(
+    ("basis", "encoded"),
+    [(None, None), (BasisType.STRICT, "strict"), (BasisType.AUXILIARY, "auxiliary")],
+    ids=["non-basis", "strict", "auxiliary"],
+)
+def test_aqueous_species_encodes_basis(basis: BasisType | None, encoded: str | None) -> None:
+    """
+    Ensure that the basis role of an aqueous species encodes as its string value, and is omitted if it is `None`.
+
+    @param basis   The basis role of the species
+    @param encoded The expected encoded value, or `None` if the field should be omitted
+    """
+    species = AqueousSpecies(name="X", molar_mass=1.0, composition={}, charge=0, basis=basis)
+    fields = msgspec.to_builtins(species)
+    assert fields.get("basis") == encoded
+    assert ("basis" in fields) is (encoded is not None)
+
+
+@pytest.mark.parametrize(
     ("cls", "data", "match"),
     [
         (Mineral, {"name": "X", "molar_mass": -1.0}, "negative molar mass"),
         (
-            BasisSpecies,
+            AqueousSpecies,
             {"name": "H+", "molar_mass": 1.0, "composition": {"H": -1}, "charge": 1, "volume": None},
-            "negative count",
+            r"component 'H' of aqueous species 'H\+' has negative count",
+        ),
+        (
+            AqueousSpecies,
+            {"name": "H+", "molar_mass": 1.0, "composition": {"H": 1}, "charge": 1, "basis": "primary"},
+            "Invalid enum value 'primary'",
         ),
         (SolidSolution, {"name": "SS", "end_members": {}}, "no end members"),
     ],
-    ids=["species", "basis-species", "solid-solution"],
+    ids=["species", "aqueous-species", "unknown-basis-type", "solid-solution"],
 )
 def test_decode_validates(cls: type[Species | SolidSolution], data: dict[str, object], match: str) -> None:
     """

@@ -18,7 +18,16 @@ import pytest
 from eq36 import eqpt
 from eq36.lib import Data1Error
 from eq36.outputs.data1 import Data1, read_data1
-from tests.eqpt_reference import D1F, DATA_DIR, ENCODING, REL_10SF, TOL_3DP, TOL_4DP, TOL_5DP
+from tests.eqpt_reference import (
+    D1F,
+    DATA_DIR,
+    ENCODING,
+    REL_10SF,
+    TOL_3DP,
+    TOL_4DP,
+    TOL_5DP,
+    read_d0_auxiliary_basis_species,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -129,30 +138,59 @@ def test_reads_gases(parsed: Data1, d1f: D1F) -> None:
     assert molar_masses(parsed.gases) == pytest.approx(expected, abs=TOL_3DP)
 
 
-def test_reads_basis_species(parsed: Data1, d1f: D1F) -> None:
+def test_reads_aqueous_compositions_and_charges(parsed: Data1, d1f: D1F) -> None:
     """
-    Ensure that the strict basis species (those without a reaction) are read with their compositions and charges.
+    Ensure that every aqueous species is read with its composition and charge.
 
     @param parsed The parsed data
     @param d1f    The reference values
     """
-    basis = [s for s in d1f.aqueous if s.reaction_size == 0]
-    assert {name: (s.composition, s.charge) for name, s in parsed.basis_species.items()} == {
-        s.name: ({element: int(count) for element, count in s.composition.items()}, int(s.charge)) for s in basis
+    assert {name: (s.composition, s.charge) for name, s in parsed.aqueous_species.items()} == {
+        s.name: ({element: int(count) for element, count in s.composition.items()}, int(s.charge)) for s in d1f.aqueous
     }
-    assert molar_masses(parsed.basis_species) == pytest.approx({s.name: s.molar_mass for s in basis}, abs=TOL_3DP)
+
+
+def test_reads_strict_basis_species(parsed: Data1, d1f: D1F) -> None:
+    """
+    Ensure that the strict basis species are exactly those without a reaction, in file order.
+
+    @param parsed The parsed data
+    @param d1f    The reference values
+    """
+    assert list(parsed.strict_basis_species) == [s.name for s in d1f.aqueous if s.reaction_size == 0]
+
+
+def test_reads_auxiliary_basis_species(parsed: Data1, database: str) -> None:
+    """
+    Ensure that the auxiliary basis species are those of the data0 file's `auxiliary basis species` block, in order.
+
+    @param parsed   The parsed data
+    @param database The name of the database
+    """
+    assert list(parsed.auxiliary_basis_species) == read_d0_auxiliary_basis_species(DATA_DIR / f"{database}.d0")
+
+
+def test_basis_roles_partition_aqueous_species(parsed: Data1) -> None:
+    """
+    Ensure that every aqueous species is exactly one of a strict basis, auxiliary basis or non-basis species.
+
+    @param parsed The parsed data
+    """
+    roles = [parsed.strict_basis_species, parsed.auxiliary_basis_species, parsed.non_basis_species]
+    assert sum(len(r) for r in roles) == len(parsed.aqueous_species)
+    assert set().union(*roles) == set(parsed.aqueous_species)
 
 
 @pytest.mark.parametrize(("element", "expected"), [("H", "H+"), ("O", "O2(g)")])
-def test_get_basis_species_of_shared_element(parsed: Data1, element: str, expected: str) -> None:
+def test_get_strict_basis_species_of_shared_element(parsed: Data1, element: str, expected: str) -> None:
     """
-    Ensure that the basis species of an element shared by many basis species is the one consisting only of it.
+    Ensure that the strict basis species of an element shared by many is the one consisting only of it.
 
     @param parsed   The parsed data
     @param element  The element, which occurs in many basis species
     @param expected The name of the basis species consisting only of `element`
     """
-    species = parsed.get_basis_species(element)
+    species = parsed.get_strict_basis_species(element)
     assert species is not None
     assert species.name == expected
 
