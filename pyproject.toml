@@ -89,7 +89,9 @@ path="hatch_build.py"
 [tool.hatch.build.targets.sdist]
 exclude = [
   "/build",
+  "/tests",
   "/eq36/build",
+  "/eq36/test",
 ]
 
 [dependency-groups]
