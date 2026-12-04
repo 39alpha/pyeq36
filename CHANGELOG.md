@@ -15,9 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on a domain, and a continuous piecewise polynomial built from them.
 - **`parse_eq3` and `parse_eq6`** in the new `eq36.outputs` package, to parse
   EQ3 and EQ6 output files into an `Output` of `Eq3Step`s or `Eq6Step`s.
-- **`eq36.inputs`** package, with models of EQ3NR and EQ6 input files
-  (`Eq3Input` and `Eq6Input`) and `dumps_eq3`, `dump_eq3`, `dumps_eq6` and
-  `dump_eq6` to write them in menu format.
+- **`eq36.inputs`** package, with `dumps_eq3`, `dump_eq3`, `dumps_eq6` and
+  `dump_eq6` to write EQ3NR and EQ6 input files in menu format, modeled by
+  `Eq3Input` in `eq36.inputs.eq3` and `Eq6Input` in `eq36.inputs.eq6`.
 - **`RawBottomHalf`** in the new `eq36.outputs.pickup`, whose `from_pickup`
   reads the EQ6 bottom halves from an EQ3NR PICKUP file.
 - **`InputFormat`** in the new `eq36.format`, the menu or compact format of an
@@ -36,6 +36,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   only whole-number counts.
 - **`reaction_ranges`, `reaction_species_indices`, `basis_species_indices` and
   `num_basis_species`** on `eq36.lib.Data`.
+- **`EqptError`, `Eq3Error`, `Eq6Error` and `Eq36TimeoutError`**, subclasses
+  of `Eq36Error`; `Eq36TimeoutError` records the `cmd` and its `timeout`.
+- **`error_check`** parameter of `eq3nr` and `eq6`, as for `eqpt`.
+- **`ParserError`** in `eq36.outputs`, raised with the file and line number
+  when an output file cannot be parsed.
+- **`Data1Error`** in `eq36.lib`, raised when a data1 file is invalid.
+- **Guides** to running the binaries, writing input files and reading output
+  files, in `docs/`.
 
 ### Changed
 
@@ -67,6 +75,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`Species` and `SolidSolution`** reject non-finite molar masses.
 - **`SolidSolution.molar_mass`** raises `ValueError`, rather than `KeyError`, if
   the mole fractions name an unknown end member or omit one.
+- **`eqpt`, `eq3nr` and `eq6`** raise `EqptError`, `Eq3Error` or `Eq6Error`,
+  or `Eq36TimeoutError` on timeout, rather than `Eq36Error`.
+- **`eqpt`, `eq3nr`, `eq6` and their shims** exit with a message on `stderr`,
+  rather than raising an exception, if the binary cannot be run.
+- **`eq36.paths`** functions raise `FileNotFoundError` or `NotADirectoryError`
+  rather than `RuntimeError`.
+- **`eq36.lib`** raises `ImportError`, rather than `RuntimeError`, on import if
+  the library cannot be found or loaded.
+- **`read_raw_data1`** raises `FileNotFoundError`, `OSError` or `Data1Error`
+  rather than `RuntimeError`.
+- **CI** runs the tests in parallel on fewer macOS Python versions, cancels
+  superseded pull request runs and no longer runs a separate install job.
+- **`just check`** passes extra arguments on to `just coverage`.
 
 ### Removed
 
@@ -84,6 +105,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Non-ASCII filenames in `Eq36Error` messages** are decoded correctly on
   Windows, rather than shown as `�`.
+- **`eqpt`, `eq3nr` and `eq6`** kill the binary if interrupted, rather than
+  leaving it running.
+- **Source distributions** exclude local build directories.
 
 ## [v0.2.0]
 
