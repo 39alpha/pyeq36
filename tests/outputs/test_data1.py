@@ -7,6 +7,7 @@ than a data1 file by replacing `eq36.outputs.data1.read_raw_data1`.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, cast
 
 import msgspec
@@ -91,7 +92,6 @@ def payload(mocker: MockerFixture) -> Data:
         species_molar_weights=np.array([1.0, *OTHER_WEIGHTS]),
         reaction_coefficients=np.array([0.0, *[1.0] * len(OTHER_NAMES)]),
         charges=np.array([1.0, *[0.0] * len(OTHER_NAMES)]),
-        volumes=np.zeros(1 + len(OTHER_NAMES)),
         composition_ranges=np.array([[1, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0, 0]], dtype=np.int32),
         composition_element_indices=np.array([1, 2], dtype=np.int32),
         composition_counts=np.array([2.0, 1.0]),
@@ -312,13 +312,13 @@ def test_read_data1_classifies_basis_role(
         (
             "minerals",
             [
-                Mineral(name="Calcite", molar_mass=np.float64(100.09)),
-                Mineral(name="EM1", molar_mass=np.float64(50.0)),
-                Mineral(name="EM2", molar_mass=np.float64(70.0)),
+                Mineral(name="Calcite", molar_mass=np.float64(100.09), composition={}),
+                Mineral(name="EM1", molar_mass=np.float64(50.0), composition={}),
+                Mineral(name="EM2", molar_mass=np.float64(70.0), composition={}),
             ],
         ),
-        ("liquids", Liquid(name="H2O(l)", molar_mass=np.float64(18.0))),
-        ("gases", Gas(name="CO2(g)", molar_mass=np.float64(44.01))),
+        ("liquids", Liquid(name="H2O(l)", molar_mass=np.float64(18.0), composition={})),
+        ("gases", Gas(name="CO2(g)", molar_mass=np.float64(44.01), composition={})),
     ],
 )
 def test_read_data1_reads_species(parsed: Data1, category: str, expected: Species | list[Species]) -> None:
@@ -393,7 +393,6 @@ def test_read_data1_returns_no_solid_solutions_for_zero_range(payload: Data) -> 
     payload.species_molar_weights = payload.species_molar_weights[:num_species]
     payload.reaction_coefficients = payload.reaction_coefficients[:num_species]
     payload.charges = payload.charges[:num_species]
-    payload.volumes = payload.volumes[:num_species]
     payload.first_gas_index = np.int32(0)
     payload.last_gas_index = payload.last_liquid_index
     payload.first_solid_solution_index = np.int32(0)
@@ -414,7 +413,6 @@ def test_read_data1_reads_only_basis_species(payload: Data) -> None:
     payload.species_molar_weights = payload.species_molar_weights[:1]
     payload.reaction_coefficients = payload.reaction_coefficients[:1]
     payload.charges = payload.charges[:1]
-    payload.volumes = payload.volumes[:1]
     payload.composition_ranges = payload.composition_ranges[:, :1]
     for category in ("mineral", "liquid", "gas", "solid_solution"):
         setattr(payload, f"first_{category}_index", np.int32(0))
@@ -426,17 +424,70 @@ def test_read_data1_reads_only_basis_species(payload: Data) -> None:
     assert parsed.solid_solutions == {}
 
 
-def test_read_data1_preserves_nonzero_aqueous_species_volume(payload: Data) -> None:
+def give_composition(payload: Data, index: int, counts: list[float]) -> None:
     """
-    Ensure that `read_data1` preserves a nonzero aqueous-species volume.
+    Give a species of the payload a composition of `H` and `O`, appended to the composition arrays.
+
+    @param payload The payload to modify
+    @param index   The 0-based index of the species
+    @param counts  The counts of `H` and `O`
+    """
+    start = len(payload.composition_counts) + 1
+    payload.composition_element_indices = np.array([*payload.composition_element_indices, 1, 2], dtype=np.int32)
+    payload.composition_counts = np.array([*payload.composition_counts, *counts])
+    payload.composition_ranges[:, index] = [start, start + 1]
+
+
+def test_read_data1_keeps_fractional_mineral_counts(payload: Data) -> None:
+    """
+    Ensure that `read_data1` keeps a mineral's fractional counts, as Python `float`s.
 
     @param payload The payload returned by the mocked `read_raw_data1`
     """
-    volume = np.float64(1.5)
-    payload.volumes = np.array([volume, *[0.0] * len(OTHER_NAMES)])
-    parsed_volume = read_data1("fake.d1").aqueous_species["H+"].volume
-    assert parsed_volume == volume
-    assert type(parsed_volume) is float
+    give_composition(payload, 1, [0.5, 1.5])
+    composition = read_data1("fake.d1").minerals["Calcite"].composition
+    assert composition == {"H": 0.5, "O": 1.5}
+    assert all(type(count) is float for count in composition.values())
+
+
+@pytest.mark.parametrize(
+    ("index", "category", "name"),
+    [(4, "liquids", "H2O(l)"), (5, "gases", "CO2(g)")],
+    ids=["liquid", "gas"],
+)
+def test_read_data1_reads_integral_counts_as_int(payload: Data, index: int, category: str, name: str) -> None:
+    """
+    Ensure that `read_data1` stores the whole-number counts of a liquid or gas as Python `int`s.
+
+    @param payload  The payload returned by the mocked `read_raw_data1`
+    @param index    The 0-based index of the species
+    @param category The name of the attribute holding the species' category
+    @param name     The name of the species
+    """
+    give_composition(payload, index, [2.0, 1.0])
+    composition = getattr(read_data1("fake.d1"), category)[name].composition
+    assert composition == {"H": 2, "O": 1}
+    assert all(type(count) is int for count in composition.values())
+
+
+@pytest.mark.parametrize(
+    ("index", "name"),
+    [(0, "H+"), (4, "H2O(l)"), (5, "CO2(g)")],
+    ids=["aqueous", "liquid", "gas"],
+)
+def test_read_data1_rejects_fractional_integral_counts(payload: Data, index: int, name: str) -> None:
+    """
+    Ensure that `read_data1` raises a `Data1Error`, naming the file, for a fractional count of an integral species.
+
+    @param payload The payload returned by the mocked `read_raw_data1`
+    @param index   The 0-based index of the species
+    @param name    The name of the species
+    """
+    give_composition(payload, index, [1.5, 1.0])
+    with pytest.raises(
+        Data1Error, match=rf"^fake\.d1: element 'H' of species '{re.escape(name)}' has non-integral count 1\.5$"
+    ):
+        _ = read_data1("fake.d1")
 
 
 @pytest.mark.parametrize(
@@ -568,11 +619,11 @@ def test_read_data1_rejects_non_ascii_names(payload: Data, field: str, index: in
     [
         ("species_molar_weights", 1, -1.0, "species 'Calcite' has negative molar mass"),
         ("species_molar_weights", 1, np.nan, "species 'Calcite' has non-finite molar mass"),
-        ("volumes", 0, np.nan, r"aqueous species 'H\+' has non-finite volume"),
+        ("composition_counts", 0, -2.0, r"element 'H' of species 'H\+' has negative count"),
         ("species_molar_weights", 6, np.nan, "end member 'EM1' of solid solution 'SOLID1' has non-finite molar mass"),
         ("pressure_coefficients", (0, 1), 2.0, "polynomials 0 and 1 do not agree"),
     ],
-    ids=["negative-molar-mass", "nan-molar-mass", "nan-volume", "nan-end-member-molar-mass", "discontinuous-curve"],
+    ids=["negative-molar-mass", "nan-molar-mass", "negative-count", "nan-end-member-molar-mass", "discontinuous-curve"],
 )
 def test_read_data1_wraps_invalid_contents(
     payload: Data, field: str, index: int | tuple[int, int], value: float, match: str

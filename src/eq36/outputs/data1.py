@@ -1,3 +1,4 @@
+# pyrefly: ignore-errors[unnecessary-type-conversion]
 """
 Provide the Data1 class to represent the parsed contents of a data1 file.
 
@@ -12,6 +13,7 @@ built.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeVar
@@ -23,7 +25,7 @@ from eq36.lib import Data, Data1Error, read_raw_data1
 from eq36.polynomials import PiecewisePolynomial, Polynomial
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable
 
     import numpy as np
 
@@ -50,21 +52,25 @@ def _ascii_decode(raw: bytes, filename: Path) -> str:
 
 class Species(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
-    A named chemical species with a molar mass.
+    A named chemical species with a molar mass and an elemental composition.
 
     A species is constructed from keyword arguments, and its fields cannot be
-    reassigned. Its molar mass may be a numpy value, but is stored as a Python
-    `float`.
+    reassigned. Its molar mass and counts may be numpy values, but are stored
+    as Python `float`s. The composition is copied, so later changes to the
+    mapping passed in do not affect the species.
     """
 
     ## The (non-empty) name of the species
     name: str
     ## The (finite, non-negative) molar mass (g/mol) of the species
     molar_mass: float
+    ## The elemental composition, mapping element names to non-negative counts,
+    ## which may be fractional
+    composition: Mapping[str, float]
 
     def __post_init__(self) -> None:
         """
-        Validate the name and molar mass, and convert the molar mass to a Python `float`.
+        Validate the fields, and convert the molar mass and counts to Python `float`s.
 
         This runs when a species is constructed or decoded.
 
@@ -73,6 +79,7 @@ class Species(Struct, frozen=True, kw_only=True, omit_defaults=True):
         @throws ValueError if `name` is empty
         @throws ValueError if `molar_mass` is not finite (NaN or infinite)
         @throws ValueError if `molar_mass` is negative
+        @throws ValueError if any count in `composition` is negative
 
         @note When decoding, msgspec raises a `ValueError` from this method as
               a `msgspec.ValidationError`.
@@ -91,7 +98,48 @@ class Species(Struct, frozen=True, kw_only=True, omit_defaults=True):
             msg = f"species {self.name!r} has negative molar mass"
             raise ValueError(msg)
 
+        for element, count in self.composition.items():
+            if count < 0:
+                msg = f"element {element!r} of species {self.name!r} has negative count"
+                raise ValueError(msg)
+
+        force_setattr(self, "composition", {name: float(count) for name, count in self.composition.items()})
         force_setattr(self, "molar_mass", molar_mass)
+
+
+class IntegralSpecies(Species, frozen=True, kw_only=True, omit_defaults=True):
+    """
+    A species whose elemental composition has only whole-number counts.
+
+    Its counts may be given as floats (or numpy values) with integral values,
+    but are stored as Python `int`s.
+    """
+
+    ## The elemental composition, mapping element names to non-negative,
+    ## integral counts
+    composition: Mapping[str, int]
+
+    def __post_init__(self) -> None:
+        """
+        Validate the fields, and convert the counts to Python `int`s.
+
+        This runs when a species is constructed or decoded, after the
+        validation of `Species`.
+
+        @private
+
+        @throws ValueError if `Species` rejects the species
+        @throws ValueError if any count in `composition` is not a whole number
+
+        @note When decoding, msgspec raises a `ValueError` from this method as
+              a `msgspec.ValidationError`.
+        """
+        super().__post_init__()
+        for element, count in self.composition.items():
+            if count != int(count):
+                msg = f"element {element!r} of species {self.name!r} has non-integral count {count}"
+                raise ValueError(msg)
+        force_setattr(self, "composition", {name: int(count) for name, count in self.composition.items()})
 
 
 ## A type variable bound to `Species`
@@ -108,81 +156,47 @@ class BasisType(str, Enum):
     AUXILIARY = "auxiliary"
 
 
-class AqueousSpecies(Species, frozen=True, kw_only=True, omit_defaults=True):
+class AqueousSpecies(IntegralSpecies, frozen=True, kw_only=True, omit_defaults=True):
     """
     An aqueous species, which may be a strict or auxiliary basis species.
 
-    Its molar mass and volume may be numpy values, but are stored as Python
-    `float`s, and its counts and charge are stored as Python `int`s. The
-    composition is copied, so later changes to the dictionary passed in do not
-    affect the species.
+    Its charge may be a numpy value, but is stored as a Python `int`.
     """
 
-    ## The elemental composition, mapping element names to non-negative counts
-    composition: dict[str, int]
-    ## The electrical charge of the species
-    charge: int
-    ## The (finite, non-negative) molar volume of the species, or `None` (the
-    ## default) if unknown
-    volume: float | None = None
     ## The role of the species in the basis set, or `None` (the default) if it
     ## is not a basis species
     basis: BasisType | None = None
+    ## The electrical charge of the species
+    charge: int
 
     def __post_init__(self) -> None:
         """
-        Validate the fields, and convert them to Python `float`s and `int`s.
+        Validate the fields, and convert the charge to a Python `int`.
 
         This runs when an aqueous species is constructed or decoded, after the
-        validation of `Species`.
+        validation of `IntegralSpecies`.
 
         @private
 
-        @throws ValueError if `name` is empty
-        @throws ValueError if `molar_mass` is not finite (NaN or infinite)
-        @throws ValueError if `molar_mass` is negative
-        @throws ValueError if any count in `composition` is negative
-        @throws ValueError if `volume` is not finite (NaN or infinite)
-        @throws ValueError if `volume` is negative
+        @throws ValueError if `IntegralSpecies` rejects the species
 
         @note When decoding, msgspec raises a `ValueError` from this method as
               a `msgspec.ValidationError`.
         """
         super().__post_init__()
 
-        for name, count in self.composition.items():
-            if count < 0:
-                msg = f"component {name!r} of aqueous species {self.name!r} has negative count"
-                raise ValueError(msg)
-
-        if self.volume is not None:
-            volume = float(self.volume)
-
-            if not math.isfinite(volume):
-                msg = f"aqueous species {self.name!r} has non-finite volume"
-                raise ValueError(msg)
-
-            if volume < 0:
-                msg = f"aqueous species {self.name!r} has negative volume"
-                raise ValueError(msg)
-
-            force_setattr(self, "volume", volume)
-
-        # pyrefly: ignore[unnecessary-type-conversion]
-        force_setattr(self, "composition", {name: int(count) for name, count in self.composition.items()})
-        # pyrefly: ignore[unnecessary-type-conversion]
         force_setattr(self, "charge", int(self.charge))
 
 
 class Mineral(Species, frozen=True, kw_only=True, omit_defaults=True):
-    """A pure mineral."""
+    """A pure mineral, whose elemental composition may have fractional counts."""
 
 
-class Liquid(Species, frozen=True, kw_only=True, omit_defaults=True):
+class Liquid(IntegralSpecies, frozen=True, kw_only=True, omit_defaults=True):
     """A pure liquid."""
 
 
-class Gas(Species, frozen=True, kw_only=True, omit_defaults=True):
+class Gas(IntegralSpecies, frozen=True, kw_only=True, omit_defaults=True):
     """A gas species."""
 
 
@@ -327,13 +341,13 @@ def _make_elements(data: Data, filename: Path) -> tuple[dict[str, float], list[s
     return elements, element_names
 
 
-def _composition(data: Data, element_names: list[str], species_index: int) -> dict[str, int]:
+def _composition(data: Data, element_names: list[str], species_index: int) -> dict[str, float]:
     """
     Construct the elemental composition of a species.
 
     The composition is read from `composition_ranges`,
     `composition_element_indices` and `composition_counts`, with the counts
-    converted to integers. Entries for the null element (index 0), which EQ3/6
+    as Python `float`s. Entries for the null element (index 0), which EQ3/6
     assigns to species composed of no elements (such as `e-`), are skipped,
     leaving such a species with an empty composition.
 
@@ -351,7 +365,7 @@ def _composition(data: Data, element_names: list[str], species_index: int) -> di
     b = int(data.composition_ranges[1, species_index])
     indices = data.composition_element_indices[a - 1 : b]
     counts = data.composition_counts[a - 1 : b]
-    return {element_names[k - 1]: int(n) for j, n in zip(indices, counts, strict=True) if (k := int(j)) != 0}
+    return {element_names[k - 1]: float(n) for j, n in zip(indices, counts, strict=True) if (k := int(j)) != 0}
 
 
 def _basis_type(data: Data, species_index: int, basis_indices: set[int]) -> BasisType | None:
@@ -388,7 +402,7 @@ def _make_aqueous_species(data: Data, element_names: list[str], filename: Path) 
 
     The aqueous species are those in the aqueous index range. The name of each
     is the first 24 characters of its entry, and its composition is read with
-    `_composition`. A zero volume is treated as unknown (`None`). The basis
+    `_composition`, with the counts converted to integers. The basis
     species, strict and auxiliary, are those in `basis_species_indices`, and
     each is marked with its role (see `_basis_type`). If a name repeats, only
     the last such species is kept, in the position of the first.
@@ -418,66 +432,39 @@ def _make_aqueous_species(data: Data, element_names: list[str], filename: Path) 
     for i in range(start - 1, stop):
         name = _ascii_decode(data.species_names[i][:24], filename)
 
-        volume = data.volumes[i]
+        composition = _composition(data, element_names, i)
+        for element, count in composition.items():
+            if count != int(count):
+                msg = f"element {element!r} of species {name!r} has non-integral count {count}"
+                raise ValueError(msg)
 
         aqueous_species[name] = AqueousSpecies(
             name=name,
             molar_mass=float(data.species_molar_weights[i]),
-            composition=_composition(data, element_names, i),
+            composition={name: int(count) for name, count in composition.items()},
             charge=int(data.charges[i]),
-            volume=None if volume == 0.0 else volume,
             basis=_basis_type(data, i, basis_indices),
         )
 
     return aqueous_species
 
 
-def _make_species(
-    data: Data,
-    start: np.int32,
-    stop: np.int32,
-    factory: Callable[..., SpeciesT],
-    filename: Path,
-) -> dict[str, SpeciesT]:
+def _make_mineral_species(data: Data, element_names: list[str], filename: Path) -> dict[str, Mineral]:
     """
-    Construct the species in a 1-based, inclusive index range.
+    Construct the minerals of a data1 file.
 
-    The name of each species is the first 24 characters of its entry. If a name
-    repeats, only the last such species is kept, in the position of the first.
+    The name of each mineral is the first 24 characters of its entry, and its
+    composition, which may have fractional counts, is read with
+    `_composition`. If a name repeats, only the last such mineral is kept, in
+    the position of the first.
 
     @private
 
-    @param data     The contents of the data1 file, as read by `read_raw_data1`
-    @param start    The 1-based index of the first species
-    @param stop     The 1-based index of the last species
-    @param factory  The species type to construct
-    @param filename The path to the data1 file, used in error messages
-
-    @return The species, keyed by name in file order; empty if `start` or
-            `stop` is non-positive
-
-    @throws eq36.lib.Data1Error if a name is not ASCII
-    @throws ValueError if `factory` rejects a species
-    """
-    result: dict[str, SpeciesT] = {}
-    if int(start) <= 0 or int(stop) <= 0:
-        return result
-
-    for idx in range(int(start) - 1, int(stop)):
-        weight = data.species_molar_weights[idx]
-        name = _ascii_decode(data.species_names[idx][:24], filename)
-        result[name] = factory(name=name, molar_mass=weight)
-    return result
-
-
-def _make_mineral_species(data: Data, filename: Path) -> dict[str, Mineral]:
-    """
-    Construct the minerals of a data1 file (see `_make_species`).
-
-    @private
-
-    @param data     The contents of the data1 file, as read by `read_raw_data1`
-    @param filename The path to the data1 file, used in error messages
+    @param data          The contents of the data1 file, as read by
+                         `read_raw_data1`
+    @param element_names The element names, in the order in which they appear
+                         in the file (see `_make_elements`)
+    @param filename      The path to the data1 file, used in error messages
 
     @return The minerals, keyed by name in file order; empty if either end of
             the mineral index range is non-positive
@@ -485,17 +472,88 @@ def _make_mineral_species(data: Data, filename: Path) -> dict[str, Mineral]:
     @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `Mineral` rejects a species
     """
-    return _make_species(data, data.first_mineral_index, data.last_mineral_index, Mineral, filename)
+    minerals: dict[str, Mineral] = {}
+    start, stop = int(data.first_mineral_index), int(data.last_mineral_index)
+    if start <= 0 or stop <= 0:
+        return minerals
+
+    for i in range(start - 1, stop):
+        name = _ascii_decode(data.species_names[i][:24], filename)
+
+        minerals[name] = Mineral(
+            name=name,
+            molar_mass=float(data.species_molar_weights[i]),
+            composition=_composition(data, element_names, i),
+        )
+
+    return minerals
 
 
-def _make_liquid_species(data: Data, filename: Path) -> dict[str, Liquid]:
+def _make_simple_species(
+    data: Data,
+    first_last: tuple[np.int32, np.int32],
+    element_names: list[str],
+    factory: Callable[..., SpeciesT],
+    filename: Path,
+) -> dict[str, SpeciesT]:
     """
-    Construct the liquids of a data1 file (see `_make_species`).
+    Construct the species in a 1-based, inclusive index range.
+
+    The name of each species is the first 24 characters of its entry, and its
+    composition is read with `_composition`. If a name repeats, only the last
+    such species is kept, in the position of the first.
 
     @private
 
-    @param data     The contents of the data1 file, as read by `read_raw_data1`
-    @param filename The path to the data1 file, used in error messages
+    @param data          The contents of the data1 file, as read by
+                         `read_raw_data1`
+    @param first_last    The 1-based indices of the first and last species
+    @param element_names The element names, in the order in which they appear
+                         in the file (see `_make_elements`)
+    @param factory       The species type to construct
+    @param filename      The path to the data1 file, used in error messages
+
+    @return The species, keyed by name in file order; empty if either index is
+            non-positive
+
+    @throws eq36.lib.Data1Error if a name is not ASCII
+    @throws ValueError if `factory` rejects a species
+    """
+    result: dict[str, SpeciesT] = {}
+    first, last = first_last
+    start, stop = int(first), int(last)
+    if start <= 0 or stop <= 0:
+        return result
+
+    for i in range(start - 1, stop):
+        name = _ascii_decode(data.species_names[i][:24], filename)
+
+        composition = _composition(data, element_names, i)
+        for element, count in composition.items():
+            if count != int(count):
+                msg = f"element {element!r} of species {name!r} has non-integral count {count}"
+                raise ValueError(msg)
+
+        result[name] = factory(
+            name=name,
+            molar_mass=float(data.species_molar_weights[i]),
+            composition={name: int(count) for name, count in composition.items()},
+        )
+
+    return result
+
+
+def _make_liquid_species(data: Data, element_names: list[str], filename: Path) -> dict[str, Liquid]:
+    """
+    Construct the liquids of a data1 file (see `_make_simple_species`).
+
+    @private
+
+    @param data          The contents of the data1 file, as read by
+                         `read_raw_data1`
+    @param element_names The element names, in the order in which they appear
+                         in the file (see `_make_elements`)
+    @param filename      The path to the data1 file, used in error messages
 
     @return The liquids, keyed by name in file order; empty if either end of
             the liquid index range is non-positive
@@ -503,17 +561,26 @@ def _make_liquid_species(data: Data, filename: Path) -> dict[str, Liquid]:
     @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `Liquid` rejects a species
     """
-    return _make_species(data, data.first_liquid_index, data.last_liquid_index, Liquid, filename)
+    return _make_simple_species(
+        data,
+        (data.first_liquid_index, data.last_liquid_index),
+        element_names,
+        Liquid,
+        filename,
+    )
 
 
-def _make_gas_species(data: Data, filename: Path) -> dict[str, Gas]:
+def _make_gas_species(data: Data, element_names: list[str], filename: Path) -> dict[str, Gas]:
     """
-    Construct the gases of a data1 file (see `_make_species`).
+    Construct the gases of a data1 file (see `_make_simple_species`).
 
     @private
 
-    @param data     The contents of the data1 file, as read by `read_raw_data1`
-    @param filename The path to the data1 file, used in error messages
+    @param data          The contents of the data1 file, as read by
+                         `read_raw_data1`
+    @param element_names The element names, in the order in which they appear
+                         in the file (see `_make_elements`)
+    @param filename      The path to the data1 file, used in error messages
 
     @return The gases, keyed by name in file order; empty if either end of
             the gas index range is non-positive
@@ -521,7 +588,7 @@ def _make_gas_species(data: Data, filename: Path) -> dict[str, Gas]:
     @throws eq36.lib.Data1Error if a name is not ASCII
     @throws ValueError if `Gas` rejects a species
     """
-    return _make_species(data, data.first_gas_index, data.last_gas_index, Gas, filename)
+    return _make_simple_species(data, (data.first_gas_index, data.last_gas_index), element_names, Gas, filename)
 
 
 def _make_solid_solutions(data: Data, filename: Path) -> dict[str, SolidSolution]:
@@ -800,14 +867,13 @@ def read_data1(filename: str | Path) -> Data1:
         )
         tp_curve = PiecewisePolynomial(pieces=pieces)
         elements, element_names = _make_elements(data, filename)
-        aqueous_species = _make_aqueous_species(data, element_names, filename)
         return Data1(
             activity_model=_ascii_decode(data.activity_model, filename),
             elements=elements,
-            aqueous_species=aqueous_species,
-            minerals=_make_mineral_species(data, filename),
-            liquids=_make_liquid_species(data, filename),
-            gases=_make_gas_species(data, filename),
+            aqueous_species=_make_aqueous_species(data, element_names, filename),
+            minerals=_make_mineral_species(data, element_names, filename),
+            liquids=_make_liquid_species(data, element_names, filename),
+            gases=_make_gas_species(data, element_names, filename),
             solid_solutions=_make_solid_solutions(data, filename),
             tp_curve=tp_curve,
         )
@@ -824,6 +890,7 @@ __all__ = [
     "Data1",
     "Data1Error",
     "Gas",
+    "IntegralSpecies",
     "Liquid",
     "Mineral",
     "SolidSolution",

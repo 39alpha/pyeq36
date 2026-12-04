@@ -318,8 +318,6 @@ class Data:
     reaction_coefficients: Array1D[np.float64]
     ## The electrical charges of the species (`zchara`)
     charges: Array1D[np.float64]
-    ## The molar volumes of the species (`vosp0a`)
-    volumes: Array1D[np.float64]
     ## The 1-based start and end indices into `composition_element_indices`
     ## and `composition_counts` for each species' elemental composition
     ## (`nessra`)
@@ -719,7 +717,6 @@ def read_raw_data1(filename: str | Path) -> Data:
         species_molar_weights=mwtspa,
         reaction_coefficients=cdrsa,
         charges=zchara,
-        volumes=vosp0a,
         composition_ranges=nessra,
         composition_element_indices=nessa,
         composition_counts=cessa,

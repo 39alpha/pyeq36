@@ -21,8 +21,11 @@ FORMATS = [
     pytest.param(msgspec.yaml, id="yaml"),
 ]
 
-## The species types that add no fields to `Species`
+## The species types that add no fields to `Species`, other than narrowing the composition
 SIMPLE_SPECIES = [Mineral, Liquid, Gas]
+
+## The species types whose compositions have integral counts
+INTEGRAL_SPECIES = [Liquid, Gas]
 
 
 @pytest.mark.parametrize(
@@ -45,7 +48,7 @@ def test_species_rejects_invalid_arguments(name: str, molar_mass: float, match: 
     @param match      A pattern matching the expected error message
     """
     with pytest.raises(ValueError, match=match):
-        _ = Mineral(name=name, molar_mass=np.float64(molar_mass))
+        _ = Mineral(name=name, molar_mass=np.float64(molar_mass), composition={})
 
 
 @pytest.mark.parametrize(
@@ -62,42 +65,82 @@ def test_aqueous_species_validates_species_fields(name: str, molar_mass: float, 
     @param match      A pattern matching the expected error message
     """
     with pytest.raises(ValueError, match=match):
-        _ = AqueousSpecies(name=name, molar_mass=molar_mass, composition={"H": 1}, charge=1, volume=None)
+        _ = AqueousSpecies(name=name, molar_mass=molar_mass, composition={"H": 1}, charge=1)
 
 
-@pytest.mark.parametrize(
-    ("composition", "volume", "match"),
-    [
-        ({"H": -1}, None, r"^component 'H' of aqueous species 'H\+' has negative count$"),
-        ({"H": 1}, np.float64(-1.0), r"^aqueous species 'H\+' has negative volume$"),
-        ({"H": 1}, np.float64(np.nan), r"^aqueous species 'H\+' has non-finite volume$"),
-        ({"H": 1}, np.float64(np.inf), r"^aqueous species 'H\+' has non-finite volume$"),
-        ({}, np.float64(-1.0), r"^aqueous species 'H\+' has negative volume$"),
-        ({}, np.float64(np.nan), r"^aqueous species 'H\+' has non-finite volume$"),
-    ],
-    ids=[
-        "negative-count",
-        "negative-volume",
-        "nan-volume",
-        "infinite-volume",
-        "empty-composition-negative-volume",
-        "empty-composition-nan-volume",
-    ],
-)
-def test_aqueous_species_rejects_invalid_arguments(
-    composition: dict[str, int],
-    volume: np.float64 | None,
-    match: str,
-) -> None:
+def make(cls: type[Species], composition: dict[str, float]) -> Species:
     """
-    Ensure that `AqueousSpecies` raises a `ValueError` for invalid arguments.
+    Construct a species named `X` of a given type, with a charge of zero for an aqueous species.
 
-    @param composition The elemental composition of the species
-    @param volume      The molar volume of the species
-    @param match       A pattern matching the expected error message
+    @param cls         The species type
+    @param composition The elemental composition
+
+    @return The species
     """
-    with pytest.raises(ValueError, match=match):
-        _ = AqueousSpecies(name="H+", molar_mass=np.float64(1.0), composition=composition, charge=1, volume=volume)
+    if cls is AqueousSpecies:
+        # pyrefly: ignore[bad-argument-type]
+        return AqueousSpecies(name="X", molar_mass=1.0, composition=composition, charge=0)
+    return cls(name="X", molar_mass=1.0, composition=composition)
+
+
+## Every species type
+ALL_SPECIES = [Mineral, Liquid, Gas, AqueousSpecies]
+
+
+@pytest.mark.parametrize("cls", ALL_SPECIES)
+def test_species_rejects_negative_count(cls: type[Species]) -> None:
+    """
+    Ensure that every species type rejects a negative count in its composition.
+
+    @param cls The species type
+    """
+    with pytest.raises(ValueError, match=r"^element 'H' of species 'X' has negative count$"):
+        _ = make(cls, {"H": -1})
+
+
+@pytest.mark.parametrize("cls", [*INTEGRAL_SPECIES, AqueousSpecies])
+def test_integral_species_rejects_non_integral_count(cls: type[Species]) -> None:
+    """
+    Ensure that the species types with integral compositions reject a fractional count, rather than truncating it.
+
+    @param cls The species type
+    """
+    with pytest.raises(ValueError, match=r"^element 'C' of species 'X' has non-integral count 1\.5$"):
+        _ = make(cls, {"C": 1.5})
+
+
+@pytest.mark.parametrize("cls", [*INTEGRAL_SPECIES, AqueousSpecies])
+def test_integral_species_converts_counts_to_int(cls: type[Species]) -> None:
+    """
+    Ensure that integral counts given as floats or numpy values are stored as Python `int`s.
+
+    @param cls The species type
+    """
+    # pyrefly: ignore[bad-assignment]
+    species = make(cls, {"C": 2.0, "O": np.float64(1.0), "H": np.int64(3)})
+    assert species.composition == {"C": 2, "O": 1, "H": 3}
+    assert all(type(count) is int for count in species.composition.values())
+
+
+def test_mineral_keeps_fractional_counts() -> None:
+    """Ensure that a mineral's counts, including fractional ones, are stored as Python `float`s."""
+    # pyrefly: ignore[bad-assignment]
+    mineral = make(Mineral, {"Al": 0.96, "Na": np.float32(0.5), "O": 7})
+    assert mineral.composition == {"Al": 0.96, "Na": 0.5, "O": 7.0}
+    assert all(type(count) is float for count in mineral.composition.values())
+
+
+@pytest.mark.parametrize("cls", ALL_SPECIES)
+def test_species_copies_composition(cls: type[Species]) -> None:
+    """
+    Ensure that changing the composition passed to a species afterwards does not affect it.
+
+    @param cls The species type
+    """
+    composition: dict[str, float] = {"H": 1}
+    species = make(cls, composition)
+    composition["H"] = 99
+    assert species.composition == {"H": 1}
 
 
 @pytest.mark.parametrize(
@@ -133,28 +176,17 @@ def test_species_converts_numpy_molar_mass(cls: type[Species], ftype: type[np.fl
     @param ftype The numpy floating-point type of the molar mass
     """
     # pyrefly: ignore[bad-argument-type]
-    species = cls(name="X", molar_mass=ftype(2.5))
+    species = cls(name="X", molar_mass=ftype(2.5), composition={})
     assert species.molar_mass == 2.5
     assert type(species.molar_mass) is float
 
 
-@pytest.mark.parametrize(
-    "volume", [np.float64(1.5), np.float32(1.5), 1.5, None], ids=["float64", "float32", "float", "none"]
-)
-def test_aqueous_species_converts_numpy_values(volume: float | np.floating | None) -> None:
-    """
-    Ensure that the numpy molar mass and volume of an aqueous species are stored as `float`s, and `None` as `None`.
-
-    @param volume The molar volume of the species, or `None`
-    """
+def test_aqueous_species_converts_numpy_values() -> None:
+    """Ensure that the numpy molar mass and charge of an aqueous species are stored as a Python `float` and `int`."""
     # pyrefly: ignore[bad-argument-type]
-    species = AqueousSpecies(name="H+", molar_mass=np.float32(1.0), composition={"H": 1}, charge=1, volume=volume)
+    species = AqueousSpecies(name="H+", molar_mass=np.float32(1.0), composition={"H": 1}, charge=np.int64(1))
     assert type(species.molar_mass) is float
-    if volume is None:
-        assert species.volume is None
-    else:
-        assert species.volume == 1.5
-        assert type(species.volume) is float
+    assert type(species.charge) is int
 
 
 def test_solid_solution_converts_numpy_end_member_masses() -> None:
@@ -168,9 +200,13 @@ def test_solid_solution_converts_numpy_end_member_masses() -> None:
 
 ## One instance of each species and solid-solution type
 INSTANCES = [
-    pytest.param(Mineral(name="Halite", molar_mass=58.44), id="mineral"),
-    pytest.param(Liquid(name="H2O(l)", molar_mass=18.015), id="liquid"),
-    pytest.param(Gas(name="CO2(g)", molar_mass=44.01), id="gas"),
+    pytest.param(Mineral(name="Halite", molar_mass=58.44, composition={"Cl": 1, "Na": 1}), id="mineral"),
+    pytest.param(
+        Mineral(name="Analcime", molar_mass=219.0, composition={"Al": 0.96, "H": 2, "Na": 0.96, "O": 7, "Si": 2.04}),
+        id="mineral-fractional",
+    ),
+    pytest.param(Liquid(name="H2O(l)", molar_mass=18.015, composition={"H": 2, "O": 1}), id="liquid"),
+    pytest.param(Gas(name="CO2(g)", molar_mass=44.01, composition={"C": 1, "O": 2}), id="gas"),
     pytest.param(
         AqueousSpecies(name="NaCl(aq)", molar_mass=58.44, composition={"Cl": 1, "Na": 1}, charge=0),
         id="aqueous-non-basis",
@@ -187,10 +223,6 @@ INSTANCES = [
         ),
         id="aqueous-auxiliary-basis",
     ),
-    pytest.param(
-        AqueousSpecies(name="H+", molar_mass=1.008, composition={"H": 1}, charge=1, volume=0.0),
-        id="aqueous-with-volume",
-    ),
     pytest.param(SolidSolution(name="SS", end_members={"A": 40.0, "B": 60.0}), id="solid-solution"),
 ]
 
@@ -204,16 +236,6 @@ def test_is_frozen(instance: Species | SolidSolution) -> None:
     """
     with pytest.raises(AttributeError):
         instance.name = "other"  # pyrefly: ignore[read-only]
-
-
-@pytest.mark.parametrize("cls", SIMPLE_SPECIES)
-def test_simple_species_is_hashable(cls: type[Species]) -> None:
-    """
-    Ensure that equal species without container fields hash equally.
-
-    @param cls The species type
-    """
-    assert hash(cls(name="X", molar_mass=1.0)) == hash(cls(name="X", molar_mass=np.float64(1.0)))
 
 
 @pytest.mark.parametrize("fmt", FORMATS)
@@ -249,11 +271,21 @@ def test_aqueous_species_encodes_basis(basis: BasisType | None, encoded: str | N
 @pytest.mark.parametrize(
     ("cls", "data", "match"),
     [
-        (Mineral, {"name": "X", "molar_mass": -1.0}, "negative molar mass"),
+        (Mineral, {"name": "X", "molar_mass": -1.0, "composition": {}}, "negative molar mass"),
+        (
+            Mineral,
+            {"name": "X", "molar_mass": 1.0, "composition": {"H": -0.5}},
+            "element 'H' of species 'X' has negative count",
+        ),
+        (
+            Gas,
+            {"name": "X", "molar_mass": 1.0, "composition": {"C": 1.5}},
+            r"Expected `int`, got `float` - at `\$\.composition",
+        ),
         (
             AqueousSpecies,
-            {"name": "H+", "molar_mass": 1.0, "composition": {"H": -1}, "charge": 1, "volume": None},
-            r"component 'H' of aqueous species 'H\+' has negative count",
+            {"name": "H+", "molar_mass": 1.0, "composition": {"H": -1}, "charge": 1},
+            r"element 'H' of species 'H\+' has negative count",
         ),
         (
             AqueousSpecies,
@@ -262,7 +294,14 @@ def test_aqueous_species_encodes_basis(basis: BasisType | None, encoded: str | N
         ),
         (SolidSolution, {"name": "SS", "end_members": {}}, "no end members"),
     ],
-    ids=["species", "aqueous-species", "unknown-basis-type", "solid-solution"],
+    ids=[
+        "species",
+        "mineral-negative-count",
+        "gas-fractional-count",
+        "aqueous-species",
+        "unknown-basis-type",
+        "solid-solution",
+    ],
 )
 def test_decode_validates(cls: type[Species | SolidSolution], data: dict[str, object], match: str) -> None:
     """

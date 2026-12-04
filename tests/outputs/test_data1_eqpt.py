@@ -150,6 +150,22 @@ def test_reads_aqueous_compositions_and_charges(parsed: Data1, d1f: D1F) -> None
     }
 
 
+@pytest.mark.parametrize("category", ["minerals", "gases"])
+def test_reads_nonaqueous_compositions(parsed: Data1, d1f: D1F, category: str) -> None:
+    """
+    Ensure that every mineral and gas is read with its composition, including fractional mineral counts.
+
+    @param parsed   The parsed data
+    @param d1f      The reference values
+    @param category The name of the attribute holding the category, which is also that of the reference values
+    """
+    actual = {name: s.composition for name, s in getattr(parsed, category).items()}
+    expected = {s.name: s.composition for s in getattr(d1f, category)}
+    assert actual.keys() == expected.keys()
+    for name, composition in expected.items():
+        assert actual[name] == pytest.approx(composition, rel=1e-12)
+
+
 def test_reads_strict_basis_species(parsed: Data1, d1f: D1F) -> None:
     """
     Ensure that the strict basis species are exactly those without a reaction, in file order.

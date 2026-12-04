@@ -25,6 +25,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`msgspec`** runtime dependency.
 - **`Data1.activity_model`**, the activity coefficient model of the data file,
   `SEDH` or `Pitzer`.
+- **`Data1.strict_basis_species`, `auxiliary_basis_species` and
+  `non_basis_species`**, which split the aqueous species by their role in the
+  basis set, and `Data1.get_auxiliary_basis_species`.
+- **`BasisType`** and `AqueousSpecies.basis`, which mark an aqueous species as
+  a strict or auxiliary basis species.
+- **`Species.composition`** for every species, with fractional counts for
+  minerals, and `AqueousSpecies.charge` for every aqueous species.
+- **`IntegralSpecies`**, the base of the species types whose compositions have
+  only whole-number counts.
+- **`reaction_ranges`, `reaction_species_indices`, `basis_species_indices` and
+  `num_basis_species`** on `eq36.lib.Data`.
 
 ### Changed
 
@@ -43,9 +54,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MAX_FILEPATH_BYTES` bytes, which the binaries would silently truncate.
 - **`Data1`, its species and `SolidSolution`** are frozen `msgspec.Struct`s that
   hold only Python values, so they can be serialized with `msgspec`.
-- **Molar masses, volumes and atomic weights** in `eq36.outputs.data1` are
-  `float`s rather than `np.float64`s, as are the values its methods return.
-- **`BasisSpecies.volume`** defaults to `None`.
+- **Molar masses and atomic weights** in `eq36.outputs.data1` are `float`s
+  rather than `np.float64`s, as are the values its methods return.
+- **`Data1.get_basis_species`** renamed to `get_strict_basis_species`.
 - **`Data1.tp_curve`** is a required `PiecewisePolynomial` with one piece per
   temperature range, rather than an optional `TPCurve` built from the first
   two ranges.
@@ -53,8 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   file is not ASCII, rather than `UnicodeDecodeError`.
 - **`read_data1`** raises `Data1Error`, naming the file, if the curve, a
   species or a solid solution it constructs is invalid.
-- **`Species`, `BasisSpecies` and `SolidSolution`** reject non-finite molar
-  masses and volumes.
+- **`Species` and `SolidSolution`** reject non-finite molar masses.
 - **`SolidSolution.molar_mass`** raises `ValueError`, rather than `KeyError`, if
   the mole fractions name an unknown end member or omit one.
 
@@ -65,6 +75,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`CartesianCoord`** type alias from `eq36.typing`.
 - **`FloatRange`** type alias from `eq36.typing`.
 - **`Data1.filename`**, the path of the parsed file.
+- **`BasisSpecies`**, merged into `AqueousSpecies`, and `Data1.basis_species`,
+  replaced by the `strict_basis_species` property.
+- **Molar volumes** (`BasisSpecies.volume` and `eq36.lib.Data.volumes`), which
+  were never read from the data1 file and so were always zero.
 
 ### Fixed
 
