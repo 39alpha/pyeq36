@@ -367,6 +367,7 @@ class EqptResult(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
 
 def run_eqpt(
     data0: str | Path,
+    *,
     timeout: float | None = None,
     error_check: bool = True,
     cwd: str | Path | None = None,
@@ -379,9 +380,12 @@ def run_eqpt(
     interpreted relative to the current working directory, not `cwd`.
 
     @param data0       The filepath of an EQ3/6 data0 file
-    @param timeout     An optional timeout for the command (in seconds)
-    @param error_check Whether or not to check the output of the command for errors
-    @param cwd         An optional working directory in which to run the command
+    @param timeout     An optional (keyword-only) timeout for the command (in
+                       seconds)
+    @param error_check Whether or not to check the output of the command for
+                       errors (keyword-only)
+    @param cwd         An optional (keyword-only) working directory in which to
+                       run the command
 
     @return An `EqptResult` with the `stdout` and `stderr` output of the command
             and the path of the data1 file
@@ -444,6 +448,7 @@ class Eq3Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
 def run_eq3nr(
     data1: str | Path,
     threei: str | Path,
+    *,
     timeout: float | None = None,
     error_check: bool = True,
     cwd: str | Path | None = None,
@@ -457,9 +462,12 @@ def run_eq3nr(
 
     @param data1       The filepath of an EQ3/6 data1 file
     @param threei      The filepath of an EQ3NR input (3i) file
-    @param timeout     An optional timeout for the command (in seconds)
-    @param error_check Whether or not to check the output of the command for errors
-    @param cwd         An optional working directory in which to run the command
+    @param timeout     An optional (keyword-only) timeout for the command (in
+                       seconds)
+    @param error_check Whether or not to check the output of the command for
+                       errors (keyword-only)
+    @param cwd         An optional (keyword-only) working directory in which to
+                       run the command
 
     @return An `Eq3Result` with the `stdout` and `stderr` output of the command
             and the paths of the output and pickup files
@@ -525,6 +533,7 @@ class Eq6Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
 def run_eq6(
     data1: str | Path,
     sixi: str | Path,
+    *,
     timeout: float | None = None,
     error_check: bool = True,
     cwd: str | Path | None = None,
@@ -538,9 +547,12 @@ def run_eq6(
 
     @param data1       The filepath of an EQ3/6 data1 file
     @param sixi        The filepath of an EQ6 input (6i) file
-    @param timeout     An optional timeout for the command (in seconds)
-    @param error_check Whether or not to check the output of the command for errors
-    @param cwd         An optional working directory in which to run the command
+    @param timeout     An optional (keyword-only) timeout for the command (in
+                       seconds)
+    @param error_check Whether or not to check the output of the command for
+                       errors (keyword-only)
+    @param cwd         An optional (keyword-only) working directory in which to
+                       run the command
 
     @return An `Eq6Result` with the `stdout` and `stderr` output of the command
             and the paths of the output and pickup files

@@ -819,3 +819,25 @@ def test_eq3nr_runs_without_writing_pickup_file(monkeypatch: pytest.MonkeyPatch,
     assert Path(result.output_path).is_file()
     assert result.pickup_path == str(Path.cwd() / "nopickup.3p")
     assert not Path(result.pickup_path).exists()
+
+
+@pytest.mark.parametrize(
+    ("command", "args"), [(run_eqpt, ("data0",)), (run_eq3nr, ("data1", "input")), (run_eq6, ("data1", "input"))]
+)
+def test_commands_take_options_by_keyword_only(
+    run_args: list[tuple[tuple[object, ...], dict[str, object]]],
+    command: Callable[..., CommandResult],
+    args: tuple[str, ...],
+) -> None:
+    """
+    Ensure that the commands reject `timeout`, `error_check` and `cwd` passed positionally, before running anything.
+
+    @param run_args The recorded arguments of calls to `eq36.commands._run`
+    @param command  The function under test
+    @param args     The files to pass to `command`
+    """
+    for options in [(10,), (10, False), (10, False, "out")]:
+        with pytest.raises(TypeError):
+            _ = command(*args, *options)
+
+    assert run_args == []

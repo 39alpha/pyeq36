@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or `Eq6Result` rather than a `(stdout, stderr)` tuple.
 - **`run_eqpt`, `run_eq3nr` and `run_eq6`** raise `FileNotFoundError` if the
   binary does not write its data1 or output file, unless `error_check=False`.
+- **`timeout` and `error_check`** arguments of `run_eqpt`, `run_eq3nr` and
+  `run_eq6` are keyword-only, as is the new `cwd`.
 
 ## [v0.3.0]
 
