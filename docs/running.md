@@ -1,15 +1,14 @@
 # Running EQ3/6 from Python
 
-The `run_eqpt`, `run_eq3nr` and `run_eq6` functions run the bundled `eqpt`,
-`eq3nr` and `eq6` binaries (or your own; see
-[Using Your Own Binaries](../README.md#using-your-own-binaries)):
+The `eqpt`, `eq3nr` and `eq6` functions run the bundled binaries (or your own;
+see [Using Your Own Binaries](../README.md#using-your-own-binaries)):
 
 ```python
-from eq36 import run_eq3nr, run_eq6, run_eqpt
+from eq36 import eq3nr, eq6, eqpt
 
-run_eqpt("cmp.d0")              # writes cmp.d1, cmp.d1f, cmp.po and cmp.s
-run_eq3nr("cmp.d1", "nacl.3i")  # writes nacl.3o and nacl.3p
-run_eq6("cmp.d1", "nacl.6i")    # writes nacl.6o, nacl.6p and other files
+eqpt("cmp.d0")              # writes cmp.d1, cmp.d1f, cmp.po and cmp.s
+eq3nr("cmp.d1", "nacl.3i")  # writes nacl.3o and nacl.3p
+eq6("cmp.d1", "nacl.6i")    # writes nacl.6o, nacl.6p and other files
 ```
 
 Each binary writes its output files to the current working directory, named
@@ -20,20 +19,20 @@ after its input file.
 Each function returns a result holding the `stdout` and `stderr` of the binary
 as bytes, and the absolute paths of the main files it writes:
 
-| Function    | Result       | `output_path`      | `pickup_path`   |
-|-------------|--------------|--------------------|-----------------|
-| `run_eqpt`  | `EqptResult` | data1 file (`.d1`) | (none)          |
-| `run_eq3nr` | `Eq3Result`  | `.3o`              | `.3p` or `None` |
-| `run_eq6`   | `Eq6Result`  | `.6o`              | `.6p` or `None` |
+| Function | Result       | `output_path`      | `pickup_path`   |
+|----------|--------------|--------------------|-----------------|
+| `eqpt`   | `EqptResult` | data1 file (`.d1`) | (none)          |
+| `eq3nr`  | `Eq3Result`  | `.3o`              | `.3p` or `None` |
+| `eq6`    | `Eq6Result`  | `.6o`              | `.6p` or `None` |
 
 The paths can be passed straight to `read_data1`, `parse_eq3` and `parse_eq6`
 in `eq36.outputs`:
 
 ```python
-from eq36 import run_eq3nr
+from eq36 import eq3nr
 from eq36.outputs import parse_eq3
 
-result = run_eq3nr("cmp.d1", "nacl.3i")
+result = eq3nr("cmp.d1", "nacl.3i")
 speciation = parse_eq3(result.output_path)
 ```
 
@@ -44,18 +43,19 @@ file can turn off the pickup file, so its absence is never an error, and
 `pickup_path` is `None` if no pickup file exists once the binary completes. A
 file left by an earlier run of the same name counts as existing, so run each
 problem in its own directory, or under its own name, to be sure the files are
-fresh. The results are frozen `msgspec.Struct`s, so they can be encoded with `msgspec`,
-for example as JSON.
+fresh. The results are frozen `msgspec.Struct`s, so they can be encoded with
+`msgspec`, for example as JSON.
 
 ## Writing, Running and Parsing in One Step
 
-The `eqpt`, `eq3nr` and `eq6` functions in `eq36.commands` wrap the functions
-above. `eq3nr` and `eq6` take an input, or a single problem, rather than an
-input file: they write it to `{basename}.3i` or `{basename}.6i` in `cwd`
-(`problem` by default, replacing any existing file of that name), run the
-binary on it, and parse its output file. `eqpt` reads the data1 file. Each
-returns the `stdout`, `stderr` and paths of the result above, along with the
-parsed files:
+The `eq36.runners` module has its own `eqpt`, `eq3nr` and `eq6`, which wrap the
+functions above; they are not exported from `eq36`, so import them from
+`eq36.runners`. Its `eq3nr` and `eq6` take an input, or a single problem,
+rather than an input file: they write it to `{basename}.3i` or `{basename}.6i`
+in `cwd` (`problem` by default, replacing any existing file of that name), run
+the binary on it, and parse its output file. Its `eqpt` reads the data1 file.
+Each returns the `stdout`, `stderr` and paths of the result above, along with
+the parsed files:
 
 | Function | Returns      | `output`          | `pickup`                          |
 |----------|--------------|-------------------|-----------------------------------|
@@ -69,7 +69,7 @@ For example, to solve the `solution` from the
 ```python
 from tempfile import TemporaryDirectory
 
-from eq36.commands import eq3nr
+from eq36.runners import eq3nr
 
 with TemporaryDirectory() as tmpdir:
     result = eq3nr("cmp.d1", solution, cwd=tmpdir)  # writes tmpdir/problem.3i
@@ -82,16 +82,16 @@ start an EQ6 problem: those from `eq3nr` start from the solution, and those
 from `eq6` continue from where the run left off. The pickup file that EQ6
 writes is a complete input file, so only its bottom halves are kept.
 
-`chain` does this for a sequence of problems. It runs each problem in turn,
-starting each EQ6 problem after the first from the bottom half that the problem
-before it wrote, and names the files of problem `n`, counting from 1,
-`{basename}_{n:02d}`.
+`chain`, also in `eq36.runners`, does this for a sequence of problems. It runs
+each problem in turn, starting each EQ6 problem after the first from the bottom
+half that the problem before it wrote, and names the files of problem `n`,
+counting from 1, `{basename}_{n:02d}`.
 For example, to solve the `solution`, dissolve halite in it with the `reaction`
 from [Writing Input Files](inputs.md#eq6-problems), then continue the reaction
 (its bottom half is replaced each time):
 
 ```python
-from eq36.commands import chain
+from eq36.runners import chain
 
 eq3_result, first, second = chain("cmp.d1", solution, reaction, reaction)
 # problem_01.3o, problem_02.6o and problem_03.6o
@@ -115,12 +115,12 @@ and parse its output before the directory is removed:
 ```python
 from tempfile import TemporaryDirectory
 
-from eq36 import run_eq3nr
+from eq36 import eq3nr
 from eq36.outputs import parse_eq3
 
 with TemporaryDirectory() as tmpdir:
-    result = run_eq3nr("cmp.d1", "nacl.3i", cwd=tmpdir)  # reads ./cmp.d1 and ./nacl.3i
-    speciation = parse_eq3(result.output_path)            # reads tmpdir/nacl.3o
+    result = eq3nr("cmp.d1", "nacl.3i", cwd=tmpdir)  # reads ./cmp.d1 and ./nacl.3i
+    speciation = parse_eq3(result.output_path)        # reads tmpdir/nacl.3o
 ```
 
 The paths in the result point into `cwd`. Here they no longer exist once the

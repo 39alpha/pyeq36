@@ -15,7 +15,7 @@ import msgspec
 import numpy as np
 import pytest
 
-from eq36 import run_eqpt
+from eq36 import eqpt
 from eq36.lib import Data1Error
 from eq36.outputs.data1 import Data1, read_data1
 from tests.eqpt_reference import (
@@ -297,7 +297,7 @@ def test_reads_no_solid_solutions_without_gases(monkeypatch: pytest.MonkeyPatch,
         encoding=ENCODING,
     )
     monkeypatch.chdir(tmp_path)
-    _ = run_eqpt("nogas.d0")
+    _ = eqpt("nogas.d0")
 
     parsed = read_data1(tmp_path / "nogas.d1")
     assert parsed.gases == {}
@@ -324,7 +324,7 @@ def test_rejects_non_ascii_names(monkeypatch: pytest.MonkeyPatch, tmp_path: Path
     """
     _ = (tmp_path / "nonascii.d0").write_bytes((DATA_DIR / "cmp.d0").read_bytes().replace(b"Halite", name))
     monkeypatch.chdir(tmp_path)
-    _ = run_eqpt("nonascii.d0")
+    _ = eqpt("nonascii.d0")
 
     with pytest.raises(Data1Error, match=r"nonascii\.d1"):
         _ = read_data1(tmp_path / "nonascii.d1")

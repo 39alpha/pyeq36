@@ -1,4 +1,4 @@
-"""Test the public `run_eqpt`, `run_eq3nr` and `run_eq6` functions."""
+"""Test the public `eqpt`, `eq3nr` and `eq6` functions."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import msgspec
 import pytest
 
 import eq36
-from eq36 import Eq3Error, Eq6Error, Eq36Error, EqptError, run_eq3nr, run_eq6, run_eqpt
+from eq36 import Eq3Error, Eq6Error, Eq36Error, EqptError, eq3nr, eq6, eqpt
 from eq36.commands import Eq3Result, Eq6Result, EqptResult
 from eq36.inputs import dump_eq3
 from eq36.inputs.enums import Eq3ModelOptions, PickupFile, ValueConstraint
@@ -114,13 +114,13 @@ def silent_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 @pytest.mark.parametrize("error_check", [True, False])
 def test_eqpt_runs_eqpt(run_args: list[tuple[tuple[object, ...], dict[str, object]]], *, error_check: bool) -> None:
     """
-    Ensure that `run_eqpt` runs the `eqpt` executable on the data0 file with the appropriate options.
+    Ensure that `eqpt` runs the `eqpt` executable on the data0 file with the appropriate options.
 
     @param run_args    The recorded arguments of calls to `eq36.commands._run`
     @param error_check Whether or not to check `stdout` for error messages
     """
     data0 = Path("data0")
-    assert run_eqpt(data0, timeout=10, error_check=error_check) == EqptResult(
+    assert eqpt(data0, timeout=10, error_check=error_check) == EqptResult(
         stdout=b"stdout", stderr=b"stderr", output_path=str(Path.cwd() / "data0.d1")
     )
     assert run_args == [
@@ -134,7 +134,7 @@ def test_eqpt_runs_eqpt(run_args: list[tuple[tuple[object, ...], dict[str, objec
 @pytest.mark.parametrize("error_check", [True, False])
 @pytest.mark.parametrize(
     ("command", "error_type", "result_type"),
-    [(run_eq3nr, Eq3Error, Eq3Result), (run_eq6, Eq6Error, Eq6Result)],
+    [(eq3nr, Eq3Error, Eq3Result), (eq6, Eq6Error, Eq6Result)],
     ids=["eq3nr", "eq6"],
 )
 def test_eq3nr_and_eq6_run_executable(
@@ -146,7 +146,7 @@ def test_eq3nr_and_eq6_run_executable(
     error_check: bool,
 ) -> None:
     """
-    Ensure that `run_eq3nr` and `run_eq6` run their executable on the data1 and input files with the right options.
+    Ensure that `eq3nr` and `eq6` run their executable on the data1 and input files with the right options.
 
     The output and pickup files are named after the input file, in the current
     working directory.
@@ -157,8 +157,8 @@ def test_eq3nr_and_eq6_run_executable(
     @param result_type The type of result that `command` should return
     @param error_check Whether or not to check `stdout` for error messages
     """
-    executable = command.__name__.removeprefix("run_")
-    ext = "3" if command is run_eq3nr else "6"
+    executable = command.__name__
+    ext = "3" if command is eq3nr else "6"
     data1, inputfile = Path("data1"), Path("input")
     assert command(data1, inputfile, timeout=10, error_check=error_check) == result_type(
         stdout=b"stdout",
@@ -181,7 +181,7 @@ def test_eq3nr_and_eq6_run_executable(
 
 
 @pytest.mark.parametrize(
-    ("command", "args"), [(run_eqpt, ("data0",)), (run_eq3nr, ("data1", "input")), (run_eq6, ("data1", "input"))]
+    ("command", "args"), [(eqpt, ("data0",)), (eq3nr, ("data1", "input")), (eq6, ("data1", "input"))]
 )
 def test_commands_check_errors_by_default(
     run_args: list[tuple[tuple[object, ...], dict[str, object]]],
@@ -189,7 +189,7 @@ def test_commands_check_errors_by_default(
     args: tuple[str, ...],
 ) -> None:
     """
-    Ensure that `run_eqpt`, `run_eq3nr` and `run_eq6` check the output of their executable for errors by default.
+    Ensure that `eqpt`, `eq3nr` and `eq6` check the output of their executable for errors by default.
 
     @param run_args The recorded arguments of calls to `eq36.commands._run`
     @param command  The function under test
@@ -204,9 +204,9 @@ def test_commands_check_errors_by_default(
 @pytest.mark.parametrize(
     ("command", "args", "error_type"),
     [
-        (run_eqpt, ("nope.d0",), EqptError),
-        (run_eq3nr, ("nope.d1", "nope.3i"), Eq3Error),
-        (run_eq6, ("nope.d1", "nope.6i"), Eq6Error),
+        (eqpt, ("nope.d0",), EqptError),
+        (eq3nr, ("nope.d1", "nope.3i"), Eq3Error),
+        (eq6, ("nope.d1", "nope.6i"), Eq6Error),
     ],
 )
 def test_commands_raise_on_missing_file(
@@ -241,7 +241,7 @@ def test_commands_raise_on_missing_file(
 @pytest.mark.parametrize("stem", NON_ASCII_STEMS)
 @pytest.mark.parametrize(
     ("command", "extensions"),
-    [(run_eqpt, (".d0",)), (run_eq3nr, (".d1", ".3i")), (run_eq6, (".d1", ".6i"))],
+    [(eqpt, (".d0",)), (eq3nr, (".d1", ".3i")), (eq6, (".d1", ".6i"))],
     ids=["eqpt", "eq3nr", "eq6"],
 )
 def test_commands_report_missing_non_ascii_file(
@@ -273,7 +273,7 @@ def test_commands_report_missing_non_ascii_file(
 
 @pytest.mark.parametrize(
     ("command", "args"),
-    [(run_eqpt, ("nope.d0",)), (run_eq3nr, ("nope.d1", "nope.3i")), (run_eq6, ("nope.d1", "nope.6i"))],
+    [(eqpt, ("nope.d0",)), (eq3nr, ("nope.d1", "nope.3i")), (eq6, ("nope.d1", "nope.6i"))],
 )
 def test_commands_ignore_errors_without_error_check(
     monkeypatch: pytest.MonkeyPatch,
@@ -301,7 +301,7 @@ def test_commands_ignore_errors_without_error_check(
 
 @pytest.mark.parametrize(
     ("command", "args"),
-    [(run_eqpt, ("data0",)), (run_eq3nr, ("data1", "input")), (run_eq6, ("data1", "input"))],
+    [(eqpt, ("data0",)), (eq3nr, ("data1", "input")), (eq6, ("data1", "input"))],
 )
 def test_commands_raise_if_executable_is_missing(
     monkeypatch: pytest.MonkeyPatch,
@@ -310,7 +310,7 @@ def test_commands_raise_if_executable_is_missing(
     args: tuple[str, ...],
 ) -> None:
     """
-    Ensure that `run_eqpt`, `run_eq3nr` and `run_eq6` raise a `FileNotFoundError` if their executable is missing.
+    Ensure that `eqpt`, `eq3nr` and `eq6` raise a `FileNotFoundError` if their executable is missing.
 
     This is the same type that `Popen` raises if it cannot find an executable,
     so callers see one type of error for a missing executable.
@@ -334,7 +334,7 @@ def test_commands_run_files_with_non_ascii_names(
     stem: str,
 ) -> None:
     """
-    Ensure that `run_eqpt`, `run_eq3nr` and `run_eq6` read and write files with non-ASCII names.
+    Ensure that `eqpt`, `eq3nr` and `eq6` read and write files with non-ASCII names.
 
     The test data files are copied into a temporary directory, all named
     `stem`, and the command is run in that directory.
@@ -344,7 +344,7 @@ def test_commands_run_files_with_non_ascii_names(
     @param run         The command to run, its inputs and the extensions of the files it writes
     @param stem        The non-ASCII stem of the filenames
     """
-    command = cast("Callable[..., CommandResult]", getattr(eq36, f"run_{run.executable}"))
+    command = cast("Callable[..., CommandResult]", getattr(eq36, run.executable))
     monkeypatch.chdir(tmp_path)
     args = copy_inputs(run.inputs, stem, tmp_path)
 
@@ -380,12 +380,12 @@ def popen_args(monkeypatch: pytest.MonkeyPatch) -> list[list[object]]:
 @pytest.mark.parametrize(
     ("command", "args"),
     [
-        pytest.param(run_eqpt, (f"{ANSI_UNENCODABLE}.d0",), id="eqpt"),
-        pytest.param(run_eqpt, (Path(f"{ANSI_UNENCODABLE}.d0"),), id="eqpt-path"),
-        pytest.param(run_eq3nr, (f"{ANSI_UNENCODABLE}.d1", "input.3i"), id="eq3nr-data1"),
-        pytest.param(run_eq3nr, ("data1.d1", f"{ANSI_UNENCODABLE}.3i"), id="eq3nr-input"),
-        pytest.param(run_eq6, (f"{ANSI_UNENCODABLE}.d1", "input.6i"), id="eq6-data1"),
-        pytest.param(run_eq6, ("data1.d1", f"{ANSI_UNENCODABLE}.6i"), id="eq6-input"),
+        pytest.param(eqpt, (f"{ANSI_UNENCODABLE}.d0",), id="eqpt"),
+        pytest.param(eqpt, (Path(f"{ANSI_UNENCODABLE}.d0"),), id="eqpt-path"),
+        pytest.param(eq3nr, (f"{ANSI_UNENCODABLE}.d1", "input.3i"), id="eq3nr-data1"),
+        pytest.param(eq3nr, ("data1.d1", f"{ANSI_UNENCODABLE}.3i"), id="eq3nr-input"),
+        pytest.param(eq6, (f"{ANSI_UNENCODABLE}.d1", "input.6i"), id="eq6-data1"),
+        pytest.param(eq6, ("data1.d1", f"{ANSI_UNENCODABLE}.6i"), id="eq6-input"),
     ],
 )
 def test_commands_reject_names_the_ansi_code_page_cannot_represent(
@@ -424,11 +424,11 @@ def test_commands_reject_names_the_ansi_code_page_cannot_represent(
 @pytest.mark.parametrize(
     ("command", "args"),
     [
-        pytest.param(run_eqpt, (TOO_LONG,), id="eqpt"),
-        pytest.param(run_eq3nr, (TOO_LONG, "input.3i"), id="eq3nr-data1"),
-        pytest.param(run_eq3nr, ("data1.d1", TOO_LONG), id="eq3nr-input"),
-        pytest.param(run_eq6, (TOO_LONG, "input.6i"), id="eq6-data1"),
-        pytest.param(run_eq6, ("data1.d1", TOO_LONG), id="eq6-input"),
+        pytest.param(eqpt, (TOO_LONG,), id="eqpt"),
+        pytest.param(eq3nr, (TOO_LONG, "input.3i"), id="eq3nr-data1"),
+        pytest.param(eq3nr, ("data1.d1", TOO_LONG), id="eq3nr-input"),
+        pytest.param(eq6, (TOO_LONG, "input.6i"), id="eq6-data1"),
+        pytest.param(eq6, ("data1.d1", TOO_LONG), id="eq6-input"),
     ],
 )
 def test_commands_reject_long_names(
@@ -453,7 +453,7 @@ def test_commands_reject_long_names(
 
 @pytest.mark.parametrize("cwd", ["out", Path("out")])
 @pytest.mark.parametrize(
-    ("command", "args"), [(run_eqpt, ("data0",)), (run_eq3nr, ("data1", "input")), (run_eq6, ("data1", "input"))]
+    ("command", "args"), [(eqpt, ("data0",)), (eq3nr, ("data1", "input")), (eq6, ("data1", "input"))]
 )
 def test_commands_pass_absolute_paths_with_cwd(
     run_args: list[tuple[tuple[object, ...], dict[str, object]]],
@@ -462,7 +462,7 @@ def test_commands_pass_absolute_paths_with_cwd(
     cwd: str | Path,
 ) -> None:
     """
-    Ensure that, given a `cwd`, `run_eqpt`, `run_eq3nr` and `run_eq6` pass relative files to `_run` as absolute paths.
+    Ensure that, given a `cwd`, `eqpt`, `eq3nr` and `eq6` pass relative files to `_run` as absolute paths.
 
     The files are resolved against the caller's working directory rather than
     `cwd`. The `cwd` itself, and the filename used in error messages, are
@@ -483,7 +483,7 @@ def test_commands_pass_absolute_paths_with_cwd(
 
 
 @pytest.mark.parametrize(
-    ("command", "args"), [(run_eqpt, ("data0",)), (run_eq3nr, ("data1", "input")), (run_eq6, ("data1", "input"))]
+    ("command", "args"), [(eqpt, ("data0",)), (eq3nr, ("data1", "input")), (eq6, ("data1", "input"))]
 )
 def test_commands_pass_absolute_files_unchanged_with_cwd(
     tmp_path: Path,
@@ -492,7 +492,7 @@ def test_commands_pass_absolute_files_unchanged_with_cwd(
     args: tuple[str, ...],
 ) -> None:
     """
-    Ensure that, given a `cwd`, `run_eqpt`, `run_eq3nr` and `run_eq6` pass absolute files to `_run` unchanged.
+    Ensure that, given a `cwd`, `eqpt`, `eq3nr` and `eq6` pass absolute files to `_run` unchanged.
 
     @param tmp_path The temporary directory containing the (absolute) files
     @param run_args The recorded arguments of calls to `eq36.commands._run`
@@ -520,7 +520,7 @@ def test_commands_write_outputs_to_cwd(monkeypatch: pytest.MonkeyPatch, tmp_path
     @param tmp_path    A temporary directory to use as the caller's working directory
     @param run         The command to run, its inputs and the extensions of the files it writes
     """
-    command = cast("Callable[..., CommandResult]", getattr(eq36, f"run_{run.executable}"))
+    command = cast("Callable[..., CommandResult]", getattr(eq36, run.executable))
     monkeypatch.chdir(tmp_path)
     (tmp_path / "inputs").mkdir()
     (tmp_path / "out").mkdir()
@@ -539,7 +539,7 @@ def test_commands_read_files_relative_to_caller_with_symlinked_cwd(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, run: Run
 ) -> None:
     """
-    Ensure that `run_eqpt`, `run_eq3nr` and `run_eq6` read the caller's files when `cwd` is a symbolic link.
+    Ensure that `eqpt`, `eq3nr` and `eq6` read the caller's files when `cwd` is a symbolic link.
 
     The link, in the caller's working directory, points to a directory
     elsewhere. A path that climbed out of `cwd` with `".."` would be resolved
@@ -550,7 +550,7 @@ def test_commands_read_files_relative_to_caller_with_symlinked_cwd(
     @param tmp_path    A temporary directory containing the caller's working directory and the link's target
     @param run         The command to run, its inputs and the extensions of the files it writes
     """
-    command = cast("Callable[..., CommandResult]", getattr(eq36, f"run_{run.executable}"))
+    command = cast("Callable[..., CommandResult]", getattr(eq36, run.executable))
     caller, target = tmp_path / "caller", tmp_path / "elsewhere" / "target"
     caller.mkdir()
     target.mkdir(parents=True)
@@ -575,7 +575,7 @@ def test_commands_raise_for_invalid_cwd(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cwd: str, error_type: type[OSError]
 ) -> None:
     """
-    Ensure that `run_eqpt` raises an `OSError`, naming `cwd`, if `cwd` is not an existing directory.
+    Ensure that `eqpt` raises an `OSError`, naming `cwd`, if `cwd` is not an existing directory.
 
     @param monkeypatch The pytest monkeypatch fixture
     @param tmp_path    A temporary directory to use as the caller's working directory
@@ -586,7 +586,7 @@ def test_commands_raise_for_invalid_cwd(
     (tmp_path / "file").touch()
 
     with pytest.raises(error_type) as excinfo:
-        _ = run_eqpt("data0", cwd=cwd)
+        _ = eqpt("data0", cwd=cwd)
 
     assert not isinstance(excinfo.value, Eq36Error)
     assert excinfo.value.filename == cwd
@@ -594,7 +594,7 @@ def test_commands_raise_for_invalid_cwd(
 
 @pytest.mark.parametrize(
     ("command", "extensions"),
-    [(run_eqpt, (".d0",)), (run_eq3nr, (".d1", ".3i")), (run_eq6, (".d1", ".6i"))],
+    [(eqpt, (".d0",)), (eq3nr, (".d1", ".3i")), (eq6, (".d1", ".6i"))],
     ids=["eqpt", "eq3nr", "eq6"],
 )
 def test_commands_reject_names_too_long_once_absolute(
@@ -655,9 +655,9 @@ def test_result_paths_are_named_after_input_file(
     @param inputfile The input file to pass to the command
     @param name      The expected stem of the output files
     """
-    eq3_result = run_eq3nr("data1", inputfile)
-    eq6_result = run_eq6("data1", inputfile)
-    eqpt_result = run_eqpt(inputfile)
+    eq3_result = eq3nr("data1", inputfile)
+    eq6_result = eq6("data1", inputfile)
+    eqpt_result = eqpt(inputfile)
 
     assert len(run_args) == 3
     assert eq3_result.output_path == str(Path.cwd() / f"{name}.3o")
@@ -689,9 +689,9 @@ def test_result_paths_are_in_cwd(
     expected = Path.cwd() / "out"
     cwd = expected if cwd_is_absolute else Path("out")
 
-    eq3_result = run_eq3nr("data1", Path("inputs", "nacl.3i"), cwd=cwd)
-    eq6_result = run_eq6("data1", Path("inputs", "nacl.6i"), cwd=cwd)
-    eqpt_result = run_eqpt(Path("inputs", "cmp.d0"), cwd=cwd)
+    eq3_result = eq3nr("data1", Path("inputs", "nacl.3i"), cwd=cwd)
+    eq6_result = eq6("data1", Path("inputs", "nacl.6i"), cwd=cwd)
+    eqpt_result = eqpt(Path("inputs", "cmp.d0"), cwd=cwd)
 
     assert len(run_args) == 3
     assert (eq3_result.output_path, eq3_result.pickup_path) == (str(expected / "nacl.3o"), str(expected / "nacl.3p"))
@@ -740,7 +740,7 @@ def test_results_name_files_written_by_binaries(
     @param run         The command to run, its inputs and the extensions of the files it writes
     @param use_cwd     Whether to run the command in an `out` subdirectory rather than the caller's directory
     """
-    command = cast("Callable[..., CommandResult]", getattr(eq36, f"run_{run.executable}"))
+    command = cast("Callable[..., CommandResult]", getattr(eq36, run.executable))
     monkeypatch.chdir(tmp_path)
     outdir = tmp_path / "out" if use_cwd else tmp_path
     outdir.mkdir(exist_ok=True)
@@ -764,9 +764,9 @@ def test_results_name_files_written_by_binaries(
 @pytest.mark.parametrize(
     ("command", "args", "missing"),
     [
-        (run_eqpt, ("cmp.d0",), "cmp.d1"),
-        (run_eq3nr, ("cmp.d1", "nacl.3i"), "nacl.3o"),
-        (run_eq6, ("cmp.d1", "nacl.6i"), "nacl.6o"),
+        (eqpt, ("cmp.d0",), "cmp.d1"),
+        (eq3nr, ("cmp.d1", "nacl.3i"), "nacl.3o"),
+        (eq6, ("cmp.d1", "nacl.6i"), "nacl.6o"),
     ],
     ids=["eqpt", "eq3nr", "eq6"],
 )
@@ -786,13 +786,13 @@ def test_commands_raise_if_main_output_is_missing(
         _ = command(*args)
 
     assert not isinstance(excinfo.value, Eq36Error)
-    assert str(excinfo.value).startswith(f"{command.__name__.removeprefix('run_')} output file ")
+    assert str(excinfo.value).startswith(f"{command.__name__} output file ")
     assert repr(str(Path.cwd() / missing)) in str(excinfo.value)
 
 
 @pytest.mark.usefixtures("silent_run")
 @pytest.mark.parametrize(
-    ("command", "args"), [(run_eqpt, ("cmp.d0",)), (run_eq3nr, ("cmp.d1", "nacl.3i")), (run_eq6, ("cmp.d1", "nacl.6i"))]
+    ("command", "args"), [(eqpt, ("cmp.d0",)), (eq3nr, ("cmp.d1", "nacl.3i")), (eq6, ("cmp.d1", "nacl.6i"))]
 )
 def test_commands_do_not_require_outputs_without_error_check(
     command: Callable[..., CommandResult], args: tuple[str, ...]
@@ -813,14 +813,14 @@ def test_commands_do_not_require_outputs_without_error_check(
         assert result.pickup_path is None
 
 
-@pytest.mark.parametrize(("command", "inputfile"), [(run_eq3nr, "nacl.3i"), (run_eq6, "nacl.6i")])
+@pytest.mark.parametrize(("command", "inputfile"), [(eq3nr, "nacl.3i"), (eq6, "nacl.6i")])
 def test_eq3nr_and_eq6_do_not_require_pickup_file(
     run_args_without_pickup: RunArgs,
     command: Callable[..., Eq3Result | Eq6Result],
     inputfile: str,
 ) -> None:
     """
-    Ensure that `run_eq3nr` and `run_eq6` succeed without a pickup file, and have no pickup path.
+    Ensure that `eq3nr` and `eq6` succeed without a pickup file, and have no pickup path.
 
     The binaries do not write a pickup file if the input file says not to, so
     its absence is not an error. The stub writes only the main output file.
@@ -836,7 +836,7 @@ def test_eq3nr_and_eq6_do_not_require_pickup_file(
     assert result.pickup_path is None
 
 
-@pytest.mark.parametrize(("command", "inputfile"), [(run_eq3nr, "nacl.3i"), (run_eq6, "nacl.6i")])
+@pytest.mark.parametrize(("command", "inputfile"), [(eq3nr, "nacl.3i"), (eq6, "nacl.6i")])
 @pytest.mark.parametrize("error_check", [True, False])
 def test_eq3nr_and_eq6_report_pickup_file_left_by_earlier_run(
     run_args_without_pickup: RunArgs,
@@ -846,7 +846,7 @@ def test_eq3nr_and_eq6_report_pickup_file_left_by_earlier_run(
     error_check: bool,
 ) -> None:
     """
-    Ensure that `run_eq3nr` and `run_eq6` report a pickup file that exists, even if the run did not write it.
+    Ensure that `eq3nr` and `eq6` report a pickup file that exists, even if the run did not write it.
 
     This documents the current behavior: whether the pickup file exists is
     checked, not whether the run wrote it, regardless of `error_check`.
@@ -867,7 +867,7 @@ def test_eq3nr_and_eq6_report_pickup_file_left_by_earlier_run(
 
 def test_eq3nr_runs_without_writing_pickup_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """
-    Ensure that `run_eq3nr` succeeds on a problem that turns off the pickup file, which the binary then does not write.
+    Ensure that `eq3nr` succeeds on a problem that turns off the pickup file, which the binary then does not write.
 
     @param monkeypatch The pytest monkeypatch fixture
     @param tmp_path    A temporary directory in which to run the command
@@ -890,7 +890,7 @@ def test_eq3nr_runs_without_writing_pickup_file(monkeypatch: pytest.MonkeyPatch,
     with Path("nopickup.3i").open("w") as fp:
         dump_eq3(Eq3Input(problems=(problem,)), fp)
 
-    result = run_eq3nr(data1, "nopickup.3i", timeout=30)
+    result = eq3nr(data1, "nopickup.3i", timeout=30)
 
     assert Path(result.output_path).is_file()
     assert result.pickup_path is None
@@ -898,7 +898,7 @@ def test_eq3nr_runs_without_writing_pickup_file(monkeypatch: pytest.MonkeyPatch,
 
 
 @pytest.mark.parametrize(
-    ("command", "args"), [(run_eqpt, ("data0",)), (run_eq3nr, ("data1", "input")), (run_eq6, ("data1", "input"))]
+    ("command", "args"), [(eqpt, ("data0",)), (eq3nr, ("data1", "input")), (eq6, ("data1", "input"))]
 )
 def test_commands_take_options_by_keyword_only(
     run_args: list[tuple[tuple[object, ...], dict[str, object]]],

@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 import msgspec
 import pytest
 
-from eq36 import run_eq3nr, run_eq6, run_eqpt
+from eq36 import eq3nr, eq6, eqpt
 from eq36.inputs import dump_eq3, dump_eq6
 from eq36.inputs.eq3 import Eq3Input
 from eq36.inputs.eq6 import ConstantTemperature, Eq6Input, Eq6Problem
@@ -58,7 +58,7 @@ def data1_file(tmp_path_factory: pytest.TempPathFactory) -> Callable[[str], Path
             cwd = Path.cwd()
             try:
                 os.chdir(directory)
-                _ = run_eqpt(f"{database}.d0")
+                _ = eqpt(f"{database}.d0")
             finally:
                 os.chdir(cwd)
             made[database] = directory / f"{database}.d1"
@@ -102,7 +102,7 @@ def run_eq3_input(eq3: Eq3Input, name: str) -> Output[Eq3Step]:
     """
     with Path(f"{name}.3i").open("w", newline="") as fp:
         dump_eq3(eq3, fp)
-    _ = run_eq3nr(DATA1, f"{name}.3i")
+    _ = eq3nr(DATA1, f"{name}.3i")
     return parse_eq3(f"{name}.3o")
 
 
@@ -117,7 +117,7 @@ def run_eq6_input(eq6_input: Eq6Input, name: str) -> Output[Eq6Step]:
     """
     with Path(f"{name}.6i").open("w", newline="") as fp:
         dump_eq6(eq6_input, fp)
-    _ = run_eq6(DATA1, f"{name}.6i")
+    _ = eq6(DATA1, f"{name}.6i")
     return parse_eq6(f"{name}.6o")
 
 
@@ -176,7 +176,7 @@ def test_rendered_eq3_runs_like_corpus(
     """
     use_database(data1_file, database_of(path))
     _ = shutil.copy(MENU_DIR / path, workdir / "expected.3i")
-    _ = run_eq3nr(DATA1, "expected.3i")
+    _ = eq3nr(DATA1, "expected.3i")
     expected = parse_eq3("expected.3o")
     assert run_eq3_input(eq3, "actual") == expected
     assert not errors(expected)
@@ -201,7 +201,7 @@ def test_rendered_eq6_runs_like_corpus(
     """
     use_database(data1_file, database_of(path))
     _ = shutil.copy(MENU_DIR / path, workdir / "expected.6i")
-    _ = run_eq6(DATA1, "expected.6i")
+    _ = eq6(DATA1, "expected.6i")
     expected = parse_eq6("expected.6o")
     assert run_eq6_input(eq6_input, "actual") == expected
     assert not errors(expected)

@@ -9,30 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **`cwd`** argument to `run_eqpt`, `run_eq3nr` and `run_eq6`, the directory in
-  which to run the binary and write its outputs; relative input paths are still
-  resolved against the current working directory.
+- **`cwd`** argument to `eqpt`, `eq3nr` and `eq6`, the directory in which to run
+  the binary and write its outputs; relative input paths are still resolved
+  against the current working directory.
 - **`standardize_path`** in `eq36.paths`, to prepare a file path to be passed to
   a binary run in another working directory.
 - **`EqptResult`, `Eq3Result` and `Eq6Result`** in `eq36.commands`, also exported
   from `eq36`, holding the `stdout` and `stderr` of a binary and the absolute
   paths of the files it writes; the pickup path is `None` if there is no pickup.
-- **`eqpt`, `eq3nr` and `eq6`** in `eq36.commands`, which write the input file
+- **`eq36.runners`** module, whose `eqpt`, `eq3nr` and `eq6` write the input file
   (for EQ3NR and EQ6), run the binary and parse what it writes, returning an
   `EqptOutput`, `Eq3Output` or `Eq6Output`.
-- **`chain`** in `eq36.commands`, to run a sequence of EQ3NR and EQ6 problems,
+- **`chain`** in `eq36.runners`, to run a sequence of EQ3NR and EQ6 problems,
   starting each EQ6 problem from the pickup file of the problem before it.
 
 ### Changed
 
-- **`eqpt`, `eq3nr` and `eq6`** functions renamed to `run_eqpt`, `run_eq3nr`
-  and `run_eq6`; the command-line programs keep their names.
-- **`run_eqpt`, `run_eq3nr` and `run_eq6`** return an `EqptResult`, `Eq3Result`
-  or `Eq6Result` rather than a `(stdout, stderr)` tuple.
-- **`run_eqpt`, `run_eq3nr` and `run_eq6`** raise `FileNotFoundError` if the
-  binary does not write its data1 or output file, unless `error_check=False`.
-- **`timeout` and `error_check`** arguments of `run_eqpt`, `run_eq3nr` and
-  `run_eq6` are keyword-only, as is the new `cwd`.
+- **`eqpt`, `eq3nr` and `eq6`** return an `EqptResult`, `Eq3Result` or
+  `Eq6Result` rather than a `(stdout, stderr)` tuple.
+- **`eqpt`, `eq3nr` and `eq6`** raise `FileNotFoundError` if the binary does not
+  write its data1 or output file, unless `error_check=False`.
+- **`timeout` and `error_check`** arguments of `eqpt`, `eq3nr` and `eq6` are
+  keyword-only, as is the new `cwd`.
 - **`RawBottomHalf.from_pickup`** reads EQ6 PICKUP files, and EQ3NR PICKUP files
   written with `iopt(19)` set, dropping the top halves (menu format only).
 

@@ -74,7 +74,7 @@ its input files, and to read its output files. For example, to describe a
 solution, run EQ3NR on it, and read its ionic strength:
 
 ```python
-from eq36 import run_eq3nr
+from eq36 import eq3nr
 from eq36.inputs import dump_eq3
 from eq36.inputs.enums import ValueConstraint
 from eq36.inputs.eq3 import BalanceOn, BasisConstraint, Eq3Input, Eq3Problem, LogFO2, Valued
@@ -96,14 +96,14 @@ solution = Eq3Problem(
 with open("nacl.3i", "w") as fp:
     dump_eq3(Eq3Input(problems=(solution,)), fp)
 
-run_eq3nr("cmp.d1", "nacl.3i")
+eq3nr("cmp.d1", "nacl.3i")
 print(parse_eq3("nacl.3o").problems[0].steps[0].aqueous_properties.ionic_strength)
 ```
 
 For more, see:
 
-- [Running EQ3/6 from Python](docs/running.md): the `run_eqpt`, `run_eq3nr` and
-  `run_eq6` functions and their errors;
+- [Running EQ3/6 from Python](docs/running.md): the `eqpt`, `eq3nr` and `eq6`
+  functions and their errors;
 - [Writing Input Files](docs/inputs.md): EQ3NR and EQ6 problems, and starting
   EQ6 from the PICKUP file that EQ3NR writes;
 - [Reading Output Files](docs/outputs.md): parsing EQ3NR and EQ6 output files

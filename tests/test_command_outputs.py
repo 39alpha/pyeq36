@@ -1,5 +1,5 @@
 """
-Test the `eqpt`, `eq3nr` and `eq6` functions in `eq36.commands`, which run the binaries and parse the files they write.
+Test the functions in `eq36.runners`, which run the EQ3/6 binaries and parse the files they write.
 
 The binaries are run on the EQ3/6 test data, in a temporary working directory.
 """
@@ -12,12 +12,12 @@ from typing import TYPE_CHECKING
 import msgspec
 import pytest
 
-from eq36.commands import Eq3Output, Eq6Output, EqptOutput, chain, eq3nr, eq6, eqpt
 from eq36.inputs.enums import Eq3ModelOptions, PickupFile, ValueConstraint
 from eq36.inputs.eq3 import BalanceOn, BasisConstraint, Eq3Input, Eq3Problem, LogFO2, Valued
 from eq36.inputs.eq6 import Eq6Input, Eq6Problem
 from eq36.outputs import ParserError, ReportedError, parse_eq3, parse_eq6, read_data1
 from eq36.outputs.pickup import RawBottomHalf
+from eq36.runners import Eq3Output, Eq6Output, EqptOutput, chain, eq3nr, eq6, eqpt
 from tests.inputs.problems import CRISQTZ, J13WSF, J13WSF_6I
 from tests.runs import copy_inputs
 
