@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **`cwd`** argument to `eqpt`, `eq3nr` and `eq6`, the directory in which to run
-  the binary and write its outputs; relative input paths are still resolved
-  against the current working directory.
+- **`cwd`** argument to `run_eqpt`, `run_eq3nr` and `run_eq6`, the directory in
+  which to run the binary and write its outputs; relative input paths are still
+  resolved against the current working directory.
 - **`standardize_path`** in `eq36.paths`, to prepare a file path to be passed to
   a binary run in another working directory.
 - **`EqptResult`, `Eq3Result` and `Eq6Result`** in `eq36.commands`, also exported
@@ -20,10 +20,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **`eqpt`, `eq3nr` and `eq6`** return an `EqptResult`, `Eq3Result` or
-  `Eq6Result` rather than a `(stdout, stderr)` tuple.
-- **`eqpt`, `eq3nr` and `eq6`** raise `FileNotFoundError` if the binary does not
-  write its data1 or output file, unless `error_check=False`.
+- **`eqpt`, `eq3nr` and `eq6`** functions renamed to `run_eqpt`, `run_eq3nr`
+  and `run_eq6`; the command-line programs keep their names.
+- **`run_eqpt`, `run_eq3nr` and `run_eq6`** return an `EqptResult`, `Eq3Result`
+  or `Eq6Result` rather than a `(stdout, stderr)` tuple.
+- **`run_eqpt`, `run_eq3nr` and `run_eq6`** raise `FileNotFoundError` if the
+  binary does not write its data1 or output file, unless `error_check=False`.
 
 ## [v0.3.0]
 

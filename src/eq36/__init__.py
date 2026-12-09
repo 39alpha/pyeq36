@@ -10,9 +10,9 @@ from eq36.commands import (
     EqptError,
     EqptResult,
     RunCode,
-    eq3nr,
-    eq6,
-    eqpt,
+    run_eq3nr,
+    run_eq6,
+    run_eqpt,
 )
 
 __all__ = [
@@ -25,7 +25,7 @@ __all__ = [
     "EqptError",
     "EqptResult",
     "RunCode",
-    "eq3nr",
-    "eq6",
-    "eqpt",
+    "run_eq3nr",
+    "run_eq6",
+    "run_eqpt",
 ]

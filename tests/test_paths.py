@@ -611,9 +611,7 @@ def test_standardize_path_does_not_resolve_symlinks(monkeypatch: pytest.MonkeyPa
     assert standardize_path(Path("link", "ok.d1"), "out") == str(Path.cwd() / "link" / "ok.d1")
 
 
-def test_standardize_path_accepts_maximum_length_once_absolute(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_standardize_path_accepts_maximum_length_once_absolute(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """
     Ensure that `standardize_path` accepts a relative filepath that is exactly `MAX_FILEPATH_BYTES` bytes once absolute.
 

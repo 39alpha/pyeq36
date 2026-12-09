@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 import msgspec
 import pytest
 
-from eq36 import eq3nr, eq6, eqpt
+from eq36 import run_eq3nr, run_eq6, run_eqpt
 from eq36.inputs import dump_eq3, dump_eq6
 from eq36.inputs.eq3 import Eq3Input
 from eq36.inputs.eq6 import ConstantTemperature, Eq6Input, Eq6Problem
@@ -58,7 +58,7 @@ def data1_file(tmp_path_factory: pytest.TempPathFactory) -> Callable[[str], Path
             cwd = Path.cwd()
             try:
                 os.chdir(directory)
-                _ = eqpt(f"{database}.d0")
+                _ = run_eqpt(f"{database}.d0")
             finally:
                 os.chdir(cwd)
             made[database] = directory / f"{database}.d1"
@@ -91,7 +91,7 @@ def use_database(data1_file: Callable[[str], Path], database: str) -> None:
     _ = shutil.copy(data1_file(database), DATA1)
 
 
-def run_eq3(eq3: Eq3Input, name: str) -> Output[Eq3Step]:
+def run_eq3_input(eq3: Eq3Input, name: str) -> Output[Eq3Step]:
     """
     Render an EQ3NR input file into the working directory, run EQ3NR on it, and parse the output.
 
@@ -102,11 +102,11 @@ def run_eq3(eq3: Eq3Input, name: str) -> Output[Eq3Step]:
     """
     with Path(f"{name}.3i").open("w", newline="") as fp:
         dump_eq3(eq3, fp)
-    _ = eq3nr(DATA1, f"{name}.3i")
+    _ = run_eq3nr(DATA1, f"{name}.3i")
     return parse_eq3(f"{name}.3o")
 
 
-def run_eq6(eq6_input: Eq6Input, name: str) -> Output[Eq6Step]:
+def run_eq6_input(eq6_input: Eq6Input, name: str) -> Output[Eq6Step]:
     """
     Render an EQ6 input file into the working directory, run EQ6 on it, and parse the output.
 
@@ -117,7 +117,7 @@ def run_eq6(eq6_input: Eq6Input, name: str) -> Output[Eq6Step]:
     """
     with Path(f"{name}.6i").open("w", newline="") as fp:
         dump_eq6(eq6_input, fp)
-    _ = eq6(DATA1, f"{name}.6i")
+    _ = run_eq6(DATA1, f"{name}.6i")
     return parse_eq6(f"{name}.6o")
 
 
@@ -132,10 +132,10 @@ def run_chain(eq3_problem: Eq3Problem, eq6_problem: Eq6Problem) -> tuple[Output[
 
     @return The parsed outputs of EQ3NR and EQ6
     """
-    eq3_output = run_eq3(Eq3Input(problems=(eq3_problem,)), "chain")
+    eq3_output = run_eq3_input(Eq3Input(problems=(eq3_problem,)), "chain")
     (bottom_half,) = RawBottomHalf.from_pickup("chain.3p")
     eq6_problem = msgspec.structs.replace(eq6_problem, bottom_half=bottom_half)
-    return eq3_output, run_eq6(Eq6Input(problems=(eq6_problem,)), "chain")
+    return eq3_output, run_eq6_input(Eq6Input(problems=(eq6_problem,)), "chain")
 
 
 def errors(output: Output[Eq3Step] | Output[Eq6Step]) -> list[ReportedError]:
@@ -176,9 +176,9 @@ def test_rendered_eq3_runs_like_corpus(
     """
     use_database(data1_file, database_of(path))
     _ = shutil.copy(MENU_DIR / path, workdir / "expected.3i")
-    _ = eq3nr(DATA1, "expected.3i")
+    _ = run_eq3nr(DATA1, "expected.3i")
     expected = parse_eq3("expected.3o")
-    assert run_eq3(eq3, "actual") == expected
+    assert run_eq3_input(eq3, "actual") == expected
     assert not errors(expected)
 
 
@@ -201,9 +201,9 @@ def test_rendered_eq6_runs_like_corpus(
     """
     use_database(data1_file, database_of(path))
     _ = shutil.copy(MENU_DIR / path, workdir / "expected.6i")
-    _ = eq6(DATA1, "expected.6i")
+    _ = run_eq6(DATA1, "expected.6i")
     expected = parse_eq6("expected.6o")
-    assert run_eq6(eq6_input, "actual") == expected
+    assert run_eq6_input(eq6_input, "actual") == expected
     assert not errors(expected)
 
 
@@ -231,7 +231,7 @@ def test_stacked_eq3_pickup_starts_stacked_eq6(data1_file: Callable[[str], Path]
     @param data1_file The `data1_file` fixture
     """
     use_database(data1_file, "cmp")
-    eq3_output = run_eq3(BO3BUFS, "bo3bufs")
+    eq3_output = run_eq3_input(BO3BUFS, "bo3bufs")
     assert len(eq3_output.problems) == 3
     assert not errors(eq3_output)
 
@@ -241,7 +241,7 @@ def test_stacked_eq3_pickup_starts_stacked_eq6(data1_file: Callable[[str], Path]
         Eq6Problem(title=f"Borate buffer {n}", temperature=ConstantTemperature(celsius=25.0), bottom_half=bottom_half)
         for n, bottom_half in enumerate(bottom_halves, 1)
     )
-    eq6_output = run_eq6(Eq6Input(problems=problems), "buffers")
+    eq6_output = run_eq6_input(Eq6Input(problems=problems), "buffers")
     assert len(eq6_output.problems) == 3
     assert not errors(eq6_output)
 
@@ -257,7 +257,7 @@ def test_stacked_eq6_runs_each_problem(data1_file: Callable[[str], Path]) -> Non
     @param data1_file The `data1_file` fixture
     """
     use_database(data1_file, "cmp")
-    single = run_eq6(CRISQTZ, "single")
-    stacked = run_eq6(Eq6Input(problems=CRISQTZ.problems * 2), "stacked")
+    single = run_eq6_input(CRISQTZ, "single")
+    stacked = run_eq6_input(Eq6Input(problems=CRISQTZ.problems * 2), "stacked")
     assert not errors(stacked)
     assert stacked.problems == single.problems * 2

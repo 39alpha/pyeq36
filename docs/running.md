@@ -1,14 +1,15 @@
 # Running EQ3/6 from Python
 
-The `eqpt`, `eq3nr` and `eq6` functions run the bundled binaries (or your own;
-see [Using Your Own Binaries](../README.md#using-your-own-binaries)):
+The `run_eqpt`, `run_eq3nr` and `run_eq6` functions run the bundled `eqpt`,
+`eq3nr` and `eq6` binaries (or your own; see
+[Using Your Own Binaries](../README.md#using-your-own-binaries)):
 
 ```python
-from eq36 import eq3nr, eq6, eqpt
+from eq36 import run_eq3nr, run_eq6, run_eqpt
 
-eqpt("cmp.d0")              # writes cmp.d1, cmp.d1f, cmp.po and cmp.s
-eq3nr("cmp.d1", "nacl.3i")  # writes nacl.3o and nacl.3p
-eq6("cmp.d1", "nacl.6i")    # writes nacl.6o, nacl.6p and other files
+run_eqpt("cmp.d0")              # writes cmp.d1, cmp.d1f, cmp.po and cmp.s
+run_eq3nr("cmp.d1", "nacl.3i")  # writes nacl.3o and nacl.3p
+run_eq6("cmp.d1", "nacl.6i")    # writes nacl.6o, nacl.6p and other files
 ```
 
 Each binary writes its output files to the current working directory, named
@@ -19,20 +20,20 @@ after its input file.
 Each function returns a result holding the `stdout` and `stderr` of the binary
 as bytes, and the absolute paths of the main files it writes:
 
-| Function | Result       | `output_path`      | `pickup_path` |
-|----------|--------------|--------------------|---------------|
-| `eqpt`   | `EqptResult` | data1 file (`.d1`) | (none)        |
-| `eq3nr`  | `Eq3Result`  | `.3o`              | `.3p`         |
-| `eq6`    | `Eq6Result`  | `.6o`              | `.6p`         |
+| Function    | Result       | `output_path`      | `pickup_path` |
+|-------------|--------------|--------------------|---------------|
+| `run_eqpt`  | `EqptResult` | data1 file (`.d1`) | (none)        |
+| `run_eq3nr` | `Eq3Result`  | `.3o`              | `.3p`         |
+| `run_eq6`   | `Eq6Result`  | `.6o`              | `.6p`         |
 
 The paths can be passed straight to `read_data1`, `parse_eq3` and `parse_eq6`
 in `eq36.outputs`:
 
 ```python
-from eq36 import eq3nr
+from eq36 import run_eq3nr
 from eq36.outputs import parse_eq3
 
-result = eq3nr("cmp.d1", "nacl.3i")
+result = run_eq3nr("cmp.d1", "nacl.3i")
 speciation = parse_eq3(result.output_path)
 ```
 
@@ -54,12 +55,12 @@ and parse its output before the directory is removed:
 ```python
 from tempfile import TemporaryDirectory
 
-from eq36 import eq3nr
+from eq36 import run_eq3nr
 from eq36.outputs import parse_eq3
 
 with TemporaryDirectory() as tmpdir:
-    result = eq3nr("cmp.d1", "nacl.3i", cwd=tmpdir)  # reads ./cmp.d1 and ./nacl.3i
-    speciation = parse_eq3(result.output_path)        # reads tmpdir/nacl.3o
+    result = run_eq3nr("cmp.d1", "nacl.3i", cwd=tmpdir)  # reads ./cmp.d1 and ./nacl.3i
+    speciation = parse_eq3(result.output_path)            # reads tmpdir/nacl.3o
 ```
 
 The paths in the result point into `cwd`. Here they no longer exist once the

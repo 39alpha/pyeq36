@@ -352,8 +352,9 @@ class EqptResult(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     The result of running `eqpt`: its output and the path of the data1 file it writes.
 
     The path is absolute, so it remains valid if the working directory
-    changes. It is constructed from the name of the data0 file. Unless `eqpt`
-    was run with `error_check=False`, the file existed when `eqpt` returned.
+    changes. It is constructed from the name of the data0 file. Unless
+    `run_eqpt` was called with `error_check=False`, the file existed when it
+    returned.
     """
 
     ## The `stdout` output of `eqpt`
@@ -364,7 +365,7 @@ class EqptResult(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     output_path: str
 
 
-def eqpt(
+def run_eqpt(
     data0: str | Path,
     timeout: float | None = None,
     error_check: bool = True,
@@ -424,10 +425,10 @@ class Eq3Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     The result of running `eq3nr`: its output and the paths of the output and pickup files it writes.
 
     The paths are absolute, so they remain valid if the working directory
-    changes. They are constructed from the name of the 3i file. Unless `eq3nr`
-    was run with `error_check=False`, the output file existed when `eq3nr`
-    returned. The pickup file need not exist, since the input file can turn it
-    off.
+    changes. They are constructed from the name of the 3i file. Unless
+    `run_eq3nr` was called with `error_check=False`, the output file existed
+    when it returned. The pickup file need not exist, since the input file can
+    turn it off.
     """
 
     ## The `stdout` output of `eq3nr`
@@ -440,7 +441,7 @@ class Eq3Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     pickup_path: str
 
 
-def eq3nr(
+def run_eq3nr(
     data1: str | Path,
     threei: str | Path,
     timeout: float | None = None,
@@ -504,11 +505,11 @@ class Eq6Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     The result of running `eq6`: its output and the paths of the output and pickup files it writes.
 
     The paths are absolute, so they remain valid if the working directory
-    changes. They are constructed from the name of the 6i file. Unless `eq6`
-    was run with `error_check=False`, the output file existed when `eq6`
-    returned. The pickup file need not exist, since the input file can turn it
-    off. Other files that `eq6` writes, such as the
-    `.6tx` file, are not included.
+    changes. They are constructed from the name of the 6i file. Unless
+    `run_eq6` was called with `error_check=False`, the output file existed
+    when it returned. The pickup file need not exist, since the input file can
+    turn it off. Other files that `eq6` writes, such as the `.6tx` file, are
+    not included.
     """
 
     ## The `stdout` output of `eq6`
@@ -521,7 +522,7 @@ class Eq6Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     pickup_path: str
 
 
-def eq6(
+def run_eq6(
     data1: str | Path,
     sixi: str | Path,
     timeout: float | None = None,
@@ -590,7 +591,7 @@ __all__ = [
     "EqptError",
     "EqptResult",
     "RunCode",
-    "eq3nr",
-    "eq6",
-    "eqpt",
+    "run_eq3nr",
+    "run_eq6",
+    "run_eqpt",
 ]
