@@ -68,9 +68,7 @@ class RawBottomHalf(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=T
             raise ParserError(msg, filename=file, linenum=1)
 
         marker = PICKUP_MARKERS[fmt]
-        parts = re.split(f"^(?={re.escape(marker)})", text, flags=re.MULTILINE)
-        if not parts[0].startswith(marker):
-            parts = parts[1:]
+        parts = re.split(f"^(?={re.escape(marker)})", text, flags=re.MULTILINE)[1:]
 
         halves: list[Self] = []
         for part in parts:
