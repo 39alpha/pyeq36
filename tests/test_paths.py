@@ -2,6 +2,7 @@
 
 import errno
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from eq36.paths import (
     get_lib,
     get_libpath,
     remove_exe,
+    standardize_path,
 )
 from tests.ansi import ANSI_UNENCODABLE, NON_ASCII, ansi_encodable, requires_non_ascii
 from tests.runs import TOO_LONG
@@ -545,3 +547,173 @@ def test_check_filepath_compatibility_counts_encoded_bytes() -> None:
             _ = check_filepath_compatibility(filepath)
     else:
         assert check_filepath_compatibility(filepath) == filepath
+
+
+@pytest.mark.parametrize("filepath", ["ok.d1", Path("dir", "ok.d1"), Path("ok.d1").absolute()])
+def test_standardize_path_without_cwd_returns_filepath_unchanged(filepath: str | Path) -> None:
+    """
+    Ensure that `standardize_path` returns the filepath unchanged, as a string, if no `cwd` is provided.
+
+    @param filepath The filepath to standardize
+    """
+    assert standardize_path(filepath) == str(filepath)
+
+
+@pytest.mark.parametrize("cwd", ["out", Path("out"), Path("out").absolute()])
+def test_standardize_path_returns_absolute_filepath_unchanged(tmp_path: Path, cwd: str | Path) -> None:
+    """
+    Ensure that `standardize_path` returns an absolute filepath unchanged, as a string, if a `cwd` is provided.
+
+    @param tmp_path A temporary directory containing the filepath
+    @param cwd      The working directory in which the filepath will be used
+    """
+    filepath = tmp_path / "dir" / "ok.d1"
+    assert standardize_path(filepath, cwd) == str(filepath)
+
+
+@pytest.mark.parametrize("filepath", ["ok.d1", Path("dir", "ok.d1"), Path("..", "ok.d1")])
+@pytest.mark.parametrize("cwd", ["out", Path("out"), Path("..", "out")])
+def test_standardize_path_resolves_against_callers_working_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, filepath: str | Path, cwd: str | Path
+) -> None:
+    """
+    Ensure that `standardize_path` makes a relative filepath absolute against the caller's working directory, not `cwd`.
+
+    The result does not depend on `cwd`, which need not exist.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory to use as the caller's working directory
+    @param filepath    The relative filepath to standardize
+    @param cwd         The working directory in which the filepath will be used
+    """
+    monkeypatch.chdir(tmp_path)
+    expected = str(Path.cwd() / filepath)
+
+    assert standardize_path(filepath, cwd) == expected
+    assert standardize_path(filepath, Path(cwd).absolute()) == expected
+
+
+def test_standardize_path_does_not_resolve_symlinks(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """
+    Ensure that `standardize_path` keeps symbolic links in the filepath, rather than resolving them.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory to use as the caller's working directory
+    """
+    target = tmp_path / "target"
+    target.mkdir()
+    try:
+        (tmp_path / "link").symlink_to(target, target_is_directory=True)
+    except OSError as err:
+        pytest.skip(f"cannot create a symbolic link: {err}")
+    monkeypatch.chdir(tmp_path)
+
+    assert standardize_path(Path("link", "ok.d1"), "out") == str(Path.cwd() / "link" / "ok.d1")
+
+
+def test_standardize_path_accepts_maximum_length_once_absolute(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """
+    Ensure that `standardize_path` accepts a relative filepath that is exactly `MAX_FILEPATH_BYTES` bytes once absolute.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory to use as the caller's working directory
+    """
+    monkeypatch.chdir(tmp_path)
+    filepath = "a" * (MAX_FILEPATH_BYTES - len(str(Path.cwd())) - 4) + ".d1"
+    expected = str(Path.cwd() / filepath)
+
+    assert len(expected) == MAX_FILEPATH_BYTES
+    assert standardize_path(filepath, "out") == expected
+
+
+def test_standardize_path_rejects_filepath_too_long_once_absolute(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """
+    Ensure that `standardize_path` raises `ValueError`, naming the filepath, if it is too long once absolute.
+
+    The relative filepath is itself short enough, and is accepted if no `cwd`
+    is provided. The cause of the error reports the length limit.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory to use as the caller's working directory
+    """
+    monkeypatch.chdir(tmp_path)
+    filepath = "a" * (MAX_FILEPATH_BYTES - len(str(Path.cwd())) - 3) + ".d1"
+
+    assert len(str(Path.cwd() / filepath)) == MAX_FILEPATH_BYTES + 1
+    assert standardize_path(filepath) == filepath
+    with pytest.raises(ValueError, match=re.escape(f"failed to standardize path {filepath!r}")) as excinfo:
+        _ = standardize_path(filepath, "out")
+
+    assert not isinstance(excinfo.value, UnicodeEncodeError)
+    assert isinstance(excinfo.value.__cause__, ValueError)
+    assert str(MAX_FILEPATH_BYTES) in str(excinfo.value.__cause__)
+
+
+@pytest.mark.skipif(sys.platform.startswith("win"), reason="filepaths are encoded with the ANSI code page on Windows")
+@pytest.mark.parametrize("filepath", ["\ud800.d1", Path("\ud800", "ok.d1")])
+def test_standardize_path_raises_for_unencodable_filepath(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, filepath: str | Path
+) -> None:
+    """
+    Ensure that `standardize_path` raises `UnicodeEncodeError`, naming the filepath, if a `cwd` is provided.
+
+    A lone surrogate that `os.fsencode` cannot map back to a byte cannot be
+    encoded on any filesystem encoding. The error keeps its type, rather than
+    becoming a plain `ValueError`, and its object is the absolute filepath.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory to use as the caller's working directory
+    @param filepath    A filepath containing a lone surrogate
+    """
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(UnicodeEncodeError) as excinfo:
+        _ = standardize_path(filepath, "out")
+
+    assert f"failed to standardize path {str(filepath)!r}" in str(excinfo.value)
+    assert excinfo.value.object == str(Path.cwd() / filepath)
+    assert isinstance(excinfo.value.__cause__, UnicodeEncodeError)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("win"), reason="the ANSI code page is only used on Windows")
+@pytest.mark.skipif(ansi_encodable(ANSI_UNENCODABLE), reason="the ANSI code page is UTF-8")
+def test_standardize_path_raises_for_unencodable_working_directory_on_windows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """
+    Ensure that `standardize_path` raises `UnicodeEncodeError` on Windows for an unencodable working directory.
+
+    The relative filepath is itself encodable, and is accepted if no `cwd` is
+    provided, but the ANSI code page cannot represent the working directory
+    that it is joined to.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory in which to create the working directory
+    """
+    workdir = tmp_path / ANSI_UNENCODABLE
+    workdir.mkdir()
+    monkeypatch.chdir(workdir)
+
+    assert standardize_path("ok.d1") == "ok.d1"
+    with pytest.raises(UnicodeEncodeError, match=re.escape("failed to standardize path 'ok.d1'")):
+        _ = standardize_path("ok.d1", "out")
+
+
+def test_standardize_path_ignores_ansi_code_page_on_other_platforms(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """
+    Ensure that `standardize_path` does not use the ANSI code page for the working directory off Windows.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory in which to create the working directory
+    """
+    workdir = tmp_path / ANSI_UNENCODABLE
+    workdir.mkdir()
+    monkeypatch.chdir(workdir)
+    monkeypatch.setattr(sys, "platform", "linux")
+
+    assert standardize_path("ok.d1", "out") == str(Path.cwd() / "ok.d1")

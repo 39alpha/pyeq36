@@ -165,6 +165,24 @@ def get_libpath(lib: str | Path) -> Path:
 MAX_FILEPATH_BYTES = 1024
 
 
+def _fsencode(filepath: str | Path) -> bytes:
+    """
+    Encode a filepath as the EQ3/6 binaries receive it.
+
+    On Windows, the filepath is encoded with the ANSI code page (`mbcs`), and
+    elsewhere with the filesystem encoding (`os.fsencode`).
+
+    @private
+
+    @param filepath The filepath to encode
+
+    @return The encoded filepath
+
+    @throws UnicodeEncodeError if the filepath cannot be encoded
+    """
+    return str(filepath).encode("mbcs") if sys.platform.startswith("win") else os.fsencode(filepath)
+
+
 def check_filepath_compatibility(filepath: str | Path) -> str:
     """
     Ensure that a filepath can be passed to the EQ3/6 binaries, returning it as a string.
@@ -185,7 +203,7 @@ def check_filepath_compatibility(filepath: str | Path) -> str:
     """
     filepath = str(filepath)
     try:
-        arg = filepath.encode("mbcs") if sys.platform.startswith("win") else os.fsencode(filepath)
+        arg = _fsencode(filepath)
     except UnicodeEncodeError as err:
         msg = f"invalid character in {filepath!r}"
         raise UnicodeEncodeError(err.encoding, err.object, err.start, err.end, msg) from err
@@ -195,6 +213,53 @@ def check_filepath_compatibility(filepath: str | Path) -> str:
     return filepath
 
 
+def standardize_path(filepath: str | Path, cwd: str | Path | None = None) -> str:
+    """
+    Prepare a filepath to be passed to an EQ3/6 binary run in the working directory `cwd`.
+
+    Filepaths are interpreted relative to the caller's working directory, not
+    `cwd`. If `cwd` is provided, a relative filepath is made absolute by
+    joining it to the caller's working directory, without resolving symbolic
+    links, so that the binary finds the same file regardless of its working
+    directory. Absolute filepaths, and any filepath if `cwd` is `None`, are
+    returned unchanged. In every case, the result is checked with
+    `check_filepath_compatibility`.
+
+    @param filepath The filepath to prepare
+    @param cwd      The working directory in which the binary will be run, or
+                    `None` if it will be run in the caller's working directory
+
+    @return The prepared filepath as a string
+
+    @throws UnicodeEncodeError if the filepath cannot be encoded; if it was made
+            absolute, the error names the original filepath and is caused by
+            the error for the absolute filepath
+    @throws ValueError if the encoded filepath is longer than
+            `MAX_FILEPATH_BYTES` bytes; if it was made absolute, the error names
+            the original filepath and is caused by the error for the absolute
+            filepath
+
+    @note Only whether `cwd` is `None` affects the result; its value is
+          otherwise unused, and it need not exist.
+    @note A relative filepath that is short enough to pass to the binary as is
+          may be too long once made absolute.
+    """
+    filepath = Path(filepath)
+
+    if cwd is None or filepath.is_absolute():
+        return check_filepath_compatibility(filepath)
+
+    stdpath = str(filepath.absolute())
+    try:
+        return check_filepath_compatibility(stdpath)
+    except UnicodeEncodeError as err:
+        msg = f"failed to standardize path {str(filepath)!r}"
+        raise UnicodeEncodeError(err.encoding, err.object, err.start, err.end, msg) from err
+    except ValueError as err:
+        msg = f"failed to standardize path {str(filepath)!r}"
+        raise ValueError(msg) from err
+
+
 __all__ = [
     "MAX_FILEPATH_BYTES",
     "check_filepath_compatibility",
@@ -202,4 +267,5 @@ __all__ = [
     "get_execpath",
     "get_lib",
     "get_libpath",
+    "standardize_path",
 ]

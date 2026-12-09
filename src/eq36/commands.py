@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from typing_extensions import assert_never, override
 
-from eq36.paths import check_filepath_compatibility, get_execpath
+from eq36.paths import get_execpath, standardize_path
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -228,13 +228,14 @@ def _error_guard(output: bytes | str, cmd: str, error_type: type[Eq36Error], fna
             raise error_type(msg)
 
 
-def _run(
+def _run(  # noqa: PLR0913
     cmd: str | Path,
     *args: str,
     timeout: float | None = None,
     error_type: type[Eq36Error],
     fname: str | Path | None = None,
     error_check: bool = True,
+    cwd: str | Path | None = None,
 ) -> tuple[bytes, bytes]:
     """
     Run an EQ3/6 command and return the `stdout` and `stderr` output.
@@ -248,6 +249,9 @@ def _run(
                        command exits with a non-zero exit code
     @param fname       An optional filename to include in any generated error messages
     @param error_check Whether or not to check `stdout` for error messages
+    @param cwd         An optional working directory in which to run the
+                       command; if `None`, the command is run in the current
+                       working directory
 
     @return A tuple of the `stdout` and `stderr` output of the command
 
@@ -255,9 +259,11 @@ def _run(
     @throws Eq36Error of type `error_type` with the process' exit code if the command exits with a
             non-zero exit code (e.g. segfaults)
     @throws Eq36TimeoutError if the command times out
+    @throws FileNotFoundError if `cwd` does not exist
+    @throws NotADirectoryError if `cwd` is not a directory
     @throws OSError if the command cannot be executed
     """
-    with Popen([cmd, *args], stdout=PIPE, stderr=PIPE) as process:
+    with Popen([cmd, *args], stdout=PIPE, stderr=PIPE, cwd=cwd) as process:
         try:
             stdout, stderr = process.communicate(timeout=timeout)
             if error_check:
@@ -298,16 +304,23 @@ def _run(
         return stdout, stderr
 
 
-def eqpt(data0: str | Path, timeout: float | None = None, error_check: bool = True) -> tuple[bytes, bytes]:
+def eqpt(
+    data0: str | Path,
+    timeout: float | None = None,
+    error_check: bool = True,
+    cwd: str | Path | None = None,
+) -> tuple[bytes, bytes]:
     """
     Run `eqpt` on a data0 file.
 
-    All generated files are left in the current working directory, even if an
-    error occurs.
+    All generated files are left in `cwd`, or the current working directory if
+    `cwd` is `None`, even if an error occurs. Relative filepaths are
+    interpreted relative to the current working directory, not `cwd`.
 
     @param data0       The filepath of an EQ3/6 data0 file
     @param timeout     An optional timeout for the command (in seconds)
     @param error_check Whether or not to check the output of the command for errors
+    @param cwd         An optional working directory in which to run the command
 
     @return A tuple of the `stdout` and `stderr` output of the command
 
@@ -317,18 +330,23 @@ def eqpt(data0: str | Path, timeout: float | None = None, error_check: bool = Tr
     @throws FileNotFoundError if the `bin` directory does not exist
     @throws NotADirectoryError if the `bin` path is not a directory
     @throws FileNotFoundError if the `eqpt` executable is not found
+    @throws FileNotFoundError if `cwd` does not exist
+    @throws NotADirectoryError if `cwd` is not a directory
     @throws UnicodeEncodeError if a filepath cannot be encoded, e.g. on Windows if the ANSI code page cannot
             represent it
     @throws ValueError if a filepath is longer than `MAX_FILEPATH_BYTES` bytes once encoded
+            (if `cwd` is provided, relative filepaths are checked once made
+            absolute)
     @throws OSError if the executable cannot be executed
     """
     return _run(
         get_execpath("eqpt"),
-        check_filepath_compatibility(data0),
+        standardize_path(data0, cwd),
         timeout=timeout,
         fname=data0,
         error_type=EqptError,
         error_check=error_check,
+        cwd=cwd,
     )
 
 
@@ -337,17 +355,20 @@ def eq3nr(
     threei: str | Path,
     timeout: float | None = None,
     error_check: bool = True,
+    cwd: str | Path | None = None,
 ) -> tuple[bytes, bytes]:
     """
     Run `eq3nr` on a data1 and a 3i file.
 
-    All generated files are left in the current working directory, even if an
-    error occurs.
+    All generated files are left in `cwd`, or the current working directory if
+    `cwd` is `None`, even if an error occurs. Relative filepaths are
+    interpreted relative to the current working directory, not `cwd`.
 
     @param data1       The filepath of an EQ3/6 data1 file
     @param threei      The filepath of an EQ3NR input (3i) file
     @param timeout     An optional timeout for the command (in seconds)
     @param error_check Whether or not to check the output of the command for errors
+    @param cwd         An optional working directory in which to run the command
 
     @return A tuple of the `stdout` and `stderr` output of the command
 
@@ -357,19 +378,24 @@ def eq3nr(
     @throws FileNotFoundError if the `bin` directory does not exist
     @throws NotADirectoryError if the `bin` path is not a directory
     @throws FileNotFoundError if the `eq3nr` executable is not found
+    @throws FileNotFoundError if `cwd` does not exist
+    @throws NotADirectoryError if `cwd` is not a directory
     @throws UnicodeEncodeError if a filepath cannot be encoded, e.g. on Windows if the ANSI code page cannot
             represent it
     @throws ValueError if a filepath is longer than `MAX_FILEPATH_BYTES` bytes once encoded
+            (if `cwd` is provided, relative filepaths are checked once made
+            absolute)
     @throws OSError if the executable cannot be executed
     """
     return _run(
         get_execpath("eq3nr"),
-        check_filepath_compatibility(data1),
-        check_filepath_compatibility(threei),
+        standardize_path(data1, cwd),
+        standardize_path(threei, cwd),
         timeout=timeout,
         fname=threei,
         error_type=Eq3Error,
         error_check=error_check,
+        cwd=cwd,
     )
 
 
@@ -378,17 +404,20 @@ def eq6(
     sixi: str | Path,
     timeout: float | None = None,
     error_check: bool = True,
+    cwd: str | Path | None = None,
 ) -> tuple[bytes, bytes]:
     """
     Run `eq6` on a data1 and a 6i file.
 
-    All generated files are left in the current working directory, even if an
-    error occurs.
+    All generated files are left in `cwd`, or the current working directory if
+    `cwd` is `None`, even if an error occurs. Relative filepaths are
+    interpreted relative to the current working directory, not `cwd`.
 
     @param data1       The filepath of an EQ3/6 data1 file
     @param sixi        The filepath of an EQ6 input (6i) file
     @param timeout     An optional timeout for the command (in seconds)
     @param error_check Whether or not to check the output of the command for errors
+    @param cwd         An optional working directory in which to run the command
 
     @return A tuple of the `stdout` and `stderr` output of the command
 
@@ -398,19 +427,24 @@ def eq6(
     @throws FileNotFoundError if the `bin` directory does not exist
     @throws NotADirectoryError if the `bin` path is not a directory
     @throws FileNotFoundError if the `eq6` executable is not found
+    @throws FileNotFoundError if `cwd` does not exist
+    @throws NotADirectoryError if `cwd` is not a directory
     @throws UnicodeEncodeError if a filepath cannot be encoded, e.g. on Windows if the ANSI code page cannot
             represent it
     @throws ValueError if a filepath is longer than `MAX_FILEPATH_BYTES` bytes once encoded
+            (if `cwd` is provided, relative filepaths are checked once made
+            absolute)
     @throws OSError if the executable cannot be executed
     """
     return _run(
         get_execpath("eq6"),
-        check_filepath_compatibility(data1),
-        check_filepath_compatibility(sixi),
+        standardize_path(data1, cwd),
+        standardize_path(sixi, cwd),
         timeout=timeout,
         fname=sixi,
         error_type=Eq6Error,
         error_check=error_check,
+        cwd=cwd,
     )
 
 

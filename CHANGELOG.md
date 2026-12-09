@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`cwd`** argument to `eqpt`, `eq3nr` and `eq6`, the directory in which to run
+  the binary and write its outputs; relative input paths are still resolved
+  against the current working directory.
+- **`standardize_path`** in `eq36.paths`, to prepare a file path to be passed to
+  a binary run in another working directory.
+
 ## [v0.3.0]
 
 ### Added

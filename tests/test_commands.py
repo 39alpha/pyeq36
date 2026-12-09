@@ -49,7 +49,7 @@ def test_eqpt_runs_eqpt(run_args: list[tuple[tuple[object, ...], dict[str, objec
     assert run_args == [
         (
             (get_execpath("eqpt"), "data0"),
-            {"timeout": 10, "fname": data0, "error_type": EqptError, "error_check": error_check},
+            {"timeout": 10, "fname": data0, "error_type": EqptError, "error_check": error_check, "cwd": None},
         ),
     ]
 
@@ -81,7 +81,13 @@ def test_eq3nr_and_eq6_run_executable(
     assert run_args == [
         (
             (get_execpath(executable), "data1", "input"),
-            {"timeout": 10, "fname": inputfile, "error_type": error_type, "error_check": error_check},
+            {
+                "timeout": 10,
+                "fname": inputfile,
+                "error_type": error_type,
+                "error_check": error_check,
+                "cwd": None,
+            },
         ),
     ]
 
@@ -355,3 +361,184 @@ def test_commands_reject_long_names(
         _ = command(*args)
 
     assert popen_args == []
+
+
+@pytest.mark.parametrize("cwd", ["out", Path("out")])
+@pytest.mark.parametrize(
+    ("command", "args"), [(eqpt, ("data0",)), (eq3nr, ("data1", "input")), (eq6, ("data1", "input"))]
+)
+def test_commands_pass_absolute_paths_with_cwd(
+    run_args: list[tuple[tuple[object, ...], dict[str, object]]],
+    command: Callable[..., tuple[bytes, bytes]],
+    args: tuple[str, ...],
+    cwd: str | Path,
+) -> None:
+    """
+    Ensure that, given a `cwd`, `eqpt`, `eq3nr` and `eq6` pass relative files to `_run` as absolute paths.
+
+    The files are resolved against the caller's working directory rather than
+    `cwd`. The `cwd` itself, and the filename used in error messages, are
+    passed on unchanged.
+
+    @param run_args The recorded arguments of calls to `eq36.commands._run`
+    @param command  The function under test
+    @param args     The (relative) files to pass to `command`
+    @param cwd      The working directory in which to run the command
+    """
+    _ = command(*args, cwd=cwd)
+
+    assert len(run_args) == 1
+    passed, options = run_args[0]
+    assert passed[1:] == tuple(str(Path.cwd() / arg) for arg in args)
+    assert options["cwd"] == cwd
+    assert options["fname"] == args[-1]
+
+
+@pytest.mark.parametrize(
+    ("command", "args"), [(eqpt, ("data0",)), (eq3nr, ("data1", "input")), (eq6, ("data1", "input"))]
+)
+def test_commands_pass_absolute_files_unchanged_with_cwd(
+    tmp_path: Path,
+    run_args: list[tuple[tuple[object, ...], dict[str, object]]],
+    command: Callable[..., tuple[bytes, bytes]],
+    args: tuple[str, ...],
+) -> None:
+    """
+    Ensure that, given a `cwd`, `eqpt`, `eq3nr` and `eq6` pass absolute files to `_run` unchanged.
+
+    @param tmp_path The temporary directory containing the (absolute) files
+    @param run_args The recorded arguments of calls to `eq36.commands._run`
+    @param command  The function under test
+    @param args     The names of the files to pass to `command`, within `tmp_path`
+    """
+    files = [tmp_path / arg for arg in args]
+
+    _ = command(*files, cwd="out")
+
+    assert len(run_args) == 1
+    assert run_args[0][0][1:] == tuple(str(file) for file in files)
+
+
+@pytest.mark.parametrize("run", RUNS, ids=lambda run: run.executable)
+def test_commands_write_outputs_to_cwd(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, run: Run) -> None:
+    """
+    Ensure that `eqpt`, `eq3nr` and `eq6` read files relative to the caller's working directory, and write to `cwd`.
+
+    The test data files are copied into an `inputs` subdirectory of the
+    caller's working directory, and the command is run with a relative `cwd`,
+    which is resolved against the caller's working directory.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory to use as the caller's working directory
+    @param run         The command to run, its inputs and the extensions of the files it writes
+    """
+    command = cast("Callable[..., tuple[bytes, bytes]]", getattr(eq36, run.executable))
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "inputs").mkdir()
+    (tmp_path / "out").mkdir()
+    args = [Path("inputs", name) for name in copy_inputs(run.inputs, "test", tmp_path / "inputs")]
+
+    _ = command(*args, timeout=30, cwd="out")
+
+    for extension in run.extensions:
+        assert (tmp_path / "out" / f"test{extension}").is_file()
+        assert not (tmp_path / f"test{extension}").exists()
+        assert not (tmp_path / "inputs" / f"test{extension}").exists()
+
+
+@pytest.mark.parametrize("run", RUNS, ids=lambda run: run.executable)
+def test_commands_read_files_relative_to_caller_with_symlinked_cwd(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, run: Run
+) -> None:
+    """
+    Ensure that `eqpt`, `eq3nr` and `eq6` read the caller's files when `cwd` is a symbolic link.
+
+    The link, in the caller's working directory, points to a directory
+    elsewhere. A path that climbed out of `cwd` with `".."` would be resolved
+    by the binary against the parent of the link's target, where the input
+    files do not exist, rather than against the caller's working directory.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory containing the caller's working directory and the link's target
+    @param run         The command to run, its inputs and the extensions of the files it writes
+    """
+    command = cast("Callable[..., tuple[bytes, bytes]]", getattr(eq36, run.executable))
+    caller, target = tmp_path / "caller", tmp_path / "elsewhere" / "target"
+    caller.mkdir()
+    target.mkdir(parents=True)
+    try:
+        (caller / "link").symlink_to(target, target_is_directory=True)
+    except OSError as err:
+        pytest.skip(f"cannot create a symbolic link: {err}")
+    monkeypatch.chdir(caller)
+    args = copy_inputs(run.inputs, "test", caller)
+
+    _ = command(*args, timeout=30, cwd="link")
+
+    for extension in run.extensions:
+        assert (target / f"test{extension}").is_file()
+
+
+@pytest.mark.parametrize(
+    ("cwd", "error_type"),
+    [("missing", FileNotFoundError), ("file", NotADirectoryError)],
+)
+def test_commands_raise_for_invalid_cwd(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cwd: str, error_type: type[OSError]
+) -> None:
+    """
+    Ensure that `eqpt` raises an `OSError`, naming `cwd`, if `cwd` is not an existing directory.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory to use as the caller's working directory
+    @param cwd         The (invalid) working directory in which to run the command
+    @param error_type  The type of error that should be raised
+    """
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "file").touch()
+
+    with pytest.raises(error_type) as excinfo:
+        _ = eqpt("data0", cwd=cwd)
+
+    assert not isinstance(excinfo.value, Eq36Error)
+    assert excinfo.value.filename == cwd
+
+
+@pytest.mark.parametrize(
+    ("command", "extensions"),
+    [(eqpt, (".d0",)), (eq3nr, (".d1", ".3i")), (eq6, (".d1", ".6i"))],
+    ids=["eqpt", "eq3nr", "eq6"],
+)
+def test_commands_reject_names_too_long_once_absolute(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    popen_args: list[list[object]],
+    command: Callable[..., tuple[bytes, bytes]],
+    extensions: tuple[str, ...],
+) -> None:
+    """
+    Ensure that, given a `cwd`, `eqpt`, `eq3nr` and `eq6` reject names that are only too long once made absolute.
+
+    Each name is short enough to be passed to the binary as is, but is one byte
+    too long once joined to the caller's working directory, so a `ValueError`
+    is raised before starting a process.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory to use as the caller's working directory
+    @param popen_args  The recorded command lines of calls to `Popen`
+    @param command     The function under test
+    @param extensions  The extensions of the files to pass to `command`
+    """
+    monkeypatch.chdir(tmp_path)
+    length = MAX_FILEPATH_BYTES - len(str(Path.cwd()))
+    args = ["a" * (length - len(extension)) + extension for extension in extensions]
+
+    with pytest.raises(ValueError, match="failed to standardize path") as excinfo:
+        _ = command(*args, cwd=tmp_path)
+
+    assert isinstance(excinfo.value.__cause__, ValueError)
+    assert str(MAX_FILEPATH_BYTES) in str(excinfo.value.__cause__)
+    assert popen_args == []
+
+    with pytest.raises(ProcessStartedError):
+        _ = command(*args)

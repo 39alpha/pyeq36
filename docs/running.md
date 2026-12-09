@@ -15,6 +15,28 @@ Each binary writes its output files to the current working directory, named
 after its input file, and each function returns the `stdout` and `stderr` of
 the binary as bytes.
 
+## Working Directory
+
+Pass `cwd` to run a binary in another directory, which is where it writes its
+output files. Relative input paths are still read from the current working
+directory, not from `cwd`. For example, to run EQ3NR in a temporary directory
+and parse its output before the directory is removed:
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from eq36 import eq3nr
+from eq36.outputs import parse_eq3
+
+with TemporaryDirectory() as tmpdir:
+    eq3nr("cmp.d1", "nacl.3i", cwd=tmpdir)  # reads ./cmp.d1 and ./nacl.3i
+    speciation = parse_eq3(Path(tmpdir) / "nacl.3o")
+```
+
+Running each problem in its own directory also keeps runs from overwriting
+each other's output files, since the files are named after the input file.
+
 ## Errors
 
 If a binary reports an error, or exits with a non-zero exit code, the function
@@ -29,6 +51,8 @@ Pass `timeout` (in seconds) to stop a binary that runs too long. It raises an
 ## File Paths
 
 The binaries truncate file paths longer than `MAX_FILEPATH_BYTES` bytes, so the
-functions reject such paths with a `ValueError`. On Windows, they also reject
-file names that the ANSI code page cannot represent, which Windows would
-otherwise silently replace with a different name.
+functions reject such paths with a `ValueError`. If `cwd` is given, relative
+paths are passed to the binary as absolute paths, so a short relative path can
+still be rejected if the current working directory is deeply nested. On Windows,
+they also reject file names that the ANSI code page cannot represent, which
+Windows would otherwise silently replace with a different name.
