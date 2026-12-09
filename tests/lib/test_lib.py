@@ -28,10 +28,10 @@ if TYPE_CHECKING:
 
     from pytest_mock import MockerFixture
 
-## The logical unit "opened" by the mocked `_open_data1`
+## The logical unit "opened" by the mocked `Lib.open_data1`
 UNIT = 7
 
-## The array allocation sizes "read" by the mocked `_read_header`, by argument index
+## The array allocation sizes "read" by the mocked `Lib.read_header`, by argument index
 HEADER_SIZES = [
     (1, 1),  # ikta_asv
     (2, 1),  # ipbt_asv
@@ -75,7 +75,7 @@ def set_ref(ref: object, value: int) -> None:
 
 def open_side_effect(_fname: bytes, data1: object, _errno: object, _flen: int) -> None:
     """
-    Stand in for `_open_data1`, successfully "opening" `UNIT`.
+    Stand in for `Lib.open_data1`, successfully "opening" `UNIT`.
 
     @param _fname The (unused) encoded filename
     @param data1  A reference to the logical unit
@@ -87,9 +87,9 @@ def open_side_effect(_fname: bytes, data1: object, _errno: object, _flen: int) -
 
 def header_side_effect(*args: object) -> None:
     """
-    Stand in for `_read_header`, successfully "reading" `HEADER_SIZES`.
+    Stand in for `Lib.read_header`, successfully "reading" `HEADER_SIZES`.
 
-    @param args The arguments to `_read_header`
+    @param args The arguments to `Lib.read_header`
     """
     for i, value in HEADER_SIZES:
         set_ref(args[i], value)
@@ -100,20 +100,20 @@ def header_side_effect(*args: object) -> None:
 class Natives:
     """The mocked native subroutines of `eq36.lib`."""
 
-    ## The mock of `_open_data1`
+    ## The mock of `Lib.open_data1`
     open_data1: MagicMock
-    ## The mock of `_read_header`
+    ## The mock of `Lib.read_header`
     read_header: MagicMock
-    ## The mock of `_read_body`
+    ## The mock of `Lib.read_body`
     read_body: MagicMock
-    ## The mock of `_close_data1`
+    ## The mock of `Lib.close_data1`
     close_data1: MagicMock
 
 
 @pytest.fixture
 def natives(mocker: MockerFixture) -> Natives:
     """
-    Replace the native subroutines of `eq36.lib` with mocks.
+    Replace the native subroutines of `eq36.lib` with mocks, in place of the loaded library `eq36.lib._libeq36`.
 
     By default, the mocks successfully open `UNIT`, read `HEADER_SIZES` and
     read the body (leaving the arrays zeroed). Tests override the side effects
@@ -123,17 +123,19 @@ def natives(mocker: MockerFixture) -> Natives:
 
     @return The mocks
     """
-    return Natives(
-        open_data1=mocker.patch.object(lib, "_open_data1", side_effect=open_side_effect),
-        read_header=mocker.patch.object(lib, "_read_header", side_effect=header_side_effect),
-        read_body=mocker.patch.object(lib, "_read_body"),
-        close_data1=mocker.patch.object(lib, "_close_data1"),
+    natives = Natives(
+        open_data1=mocker.MagicMock(side_effect=open_side_effect),
+        read_header=mocker.MagicMock(side_effect=header_side_effect),
+        read_body=mocker.MagicMock(),
+        close_data1=mocker.MagicMock(),
     )
+    _ = mocker.patch.object(lib, "_libeq36", natives)
+    return natives
 
 
 def closed_unit(natives: Natives) -> int:
     """
-    Get the logical unit passed to the (single) call of `_close_data1`.
+    Get the logical unit passed to the (single) call of `Lib.close_data1`.
 
     @param natives The mocked native subroutines
 
@@ -176,13 +178,13 @@ def test_read_data1_raises_if_open_sets_errno(
     error_code: int,
 ) -> None:
     """
-    Ensure that `read_raw_data1` raises an `OSError`, naming the file, if `_open_data1` sets `errno`, leaving it open.
+    Ensure that `read_raw_data1` raises an `OSError`, naming the file, if opening it sets `errno`, leaving it open.
 
     `openin` sets `errno` to 404 if the file does not exist and 403 if it
     exists but cannot be opened.
 
     @param natives    The mocked native subroutines
-    @param errnum     The error code set by `_open_data1`
+    @param errnum     The error code set by `Lib.open_data1`
     @param error_type The exact type of the error expected
     @param error_code The `errno` of the error expected
     """
@@ -204,7 +206,7 @@ def test_read_data1_raises_if_open_sets_errno(
 
 def test_read_data1_propagates_open_exception(natives: Natives) -> None:
     """
-    Ensure that `read_raw_data1` does not wrap exceptions raised by `_open_data1`, and does not close the file.
+    Ensure that `read_raw_data1` does not wrap exceptions raised by `Lib.open_data1`, and does not close the file.
 
     @param natives The mocked native subroutines
     """
@@ -220,7 +222,7 @@ def test_read_data1_propagates_open_exception(natives: Natives) -> None:
 
 def test_read_data1_raises_if_header_sets_errno(natives: Natives) -> None:
     """
-    Ensure that `read_raw_data1` raises a `Data1Error`, naming the file, if `_read_header` sets `errno`, and closes it.
+    Ensure that `read_raw_data1` raises a `Data1Error`, naming the file, if reading its header sets `errno`, closing it.
 
     `indath` sets `errno` to 420 if the file is not a data1 file.
 
@@ -240,7 +242,7 @@ def test_read_data1_raises_if_header_sets_errno(natives: Natives) -> None:
 
 def test_read_data1_raises_if_body_sets_errno(natives: Natives) -> None:
     """
-    Ensure that `read_raw_data1` raises a `Data1Error`, naming the file, if `_read_body` sets `errno`, and closes it.
+    Ensure that `read_raw_data1` raises a `Data1Error`, naming the file, if `Lib.read_body` sets `errno`, and closes it.
 
     `indata` sets `errno` to the number of errors encountered.
 
@@ -289,7 +291,7 @@ def test_data1_error_is_a_value_error() -> None:
 )
 def test_read_data1_encodes_filename(natives: Natives, filename: str | Path) -> None:
     """
-    Ensure that `read_raw_data1` passes the encoded filename to `_open_data1`, with its length in bytes.
+    Ensure that `read_raw_data1` passes the encoded filename to `Lib.open_data1`, with its length in bytes.
 
     The filename is encoded with `os.fsencode`, except on Windows, where it is
     encoded with the ANSI code page (`mbcs`) used by the Fortran runtime. The

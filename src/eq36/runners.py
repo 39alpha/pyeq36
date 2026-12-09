@@ -75,6 +75,8 @@ def eqpt(
             `eq36.outputs.data1.read_data1`)
     @throws eq36.lib.Data1Error if the data1 file is invalid (see
             `eq36.outputs.data1.read_data1`)
+    @throws RuntimeError if the `libpyeq36` shared library, which reads the
+            data1 file, cannot be loaded (see `eq36.outputs.data1.read_data1`)
     """
     result = commands.eqpt(data0, timeout=timeout, error_check=error_check, cwd=cwd)
     return EqptOutput(

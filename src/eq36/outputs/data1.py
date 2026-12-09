@@ -5,9 +5,9 @@ Provide the Data1 class to represent the parsed contents of a data1 file.
 Also provided are the species and solid solution types from which a `Data1` is
 built.
 
-@note Importing this module imports `eq36.lib`, which loads the `libpyeq36`
-      shared library, so it raises an `ImportError` if the library cannot be
-      loaded.
+@note Reading a data1 file loads the `libpyeq36` shared library, if it has not
+      been already, so it raises a `RuntimeError` if the library cannot be
+      loaded (see `eq36.lib.Lib`).
 """
 
 from __future__ import annotations
@@ -837,6 +837,8 @@ def read_data1(filename: str | Path) -> Data1:
 
     @throws UnicodeEncodeError if the filename cannot be encoded (see
             `eq36.lib.read_raw_data1`)
+    @throws RuntimeError if the `libpyeq36` shared library cannot be loaded
+            (see `eq36.lib.read_raw_data1`)
     @throws OSError if `eq36.lib.read_raw_data1` cannot open the file (see
             `eq36.lib.read_raw_data1` for the specific types)
     @throws eq36.lib.Data1Error if `eq36.lib.read_raw_data1` finds that the
