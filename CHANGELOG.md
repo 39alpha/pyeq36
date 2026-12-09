@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `EqptOutput`, `Eq3Output` or `Eq6Output`.
 - **`chain`** in `eq36.runners`, to run a sequence of EQ3NR and EQ6 problems,
   starting each EQ6 problem from the pickup file of the problem before it.
+- **`eq36.async_commands`** module, with asynchronous `eqpt`, `eq3nr` and `eq6`
+  that take the same arguments, and return the same results, as the commands.
 
 ### Changed
 

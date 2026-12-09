@@ -129,6 +129,37 @@ The paths in the result point into `cwd`. Here they no longer exist once the
 Running each problem in its own directory also keeps runs from overwriting
 each other's output files, since the files are named after the input file.
 
+## Running Asynchronously
+
+The `eq36.async_commands` module has asynchronous versions of `eqpt`, `eq3nr`
+and `eq6`, which take the same arguments, return the same results and raise the
+same errors, but await the binary rather than blocking. They are not exported
+from `eq36`, so import them from `eq36.async_commands`. For example, to run
+several problems at once, each in its own directory:
+
+```python
+import asyncio
+from pathlib import Path
+
+from eq36.async_commands import eq3nr
+
+
+async def main():
+    inputs = ["nacl.3i", "kcl.3i", "cacl2.3i"]
+    for name in inputs:
+        Path(name).with_suffix("").mkdir(exist_ok=True)
+    return await asyncio.gather(
+        *(eq3nr("cmp.d1", name, cwd=Path(name).with_suffix("")) for name in inputs)
+    )
+
+
+results = asyncio.run(main())
+```
+
+Running each problem in its own directory keeps the binaries from writing to
+the same files. If the task awaiting a binary is stopped with `Task.cancel`,
+the binary is killed.
+
 ## Errors
 
 If a binary reports an error, or exits with a non-zero exit code, the function

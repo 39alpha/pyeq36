@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from enum import IntEnum
 from functools import partial
@@ -227,6 +228,68 @@ def _error_guard(output: bytes | str, cmd: str, error_type: type[Eq36Error], fna
             raise error_type(msg)
 
 
+def _timeout_guard(  # noqa: PLR0913
+    cmd: str | Path,
+    stdout: bytes,
+    stderr: bytes,
+    *args: str,
+    timeout: float,
+    error_type: type[Eq36Error],
+    fname: str | Path | None = None,
+    error_check: bool = True,
+    cause: Exception | None = None,
+) -> None:
+    """
+    Raise the error for a command that timed out.
+
+    If `error_check` is `True`, the output of the command is searched for an
+    error message (see `_error_guard`). The `Eq36TimeoutError` raised reports
+    whether one was found, and is caused by the error for it if so. Otherwise,
+    and whenever `error_check` is `False`, it is caused by `cause`. The
+    filename, if provided, is included in the message.
+
+    @private
+
+    @param cmd         The command that timed out
+    @param stdout      The `stdout` output of the command before it was killed
+    @param stderr      The `stderr` output of the command before it was killed
+    @param args        The arguments passed to the command
+    @param timeout     The (keyword-only) timeout that expired (in seconds)
+    @param error_type  The (keyword-only) type of error for an error message in
+                       `stdout`
+    @param fname       An optional (keyword-only) filename to include in the
+                       error message
+    @param error_check Whether or not to search `stdout` for error messages
+                       (keyword-only)
+    @param cause       The (keyword-only) error to give as the cause; defaults
+                       to a new `subprocess.TimeoutExpired` for the command
+                       line `[cmd, *args]`, holding the output
+
+    @throws Eq36TimeoutError always, with `RunCode.TIMEOUT`, `cmd` and `timeout`
+    """
+    if cause is None:
+        cause = subprocess.TimeoutExpired([cmd, *args], timeout, output=stdout, stderr=stderr)
+
+    if error_check:
+        try:
+            _error_guard(stdout, str(cmd), error_type, fname=fname)
+            msg = f"{cmd} timed out without errors"
+            if fname is not None:
+                msg += f" in file {fname!r}"
+        except Eq36Error as e:
+            msg = f"{cmd} timed out with errors"
+            if fname is not None:
+                msg += f" in file {fname!r}"
+            raise Eq36TimeoutError(msg, cmd=cmd, timeout=timeout) from e
+
+        raise Eq36TimeoutError(msg, cmd=cmd, timeout=timeout) from cause
+
+    msg = f"{cmd} timed out"
+    if fname is not None:
+        msg += f" on file {fname!r}"
+    raise Eq36TimeoutError(msg, cmd=cmd, timeout=timeout) from cause
+
+
 def _run(  # noqa: PLR0913
     cmd: str | Path,
     *args: str,
@@ -274,24 +337,16 @@ def _run(  # noqa: PLR0913
 
             process.kill()
             stdout, stderr = process.communicate()
-            if error_check:
-                try:
-                    _error_guard(stdout, str(cmd), error_type, fname=fname)
-                    msg = f"{cmd} timed out without errors"
-                    if fname is not None:
-                        msg += f" in file {fname!r}"
-                except Eq36Error as e:
-                    msg = f"{cmd} timed out with errors"
-                    if fname is not None:
-                        msg += f" in file {fname!r}"
-                    raise Eq36TimeoutError(msg, cmd=cmd, timeout=timeout) from e
-
-                raise Eq36TimeoutError(msg, cmd=cmd, timeout=timeout) from terr
-
-            msg = f"{cmd} timed out"
-            if fname is not None:
-                msg += f" on file {fname!r}"
-            raise Eq36TimeoutError(msg, cmd=cmd, timeout=timeout) from terr
+            _timeout_guard(
+                cmd,
+                stdout,
+                stderr,
+                timeout=timeout,
+                error_type=error_type,
+                fname=fname,
+                error_check=error_check,
+                cause=terr,
+            )
         except BaseException:
             process.kill()
             raise
