@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`eqpt`, `eq3nr` and `eq6`** in `eq36.commands`, which write the input file
   (for EQ3NR and EQ6), run the binary and parse what it writes, returning an
   `EqptOutput`, `Eq3Output` or `Eq6Output`.
+- **`chain`** in `eq36.commands`, to run a sequence of EQ3NR and EQ6 problems,
+  starting each EQ6 problem from the pickup file of the problem before it.
 
 ### Changed
 

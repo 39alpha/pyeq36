@@ -14,6 +14,7 @@ import msgspec
 from typing_extensions import assert_never, override
 
 from eq36.inputs import dump_eq3, dump_eq6
+from eq36.inputs.enums import PickupFile
 from eq36.inputs.eq3 import Eq3Input, Eq3Problem
 from eq36.inputs.eq6 import Eq6Input, Eq6Problem
 from eq36.outputs.data1 import Data1, read_data1
@@ -878,6 +879,70 @@ def eq6(  # noqa: PLR0913
         output=output,
         pickup=pickup,
     )
+
+
+def chain(
+    data1: str | Path,
+    *problems: Eq3Problem | Eq6Problem,
+    timeout: float | None = None,
+    error_check: bool = True,
+    cwd: str | Path | None = None,
+    basename: str = "problem",
+) -> list[Eq3Output | Eq6Output]:
+    """
+    Run a sequence of EQ3NR and EQ6 problems, starting each EQ6 problem from the system the problem before it left.
+
+    The problems are run in order with `eq3nr` and `eq6`, each made to write a
+    pickup file whatever its `pickup_file` option; the given problems are not
+    changed. An EQ6 problem after the first is run from the first bottom half
+    read from the pickup file of the problem before it, whether that is an
+    EQ3NR or an EQ6 problem, in place of its own. An EQ6 problem given first
+    keeps its own bottom half, and EQ3NR problems are run as given. The files
+    of problem `n`, counting from 1, are named after `f"{basename}_{n:02d}"`,
+    such as `problem_01.3i` and `problem_02.6o`, and written to `cwd`, or the
+    current working directory if `cwd` is `None`.
+
+    @param data1       The filepath of an EQ3/6 data1 file
+    @param problems    The problems to run, in order
+    @param timeout     An optional (keyword-only) timeout for each command (in
+                       seconds)
+    @param error_check Whether or not to check the output of each command for
+                       errors (keyword-only)
+    @param cwd         An optional (keyword-only) working directory in which to
+                       write the input files and run the commands
+    @param basename    The (keyword-only) stem from which the files of each
+                       problem are named
+
+    @return The result of each problem, in order; empty if no problems are
+            given
+
+    @throws Exception any of the exceptions raised by `eq3nr` or `eq6`, which
+            stop the sequence, leaving the files of the problems already run
+
+    @note Each problem replaces any existing files of the same names (see
+          `eq3nr` and `eq6`).
+    """
+    kwargs = {"timeout": timeout, "error_check": error_check, "cwd": cwd}
+    results: list[Eq3Output | Eq6Output] = []
+    for n, problem in enumerate(problems, 1):
+        kwargs["basename"] = f"{basename}_{n:02d}"
+
+        prob = msgspec.structs.replace(
+            problem,
+            model_options=msgspec.structs.replace(
+                problem.model_options,
+                pickup_file=PickupFile.WRITE,
+            ),
+        )
+
+        if results and isinstance(problem, Eq6Problem):
+            assert results[-1].pickup is not None
+            prob = msgspec.structs.replace(prob, bottom_half=results[-1].pickup[0])
+
+        result = eq3nr(data1, prob, **kwargs) if isinstance(prob, Eq3Problem) else eq6(data1, prob, **kwargs)
+        results.append(result)
+
+    return results
 
 
 __all__ = [

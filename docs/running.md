@@ -82,6 +82,23 @@ start an EQ6 problem: those from `eq3nr` start from the solution, and those
 from `eq6` continue from where the run left off. The pickup file that EQ6
 writes is a complete input file, so only its bottom halves are kept.
 
+`chain` does this for a sequence of problems. It runs each problem in turn,
+starting each EQ6 problem after the first from the bottom half that the problem
+before it wrote, and names the files of problem `n`, counting from 1,
+`{basename}_{n:02d}`.
+For example, to solve the `solution`, dissolve halite in it with the `reaction`
+from [Writing Input Files](inputs.md#eq6-problems), then continue the reaction
+(its bottom half is replaced each time):
+
+```python
+from eq36.commands import chain
+
+eq3_result, first, second = chain("cmp.d1", solution, reaction, reaction)
+# problem_01.3o, problem_02.6o and problem_03.6o
+```
+
+Each problem is made to write a pickup file, whatever its `pickup_file` option.
+
 Pass `read_pickup=False` to `eq3nr` or `eq6` to skip reading the pickup file;
 `pickup` is also `None` if the problem turns the pickup file off. These
 functions parse the output file even with `error_check=False`, so a run that

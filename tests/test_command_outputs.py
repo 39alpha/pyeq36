@@ -12,13 +12,13 @@ from typing import TYPE_CHECKING
 import msgspec
 import pytest
 
-from eq36.commands import Eq3Output, Eq6Output, EqptOutput, eq3nr, eq6, eqpt
+from eq36.commands import Eq3Output, Eq6Output, EqptOutput, chain, eq3nr, eq6, eqpt
 from eq36.inputs.enums import Eq3ModelOptions, PickupFile, ValueConstraint
 from eq36.inputs.eq3 import BalanceOn, BasisConstraint, Eq3Input, Eq3Problem, LogFO2, Valued
 from eq36.inputs.eq6 import Eq6Input, Eq6Problem
-from eq36.outputs import ParserError, parse_eq3, parse_eq6, read_data1
+from eq36.outputs import ParserError, ReportedError, parse_eq3, parse_eq6, read_data1
 from eq36.outputs.pickup import RawBottomHalf
-from tests.inputs.problems import CRISQTZ
+from tests.inputs.problems import CRISQTZ, J13WSF, J13WSF_6I
 from tests.runs import copy_inputs
 
 if TYPE_CHECKING:
@@ -263,3 +263,96 @@ def test_eq3nr_and_eq6_parse_output_even_without_error_check(run: Callable[[], o
         _ = run()
 
     assert isinstance(excinfo.value.__cause__, FileNotFoundError)
+
+
+def reported_errors(result: Eq3Output | Eq6Output) -> list[ReportedError]:
+    """
+    Collect the errors reported in the output of a run.
+
+    @param result The result of the run
+
+    @return The reported errors, in the order they appear
+    """
+    return [step for problem in result.output.problems for step in problem.steps if isinstance(step, ReportedError)]
+
+
+def test_chain_starts_eq6_from_eq3(workdir: Path) -> None:
+    """
+    Ensure that `chain` runs an EQ6 problem from the bottom half that the EQ3NR problem before it wrote.
+
+    The files of each problem are named after `basename` and the 1-based, two-digit number of the problem.
+
+    @param workdir The working directory
+    """
+    results = chain("cmp.d1", J13WSF.problems[0], J13WSF_6I.problems[0], timeout=60)
+
+    assert [type(result) for result in results] == [Eq3Output, Eq6Output]
+    assert [result.output_path for result in results] == [
+        str(workdir / "problem_01.3o"),
+        str(workdir / "problem_02.6o"),
+    ]
+    assert results[0].pickup is not None
+    assert results[0].pickup[0].text in (workdir / "problem_02.6i").read_text()
+    assert len(results[1].output.problems[0].steps) > 1
+    assert not any(reported_errors(result) for result in results)
+
+
+def test_chain_continues_eq6_from_eq6(workdir: Path) -> None:
+    """
+    Ensure that `chain` runs an EQ6 problem from the bottom half that the EQ6 problem before it wrote.
+
+    The first problem keeps its own bottom half.
+
+    @param workdir The working directory
+    """
+    problem = CRISQTZ.problems[0]
+
+    results = chain("cmp.d1", problem, problem, timeout=60)
+
+    assert [type(result) for result in results] == [Eq6Output, Eq6Output]
+    assert problem.bottom_half.text in (workdir / "problem_01.6i").read_text()
+    assert results[0].pickup is not None
+    assert results[0].pickup[0].text in (workdir / "problem_02.6i").read_text()
+    assert not any(reported_errors(result) for result in results)
+
+
+def test_chain_turns_on_pickup_file(workdir: Path) -> None:
+    """
+    Ensure that `chain` makes each problem write a pickup file, even if the problem turns it off.
+
+    @param workdir The working directory
+    """
+    eq3_problem = J13WSF.problems[0]
+    no_pickup = msgspec.structs.replace(
+        eq3_problem, model_options=msgspec.structs.replace(eq3_problem.model_options, pickup_file=PickupFile.NONE)
+    )
+
+    results = chain("cmp.d1", no_pickup, J13WSF_6I.problems[0], timeout=60)
+
+    assert all(result.pickup is not None for result in results)
+    assert (workdir / "problem_01.3p").is_file()
+    assert no_pickup.model_options.pickup_file == PickupFile.NONE
+
+
+def test_chain_uses_basename_and_cwd(workdir: Path) -> None:
+    """
+    Ensure that `chain` names the files of each problem after `basename`, and writes them to `cwd`.
+
+    @param workdir The working directory
+    """
+    (workdir / "out").mkdir()
+
+    results = chain("cmp.d1", J13WSF.problems[0], J13WSF_6I.problems[0], timeout=60, cwd="out", basename="j13wsf")
+
+    assert [result.output_path for result in results] == [
+        str(workdir / "out" / "j13wsf_01.3o"),
+        str(workdir / "out" / "j13wsf_02.6o"),
+    ]
+    assert (workdir / "out" / "j13wsf_01.3i").is_file()
+    assert (workdir / "out" / "j13wsf_02.6i").is_file()
+
+
+@pytest.mark.usefixtures("workdir")
+def test_chain_of_no_problems() -> None:
+    """Ensure that `chain` runs nothing and returns an empty list if no problems are given."""
+    assert chain("cmp.d1") == []
