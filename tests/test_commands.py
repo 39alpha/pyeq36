@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, TypeAlias, cast
 
 import msgspec
 import pytest
@@ -21,25 +21,52 @@ from tests.runs import NON_ASCII_STEMS, RUNS, TOO_LONG, Run, copy_inputs
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from typing import TypeAlias
 
     ## The result of any of the commands
     CommandResult: TypeAlias = EqptResult | Eq3Result | Eq6Result
 
 
-## The extension of the main file that each binary writes, which the commands require to exist
-MAIN_OUTPUT_EXTENSIONS = {"eqpt": ".d1", "eq3nr": ".3o", "eq6": ".6o"}
+## The extensions of the files that each binary writes by default: its main output file, which the commands require
+## to exist, and its pickup file, if any
+OUTPUT_EXTENSIONS = {"eqpt": (".d1",), "eq3nr": (".3o", ".3p"), "eq6": (".6o", ".6p")}
+
+## The arguments of the recorded calls to `eq36.commands._run`
+RunArgs: TypeAlias = "list[tuple[tuple[object, ...], dict[str, object]]]"
+
+
+def stub_run(monkeypatch: pytest.MonkeyPatch, *, write_pickup: bool) -> RunArgs:
+    """
+    Replace `eq36.commands._run` with a stub which records its arguments and writes empty output files.
+
+    Like the binary, the stub writes its files, named after its last argument,
+    to its working directory, creating the directory if needed.
+
+    @param monkeypatch  The pytest monkeypatch fixture
+    @param write_pickup Whether to write a pickup file, as well as the main output file
+
+    @return A list to which the positional and keyword arguments of each call are appended
+    """
+    calls: RunArgs = []
+
+    def stub(*args: object, **kwargs: object) -> tuple[bytes, bytes]:
+        calls.append((args, kwargs))
+        cwd = Path(cast("str | Path | None", kwargs.get("cwd")) or ".")
+        cwd.mkdir(parents=True, exist_ok=True)
+        extensions = OUTPUT_EXTENSIONS[Path(cast("str | Path", args[0])).stem]
+        for extension in extensions if write_pickup else extensions[:1]:
+            (cwd / Path(cast("str", args[-1])).with_suffix(extension).name).touch()
+        return b"stdout", b"stderr"
+
+    monkeypatch.setattr(eq36.commands, "_run", stub)
+    return calls
 
 
 @pytest.fixture
-def run_args(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[tuple[object, ...], dict[str, object]]]:
+def run_args(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> RunArgs:
     """
-    Replace `eq36.commands._run` with a stub which records its arguments and writes the main output file.
+    Replace `eq36.commands._run` with a stub which records its arguments and writes the main output and pickup files.
 
-    Like the binary, the stub writes an (empty) main output file, named after
-    its last argument, to its working directory, creating the directory if
-    needed. It does not write a pickup file. The test is run in `tmp_path`, so
-    that the files are not written to the repository.
+    The test is run in `tmp_path`, so that the files are not written to the repository.
 
     @param monkeypatch The pytest monkeypatch fixture
     @param tmp_path    A temporary directory in which to run the test
@@ -47,18 +74,23 @@ def run_args(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[tupl
     @return A list to which the positional and keyword arguments of each call are appended
     """
     monkeypatch.chdir(tmp_path)
-    calls: list[tuple[tuple[object, ...], dict[str, object]]] = []
+    return stub_run(monkeypatch, write_pickup=True)
 
-    def stub(*args: object, **kwargs: object) -> tuple[bytes, bytes]:
-        calls.append((args, kwargs))
-        cwd = Path(cast("str | Path | None", kwargs.get("cwd")) or ".")
-        cwd.mkdir(parents=True, exist_ok=True)
-        extension = MAIN_OUTPUT_EXTENSIONS[Path(cast("str | Path", args[0])).stem]
-        (cwd / Path(cast("str", args[-1])).with_suffix(extension).name).touch()
-        return b"stdout", b"stderr"
 
-    monkeypatch.setattr(eq36.commands, "_run", stub)
-    return calls
+@pytest.fixture
+def run_args_without_pickup(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> RunArgs:
+    """
+    Replace `eq36.commands._run` with a stub which records its arguments and writes only the main output file.
+
+    This stands in for an input file that turns off the pickup file. The test is run in `tmp_path`.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory in which to run the test
+
+    @return A list to which the positional and keyword arguments of each call are appended
+    """
+    monkeypatch.chdir(tmp_path)
+    return stub_run(monkeypatch, write_pickup=False)
 
 
 @pytest.fixture
@@ -680,6 +712,18 @@ def test_results_round_trip_through_json(result_type: type[CommandResult]) -> No
     assert msgspec.json.decode(msgspec.json.encode(result), type=result_type) == result
 
 
+@pytest.mark.parametrize("result_type", [Eq3Result, Eq6Result])
+def test_results_without_pickup_round_trip_through_json(result_type: type[Eq3Result | Eq6Result]) -> None:
+    """
+    Ensure that a result with no pickup path can be encoded as JSON and decoded unchanged.
+
+    @param result_type The type of result to encode
+    """
+    result = result_type(stdout=b"out", stderr=b"err", output_path="/out/nacl.3o", pickup_path=None)
+
+    assert msgspec.json.decode(msgspec.json.encode(result), type=result_type) == result
+
+
 @pytest.mark.parametrize("use_cwd", [True, False], ids=["cwd", "no-cwd"])
 @pytest.mark.parametrize("run", RUNS, ids=lambda run: run.executable)
 def test_results_name_files_written_by_binaries(
@@ -711,6 +755,7 @@ def test_results_name_files_written_by_binaries(
     if isinstance(result, EqptResult):
         _ = read_data1(result.output_path)
     else:
+        assert result.pickup_path is not None
         assert Path(result.pickup_path).samefile(outdir / f"test{run.extensions[1]}")
         _ = parse_eq3(result.output_path) if isinstance(result, Eq3Result) else parse_eq6(result.output_path)
 
@@ -753,7 +798,9 @@ def test_commands_do_not_require_outputs_without_error_check(
     command: Callable[..., CommandResult], args: tuple[str, ...]
 ) -> None:
     """
-    Ensure that `run_eqpt`, `run_eq3nr` and `run_eq6` return the paths of missing files if `error_check` is `False`.
+    Ensure that the commands return the path of a missing main output file if `error_check` is `False`.
+
+    A missing pickup file has no path.
 
     @param command The function under test
     @param args    The files to pass to `command`
@@ -763,30 +810,59 @@ def test_commands_do_not_require_outputs_without_error_check(
     assert result.stdout == b"stdout"
     assert not Path(result.output_path).exists()
     if not isinstance(result, EqptResult):
-        assert not Path(result.pickup_path).exists()
+        assert result.pickup_path is None
 
 
 @pytest.mark.parametrize(("command", "inputfile"), [(run_eq3nr, "nacl.3i"), (run_eq6, "nacl.6i")])
 def test_eq3nr_and_eq6_do_not_require_pickup_file(
-    run_args: list[tuple[tuple[object, ...], dict[str, object]]],
+    run_args_without_pickup: RunArgs,
     command: Callable[..., Eq3Result | Eq6Result],
     inputfile: str,
 ) -> None:
     """
-    Ensure that `run_eq3nr` and `run_eq6` return the path of the pickup file even if it was not written.
+    Ensure that `run_eq3nr` and `run_eq6` succeed without a pickup file, and have no pickup path.
 
     The binaries do not write a pickup file if the input file says not to, so
     its absence is not an error. The stub writes only the main output file.
 
-    @param run_args  The recorded arguments of calls to `eq36.commands._run`
-    @param command   The function under test
-    @param inputfile The input file to pass to `command`
+    @param run_args_without_pickup The recorded arguments of calls to `eq36.commands._run`
+    @param command                 The function under test
+    @param inputfile               The input file to pass to `command`
     """
     result = command("cmp.d1", inputfile)
 
-    assert len(run_args) == 1
+    assert len(run_args_without_pickup) == 1
     assert Path(result.output_path).is_file()
-    assert not Path(result.pickup_path).exists()
+    assert result.pickup_path is None
+
+
+@pytest.mark.parametrize(("command", "inputfile"), [(run_eq3nr, "nacl.3i"), (run_eq6, "nacl.6i")])
+@pytest.mark.parametrize("error_check", [True, False])
+def test_eq3nr_and_eq6_report_pickup_file_left_by_earlier_run(
+    run_args_without_pickup: RunArgs,
+    command: Callable[..., Eq3Result | Eq6Result],
+    inputfile: str,
+    *,
+    error_check: bool,
+) -> None:
+    """
+    Ensure that `run_eq3nr` and `run_eq6` report a pickup file that exists, even if the run did not write it.
+
+    This documents the current behavior: whether the pickup file exists is
+    checked, not whether the run wrote it, regardless of `error_check`.
+
+    @param run_args_without_pickup The recorded arguments of calls to `eq36.commands._run`
+    @param command                 The function under test
+    @param inputfile               The input file to pass to `command`
+    @param error_check             Whether or not to check the output of the command for errors
+    """
+    stale = Path.cwd() / Path(inputfile).with_suffix(inputfile[-3:-1] + "p").name
+    stale.touch()
+
+    result = command("cmp.d1", inputfile, error_check=error_check)
+
+    assert len(run_args_without_pickup) == 1
+    assert result.pickup_path == str(stale)
 
 
 def test_eq3nr_runs_without_writing_pickup_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -817,8 +893,8 @@ def test_eq3nr_runs_without_writing_pickup_file(monkeypatch: pytest.MonkeyPatch,
     result = run_eq3nr(data1, "nopickup.3i", timeout=30)
 
     assert Path(result.output_path).is_file()
-    assert result.pickup_path == str(Path.cwd() / "nopickup.3p")
-    assert not Path(result.pickup_path).exists()
+    assert result.pickup_path is None
+    assert not (Path.cwd() / "nopickup.3p").exists()
 
 
 @pytest.mark.parametrize(

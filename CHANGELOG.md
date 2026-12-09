@@ -16,7 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a binary run in another working directory.
 - **`EqptResult`, `Eq3Result` and `Eq6Result`** in `eq36.commands`, also exported
   from `eq36`, holding the `stdout` and `stderr` of a binary and the absolute
-  paths of the files it writes.
+  paths of the files it writes; the pickup path is `None` if there is no pickup.
+- **`eqpt`, `eq3nr` and `eq6`** in `eq36.commands`, which write the input file
+  (for EQ3NR and EQ6), run the binary and parse what it writes, returning an
+  `EqptOutput`, `Eq3Output` or `Eq6Output`.
 
 ### Changed
 

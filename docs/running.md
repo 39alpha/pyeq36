@@ -20,11 +20,11 @@ after its input file.
 Each function returns a result holding the `stdout` and `stderr` of the binary
 as bytes, and the absolute paths of the main files it writes:
 
-| Function    | Result       | `output_path`      | `pickup_path` |
-|-------------|--------------|--------------------|---------------|
-| `run_eqpt`  | `EqptResult` | data1 file (`.d1`) | (none)        |
-| `run_eq3nr` | `Eq3Result`  | `.3o`              | `.3p`         |
-| `run_eq6`   | `Eq6Result`  | `.6o`              | `.6p`         |
+| Function    | Result       | `output_path`      | `pickup_path`   |
+|-------------|--------------|--------------------|-----------------|
+| `run_eqpt`  | `EqptResult` | data1 file (`.d1`) | (none)          |
+| `run_eq3nr` | `Eq3Result`  | `.3o`              | `.3p` or `None` |
+| `run_eq6`   | `Eq6Result`  | `.6o`              | `.6p` or `None` |
 
 The paths can be passed straight to `read_data1`, `parse_eq3` and `parse_eq6`
 in `eq36.outputs`:
@@ -39,11 +39,49 @@ speciation = parse_eq3(result.output_path)
 
 The paths are worked out from the name of the input file. If the binary
 reports no error but its data1 or output file does not exist, the function
-raises a `FileNotFoundError`. The pickup file is not checked, since the input
-file can turn it off, so `pickup_path` may name a file that was never written.
-With `error_check=False`, no file is checked.
-The results are frozen `msgspec.Struct`s, so they can be encoded with `msgspec`,
+raises a `FileNotFoundError`; with `error_check=False`, it does not. The input
+file can turn off the pickup file, so its absence is never an error, and
+`pickup_path` is `None` if no pickup file exists once the binary completes. A
+file left by an earlier run of the same name counts as existing, so run each
+problem in its own directory, or under its own name, to be sure the files are
+fresh. The results are frozen `msgspec.Struct`s, so they can be encoded with `msgspec`,
 for example as JSON.
+
+## Writing, Running and Parsing in One Step
+
+The `eqpt`, `eq3nr` and `eq6` functions in `eq36.commands` wrap the functions
+above. `eq3nr` and `eq6` take an input, or a single problem, rather than an
+input file: they write it to `{basename}.3i` or `{basename}.6i` in `cwd`
+(`problem` by default, replacing any existing file of that name), run the
+binary on it, and parse its output file. `eqpt` reads the data1 file. Each
+returns the `stdout`, `stderr` and paths of the result above, along with the
+parsed files:
+
+| Function | Returns      | `output`          | `pickup`                            |
+|----------|--------------|-------------------|-------------------------------------|
+| `eqpt`   | `EqptOutput` | `Data1`           | (none)                              |
+| `eq3nr`  | `Eq3Output`  | `Output[Eq3Step]` | `RawBottomHalf`s, one per problem   |
+| `eq6`    | `Eq6Output`  | `Output[Eq6Step]` | (none; the pickup file is not read) |
+
+For example, to solve the `solution` from the
+[Python API example](../README.md#python-api) in a temporary directory:
+
+```python
+from tempfile import TemporaryDirectory
+
+from eq36.commands import eq3nr
+
+with TemporaryDirectory() as tmpdir:
+    result = eq3nr("cmp.d1", solution, cwd=tmpdir)  # writes tmpdir/problem.3i
+    print(result.output.problems[0].steps[0].aqueous_properties.ionic_strength)
+    bottom_halves = result.pickup                   # from tmpdir/problem.3p
+```
+
+Pass `read_pickup=False` to `eq3nr` to skip reading the pickup file; `pickup`
+is also `None` if the problem turns the pickup file off. These functions parse
+the output file even with `error_check=False`, so a run that writes no output
+raises the error from the parser (an `OSError` from `eqpt`, or a `ParserError`
+from `eq3nr` and `eq6`) rather than returning.
 
 ## Working Directory
 

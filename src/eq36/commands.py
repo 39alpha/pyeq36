@@ -13,6 +13,14 @@ from typing import Any
 import msgspec
 from typing_extensions import assert_never, override
 
+from eq36.inputs import dump_eq3, dump_eq6
+from eq36.inputs.eq3 import Eq3Input, Eq3Problem
+from eq36.inputs.eq6 import Eq6Input, Eq6Problem
+from eq36.outputs.data1 import Data1, read_data1
+from eq36.outputs.eq3 import parse_eq3
+from eq36.outputs.eq6 import parse_eq6
+from eq36.outputs.models import Eq3Step, Eq6Step, Output
+from eq36.outputs.pickup import RawBottomHalf
 from eq36.paths import get_execpath, standardize_path
 
 
@@ -424,6 +432,66 @@ def run_eqpt(
     )
 
 
+class EqptOutput(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """
+    The result of `eqpt`: the output of the binary, and the data1 file it writes, both as a path and parsed.
+
+    The path is absolute, so it remains valid if the working directory
+    changes.
+    """
+
+    ## The `stdout` output of `eqpt`
+    stdout: bytes
+    ## The `stderr` output of `eqpt`
+    stderr: bytes
+    ## The absolute path of the data1 (`.d1`) file
+    output_path: str
+    ## The parsed data1 file
+    output: Data1
+
+
+def eqpt(
+    data0: str | Path,
+    *,
+    timeout: float | None = None,
+    error_check: bool = True,
+    cwd: str | Path | None = None,
+) -> EqptOutput:
+    """
+    Run `eqpt` on a data0 file and read the data1 file it writes.
+
+    The binary is run with `run_eqpt`, and the data1 file is read with
+    `eq36.outputs.data1.read_data1`. All generated files are left in `cwd`, or
+    the current working directory if `cwd` is `None`. A relative `data0` is
+    interpreted relative to the current working directory, not `cwd`.
+
+    @param data0       The filepath of an EQ3/6 data0 file
+    @param timeout     An optional (keyword-only) timeout for the command (in
+                       seconds)
+    @param error_check Whether or not to check the output of the command for
+                       errors (keyword-only); the data1 file is read either way
+    @param cwd         An optional (keyword-only) working directory in which to
+                       run the command
+
+    @return An `EqptOutput` with the `stdout` and `stderr` output of the
+            command, and the path to and contents of the data1 file
+
+    @throws Exception any of the exceptions raised by `run_eqpt`
+    @throws OSError if the data1 file cannot be opened, for example if
+            `error_check == False` and the command did not write it (see
+            `eq36.outputs.data1.read_data1`)
+    @throws eq36.lib.Data1Error if the data1 file is invalid (see
+            `eq36.outputs.data1.read_data1`)
+    """
+    result = run_eqpt(data0, timeout=timeout, error_check=error_check, cwd=cwd)
+    return EqptOutput(
+        stdout=result.stdout,
+        stderr=result.stderr,
+        output_path=result.output_path,
+        output=read_data1(result.output_path),
+    )
+
+
 class Eq3Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     The result of running `eq3nr`: its output and the paths of the output and pickup files it writes.
@@ -431,8 +499,9 @@ class Eq3Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     The paths are absolute, so they remain valid if the working directory
     changes. They are constructed from the name of the 3i file. Unless
     `run_eq3nr` was called with `error_check=False`, the output file existed
-    when it returned. The pickup file need not exist, since the input file can
-    turn it off.
+    when it returned. The input file can turn off the pickup file, so
+    `pickup_path` is `None` if no pickup file exists once `eq3nr` completes; a
+    file left by an earlier run counts as existing.
     """
 
     ## The `stdout` output of `eq3nr`
@@ -441,8 +510,8 @@ class Eq3Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     stderr: bytes
     ## The absolute path of the output (`.3o`) file
     output_path: str
-    ## The absolute path of the pickup (`.3p`) file
-    pickup_path: str
+    ## The absolute path of the pickup (`.3p`) file, or `None` if it does not exist
+    pickup_path: str | None = None
 
 
 def run_eq3nr(
@@ -469,8 +538,9 @@ def run_eq3nr(
     @param cwd         An optional (keyword-only) working directory in which to
                        run the command
 
-    @return An `Eq3Result` with the `stdout` and `stderr` output of the command
-            and the paths of the output and pickup files
+    @return An `Eq3Result` with the `stdout` and `stderr` output of the command,
+            the path of the output file and the path of the pickup file, if
+            it exists
 
     @throws Eq3Error if `stdout` includes an error message and `error_check == True`
     @throws Eq3Error with the process' exit code if the command exits with a non-zero exit code (e.g. segfaults)
@@ -500,11 +570,118 @@ def run_eq3nr(
         cwd=cwd,
     )
 
+    pickup_path = _output_path("eq3nr", threei, ".3p", cwd=cwd, required=False, error_check=error_check)
+
     return Eq3Result(
         stdout=stdout,
         stderr=stderr,
         output_path=_output_path("eq3nr", threei, ".3o", cwd=cwd, error_check=error_check),
-        pickup_path=_output_path("eq3nr", threei, ".3p", cwd=cwd, required=False, error_check=error_check),
+        pickup_path=pickup_path if Path(pickup_path).exists() else None,
+    )
+
+
+class Eq3Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """
+    The result of `eq3nr`: the output of the binary, and the output and pickup files it writes, as paths and parsed.
+
+    The paths are absolute, so they remain valid if the working directory
+    changes. The pickup fields are `None` if no pickup file exists once
+    `eq3nr` completes, and `pickup` is also `None` if it was not read.
+    """
+
+    ## The `stdout` output of `eq3nr`
+    stdout: bytes
+    ## The `stderr` output of `eq3nr`
+    stderr: bytes
+    ## The absolute path of the output (`.3o`) file
+    output_path: str
+    ## The parsed output file
+    output: Output[Eq3Step]
+    ## The absolute path of the pickup (`.3p`) file, or `None` if it does not exist
+    pickup_path: str | None = None
+    ## The EQ6 bottom halves read from the pickup file, one per problem, or `None`
+    pickup: tuple[RawBottomHalf, ...] | None = None
+
+
+def eq3nr(  # noqa: PLR0913
+    data1: str | Path,
+    threei: Eq3Input | Eq3Problem,
+    *,
+    timeout: float | None = None,
+    error_check: bool = True,
+    cwd: str | Path | None = None,
+    basename: str = "problem",
+    read_pickup: bool = True,
+) -> Eq3Output:
+    """
+    Write an EQ3NR input file, run `eq3nr` on it and parse the files it writes.
+
+    The input is written in menu format to `{basename}.3i` in `cwd`, or the
+    current working directory if `cwd` is `None`, replacing any existing file
+    of that name. A single `Eq3Problem` is written as an `Eq3Input` with one
+    problem. The binary is run on it with `run_eq3nr`, also in `cwd`, so the
+    output and pickup files are `{basename}.3o` and `{basename}.3p`. The output
+    file is parsed with `eq36.outputs.eq3.parse_eq3` and, if `read_pickup` is
+    `True` and it exists, the pickup file with
+    `eq36.outputs.pickup.RawBottomHalf.from_pickup`. A relative `data1` is
+    interpreted relative to the current working directory, not `cwd`.
+
+    @param data1       The filepath of an EQ3/6 data1 file
+    @param threei      The EQ3NR input, or a single problem
+    @param timeout     An optional (keyword-only) timeout for the command (in
+                       seconds)
+    @param error_check Whether or not to check the output of the command for
+                       errors (keyword-only); the output file is parsed either
+                       way
+    @param cwd         An optional (keyword-only) working directory in which to
+                       write the input file and run the command
+    @param basename    The (keyword-only) stem of the input file, which also
+                       names the files that `eq3nr` writes
+    @param read_pickup Whether or not to read the pickup file (keyword-only)
+
+    @return An `Eq3Output` with the `stdout` and `stderr` output of the
+            command, and the paths to and contents of the output and pickup
+            files
+
+    @throws Exception any of the exceptions raised by `run_eq3nr`
+    @throws OSError if the input file cannot be written, for example if `cwd`
+            does not exist
+    @throws eq36.outputs.ParserError if the output file cannot be opened, for
+            example if `error_check == False` and the command did not write
+            it, or if the output or pickup file cannot be parsed
+
+    @note The data1 and input files are always passed to the binary as
+          absolute paths, even if `cwd` is `None`, so a `ValueError` is raised
+          if either is longer than `MAX_FILEPATH_BYTES` bytes once made
+          absolute (see `run_eq3nr`).
+    """
+    if isinstance(threei, Eq3Problem):
+        return eq3nr(
+            data1,
+            Eq3Input(problems=(threei,)),
+            timeout=timeout,
+            error_check=error_check,
+            cwd=cwd,
+            basename=basename,
+            read_pickup=read_pickup,
+        )
+
+    cwd = Path(cwd).absolute() if cwd is not None else Path.cwd()
+    input = cwd / (basename + ".3i")
+    with input.open("w") as fp:
+        dump_eq3(threei, fp)
+
+    result = run_eq3nr(data1, input, timeout=timeout, error_check=error_check, cwd=cwd)
+    output = parse_eq3(result.output_path)
+    pickup = RawBottomHalf.from_pickup(result.pickup_path) if read_pickup and result.pickup_path is not None else None
+
+    return Eq3Output(
+        stdout=result.stdout,
+        stderr=result.stderr,
+        output_path=result.output_path,
+        pickup_path=result.pickup_path,
+        output=output,
+        pickup=pickup,
     )
 
 
@@ -515,9 +692,10 @@ class Eq6Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     The paths are absolute, so they remain valid if the working directory
     changes. They are constructed from the name of the 6i file. Unless
     `run_eq6` was called with `error_check=False`, the output file existed
-    when it returned. The pickup file need not exist, since the input file can
-    turn it off. Other files that `eq6` writes, such as the `.6tx` file, are
-    not included.
+    when it returned. The input file can turn off the pickup file, so
+    `pickup_path` is `None` if no pickup file exists once `eq6` completes; a
+    file left by an earlier run counts as existing. Other files that `eq6`
+    writes, such as the `.6tx` file, are not included.
     """
 
     ## The `stdout` output of `eq6`
@@ -526,8 +704,8 @@ class Eq6Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     stderr: bytes
     ## The absolute path of the output (`.6o`) file
     output_path: str
-    ## The absolute path of the pickup (`.6p`) file
-    pickup_path: str
+    ## The absolute path of the pickup (`.6p`) file, or `None` if it does not exist
+    pickup_path: str | None
 
 
 def run_eq6(
@@ -554,8 +732,9 @@ def run_eq6(
     @param cwd         An optional (keyword-only) working directory in which to
                        run the command
 
-    @return An `Eq6Result` with the `stdout` and `stderr` output of the command
-            and the paths of the output and pickup files
+    @return An `Eq6Result` with the `stdout` and `stderr` output of the command,
+            the path of the output file and the path of the pickup file, if
+            it exists
 
     @throws Eq6Error if `stdout` includes an error message and `error_check == True`
     @throws Eq6Error with the process' exit code if the command exits with a non-zero exit code (e.g. segfaults)
@@ -585,11 +764,109 @@ def run_eq6(
         cwd=cwd,
     )
 
+    pickup_path = _output_path("eq6", sixi, ".6p", cwd=cwd, required=False, error_check=error_check)
+
     return Eq6Result(
         stdout=stdout,
         stderr=stderr,
         output_path=_output_path("eq6", sixi, ".6o", cwd=cwd, error_check=error_check),
-        pickup_path=_output_path("eq6", sixi, ".6p", cwd=cwd, required=False, error_check=error_check),
+        pickup_path=pickup_path if Path(pickup_path).exists() else None,
+    )
+
+
+class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """
+    The result of `eq6`: the output of the binary, the parsed output file and the paths of the output and pickup files.
+
+    The paths are absolute, so they remain valid if the working directory
+    changes. Unlike `Eq3Output`, the pickup file is not read.
+    """
+
+    ## The `stdout` output of `eq6`
+    stdout: bytes
+    ## The `stderr` output of `eq6`
+    stderr: bytes
+    ## The absolute path of the output (`.6o`) file
+    output_path: str
+    ## The parsed output file
+    output: Output[Eq6Step]
+    ## The absolute path of the pickup (`.6p`) file, or `None` if it does not exist
+    pickup_path: str | None = None
+
+
+def eq6(  # noqa: PLR0913
+    data1: str | Path,
+    sixi: Eq6Input | Eq6Problem,
+    *,
+    timeout: float | None = None,
+    error_check: bool = True,
+    cwd: str | Path | None = None,
+    basename: str = "problem",
+) -> Eq6Output:
+    """
+    Write an EQ6 input file, run `eq6` on it and parse its output file.
+
+    The input is written in menu format to `{basename}.6i` in `cwd`, or the
+    current working directory if `cwd` is `None`, replacing any existing file
+    of that name. A single `Eq6Problem` is written as an `Eq6Input` with one
+    problem. The binary is run on it with `run_eq6`, also in `cwd`, so the
+    output and pickup files are `{basename}.6o` and `{basename}.6p`. The output
+    file is parsed with `eq36.outputs.eq6.parse_eq6`; the pickup file is not
+    read. A relative `data1` is interpreted relative to the current working
+    directory, not `cwd`.
+
+    @param data1       The filepath of an EQ3/6 data1 file
+    @param sixi        The EQ6 input, or a single problem
+    @param timeout     An optional (keyword-only) timeout for the command (in
+                       seconds)
+    @param error_check Whether or not to check the output of the command for
+                       errors (keyword-only); the output file is parsed either
+                       way
+    @param cwd         An optional (keyword-only) working directory in which to
+                       write the input file and run the command
+    @param basename    The (keyword-only) stem of the input file, which also
+                       names the files that `eq6` writes
+
+    @return An `Eq6Output` with the `stdout` and `stderr` output of the
+            command, the path to and contents of the output file, and the path
+            of the pickup file, if it exists
+
+    @throws Exception any of the exceptions raised by `run_eq6`
+    @throws OSError if the input file cannot be written, for example if `cwd`
+            does not exist
+    @throws eq36.outputs.ParserError if the output file cannot be opened, for
+            example if `error_check == False` and the command did not write
+            it, or if it cannot be parsed
+
+    @note The data1 and input files are always passed to the binary as
+          absolute paths, even if `cwd` is `None`, so a `ValueError` is raised
+          if either is longer than `MAX_FILEPATH_BYTES` bytes once made
+          absolute (see `run_eq6`).
+    """
+    if isinstance(sixi, Eq6Problem):
+        return eq6(
+            data1,
+            Eq6Input(problems=(sixi,)),
+            timeout=timeout,
+            error_check=error_check,
+            cwd=cwd,
+            basename=basename,
+        )
+
+    cwd = Path(cwd).absolute() if cwd is not None else Path.cwd()
+    input = cwd / (basename + ".6i")
+    with input.open("w") as fp:
+        dump_eq6(sixi, fp)
+
+    result = run_eq6(data1, input, timeout=timeout, error_check=error_check, cwd=cwd)
+    output = parse_eq6(result.output_path)
+
+    return Eq6Output(
+        stdout=result.stdout,
+        stderr=result.stderr,
+        output_path=result.output_path,
+        pickup_path=result.pickup_path,
+        output=output,
     )
 
 
