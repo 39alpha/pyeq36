@@ -11,6 +11,9 @@ import pytest
 import eq36
 from eq36 import Eq3Error, Eq6Error, Eq36Error, EqptError, eq3nr, eq6, eqpt
 from eq36.commands import Eq3Result, Eq6Result, EqptResult
+from eq36.inputs import dump_eq3
+from eq36.inputs.enums import Eq3ModelOptions, PickupFile, ValueConstraint
+from eq36.inputs.eq3 import BalanceOn, BasisConstraint, Eq3Input, Eq3Problem, LogFO2, Valued
 from eq36.outputs import parse_eq3, parse_eq6, read_data1
 from eq36.paths import MAX_FILEPATH_BYTES, get_execpath
 from tests.ansi import ANSI_UNENCODABLE, ansi_encodable
@@ -24,23 +27,56 @@ if TYPE_CHECKING:
     CommandResult: TypeAlias = EqptResult | Eq3Result | Eq6Result
 
 
+## The extension of the main file that each binary writes, which the commands require to exist
+MAIN_OUTPUT_EXTENSIONS = {"eqpt": ".d1", "eq3nr": ".3o", "eq6": ".6o"}
+
+
 @pytest.fixture
-def run_args(monkeypatch: pytest.MonkeyPatch) -> list[tuple[tuple[object, ...], dict[str, object]]]:
+def run_args(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[tuple[tuple[object, ...], dict[str, object]]]:
     """
-    Replace `eq36.commands._run` with a stub which records its arguments.
+    Replace `eq36.commands._run` with a stub which records its arguments and writes the main output file.
+
+    Like the binary, the stub writes an (empty) main output file, named after
+    its last argument, to its working directory, creating the directory if
+    needed. It does not write a pickup file. The test is run in `tmp_path`, so
+    that the files are not written to the repository.
 
     @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory in which to run the test
 
     @return A list to which the positional and keyword arguments of each call are appended
     """
+    monkeypatch.chdir(tmp_path)
     calls: list[tuple[tuple[object, ...], dict[str, object]]] = []
 
     def stub(*args: object, **kwargs: object) -> tuple[bytes, bytes]:
         calls.append((args, kwargs))
+        cwd = Path(cast("str | Path | None", kwargs.get("cwd")) or ".")
+        cwd.mkdir(parents=True, exist_ok=True)
+        extension = MAIN_OUTPUT_EXTENSIONS[Path(cast("str | Path", args[0])).stem]
+        (cwd / Path(cast("str", args[-1])).with_suffix(extension).name).touch()
         return b"stdout", b"stderr"
 
     monkeypatch.setattr(eq36.commands, "_run", stub)
     return calls
+
+
+@pytest.fixture
+def silent_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """
+    Replace `eq36.commands._run` with a stub which succeeds without writing any files.
+
+    The test is run in `tmp_path`, which is empty.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory in which to run the test
+    """
+    monkeypatch.chdir(tmp_path)
+
+    def stub(*_args: object, **_kwargs: object) -> tuple[bytes, bytes]:
+        return b"stdout", b"stderr"
+
+    monkeypatch.setattr(eq36.commands, "_run", stub)
 
 
 @pytest.mark.parametrize("error_check", [True, False])
@@ -677,3 +713,105 @@ def test_results_name_files_written_by_binaries(
     else:
         assert Path(result.pickup_path).samefile(outdir / f"test{run.extensions[1]}")
         _ = parse_eq3(result.output_path) if isinstance(result, Eq3Result) else parse_eq6(result.output_path)
+
+
+@pytest.mark.usefixtures("silent_run")
+@pytest.mark.parametrize(
+    ("command", "args", "missing"),
+    [(eqpt, ("cmp.d0",), "cmp.d1"), (eq3nr, ("cmp.d1", "nacl.3i"), "nacl.3o"), (eq6, ("cmp.d1", "nacl.6i"), "nacl.6o")],
+    ids=["eqpt", "eq3nr", "eq6"],
+)
+def test_commands_raise_if_main_output_is_missing(
+    command: Callable[..., CommandResult], args: tuple[str, ...], missing: str
+) -> None:
+    """
+    Ensure that `eqpt`, `eq3nr` and `eq6` raise `FileNotFoundError` if a successful run did not write its main output.
+
+    The error names the command and the missing file, and is not an `Eq36Error`.
+
+    @param command The function under test
+    @param args    The files to pass to `command`
+    @param missing The name of the main output file, which is not written
+    """
+    with pytest.raises(FileNotFoundError) as excinfo:
+        _ = command(*args)
+
+    assert not isinstance(excinfo.value, Eq36Error)
+    assert str(excinfo.value).startswith(f"{command.__name__} output file ")
+    assert repr(str(Path.cwd() / missing)) in str(excinfo.value)
+
+
+@pytest.mark.usefixtures("silent_run")
+@pytest.mark.parametrize(
+    ("command", "args"), [(eqpt, ("cmp.d0",)), (eq3nr, ("cmp.d1", "nacl.3i")), (eq6, ("cmp.d1", "nacl.6i"))]
+)
+def test_commands_do_not_require_outputs_without_error_check(
+    command: Callable[..., CommandResult], args: tuple[str, ...]
+) -> None:
+    """
+    Ensure that `eqpt`, `eq3nr` and `eq6` return the paths of missing files if `error_check` is `False`.
+
+    @param command The function under test
+    @param args    The files to pass to `command`
+    """
+    result = command(*args, error_check=False)
+
+    assert result.stdout == b"stdout"
+    assert not Path(result.output_path).exists()
+    if not isinstance(result, EqptResult):
+        assert not Path(result.pickup_path).exists()
+
+
+@pytest.mark.parametrize(("command", "inputfile"), [(eq3nr, "nacl.3i"), (eq6, "nacl.6i")])
+def test_eq3nr_and_eq6_do_not_require_pickup_file(
+    run_args: list[tuple[tuple[object, ...], dict[str, object]]],
+    command: Callable[..., Eq3Result | Eq6Result],
+    inputfile: str,
+) -> None:
+    """
+    Ensure that `eq3nr` and `eq6` return the path of the pickup file even if it was not written.
+
+    The binaries do not write a pickup file if the input file says not to, so
+    its absence is not an error. The stub writes only the main output file.
+
+    @param run_args  The recorded arguments of calls to `eq36.commands._run`
+    @param command   The function under test
+    @param inputfile The input file to pass to `command`
+    """
+    result = command("cmp.d1", inputfile)
+
+    assert len(run_args) == 1
+    assert Path(result.output_path).is_file()
+    assert not Path(result.pickup_path).exists()
+
+
+def test_eq3nr_runs_without_writing_pickup_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """
+    Ensure that `eq3nr` succeeds on a problem that turns off the pickup file, which the binary then does not write.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory in which to run the command
+    """
+    molality = ValueConstraint.MOLALITY
+    problem = Eq3Problem(
+        title="A 0.1 molal sodium chloride solution without a pickup file",
+        temperature=25.0,
+        electrical_balance=BalanceOn(species="Cl-"),
+        redox=LogFO2(log_bars=-0.7),
+        basis_species=(
+            BasisConstraint(species="Na+", constraint=Valued(kind=molality, value=0.1)),
+            BasisConstraint(species="Cl-", constraint=Valued(kind=molality, value=0.1)),
+            BasisConstraint(species="H+", constraint=Valued(kind=ValueConstraint.PH, value=7.0)),
+        ),
+        model_options=Eq3ModelOptions(pickup_file=PickupFile.NONE),
+    )
+    monkeypatch.chdir(tmp_path)
+    (data1,) = copy_inputs(["eqpt/cmp.d1"], "cmp", tmp_path)
+    with Path("nopickup.3i").open("w") as fp:
+        dump_eq3(Eq3Input(problems=(problem,)), fp)
+
+    result = eq3nr(data1, "nopickup.3i", timeout=30)
+
+    assert Path(result.output_path).is_file()
+    assert result.pickup_path == str(Path.cwd() / "nopickup.3p")
+    assert not Path(result.pickup_path).exists()

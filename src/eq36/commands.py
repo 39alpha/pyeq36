@@ -303,28 +303,48 @@ def _run(  # noqa: PLR0913
         return stdout, stderr
 
 
-def _output_path(input: str | Path, ext: str, cwd: str | Path | None) -> str:
+def _output_path(  # noqa: PLR0913
+    cmd: str,
+    input: str | Path,
+    ext: str,
+    *,
+    cwd: str | Path | None = None,
+    required: bool = True,
+    error_check: bool = True,
+) -> str:
     """
     Construct the absolute path of a file that an EQ3/6 binary writes.
 
     The binaries name the files they write after their input file, replacing
     its last extension, if any, with `ext` and dropping its directory, and
-    write them to their working directory. The path is not checked for
-    existence.
+    write them to their working directory. If the file is required and
+    `error_check` is `True`, it must exist, but it is not checked that the run
+    wrote it, so a file left by an earlier run is accepted.
 
     @private
 
-    @param input The input file passed to the binary
-    @param ext   The extension of the written file, including the leading
-                 `"."`
-    @param cwd   The working directory in which the binary was run, or `None`
-                 if it was run in the current working directory; a relative
-                 `cwd` is resolved against the current working directory
+    @param cmd         The name of the binary, used in the error message
+    @param input       The input file passed to the binary
+    @param ext         The extension of the written file, including the
+                       leading `"."`
+    @param cwd         The working directory in which the binary was run, or
+                       `None` if it was run in the current working directory; a
+                       relative `cwd` is resolved against the current working
+                       directory
+    @param required    Whether the binary always writes the file
+    @param error_check Whether to check that a required file exists
 
     @return The absolute path of the written file, as a string
+
+    @throws FileNotFoundError if the file is required, `error_check` is `True`
+            and the file does not exist
     """
     cwd = Path(cwd) if cwd is not None else Path.cwd()
-    return str(cwd.absolute() / Path(input).with_suffix(ext).name)
+    outpath = cwd.absolute() / Path(input).with_suffix(ext).name
+    if error_check and required and not outpath.exists():
+        msg = f"{cmd} output file {str(outpath)!r} not found"
+        raise FileNotFoundError(msg)
+    return str(outpath)
 
 
 class EqptResult(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
@@ -332,9 +352,8 @@ class EqptResult(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     The result of running `eqpt`: its output and the path of the data1 file it writes.
 
     The path is absolute, so it remains valid if the working directory
-    changes. It is constructed from the name of the data0 file, not found on
-    disk, so the file need not exist, for example if `eqpt` was run with
-    `error_check=False` and failed.
+    changes. It is constructed from the name of the data0 file. Unless `eqpt`
+    was run with `error_check=False`, the file existed when `eqpt` returned.
     """
 
     ## The `stdout` output of `eqpt`
@@ -379,6 +398,8 @@ def eqpt(
     @throws ValueError if a filepath is longer than `MAX_FILEPATH_BYTES` bytes once encoded
             (if `cwd` is provided, relative filepaths are checked once made
             absolute)
+    @throws FileNotFoundError if `error_check == True` and the data1 file
+            does not exist once the command completes
     @throws OSError if the executable cannot be executed
     """
     stdout, stderr = _run(
@@ -394,7 +415,7 @@ def eqpt(
     return EqptResult(
         stdout=stdout,
         stderr=stderr,
-        output_path=_output_path(data0, ".d1", cwd),
+        output_path=_output_path("eqpt", data0, ".d1", cwd=cwd, error_check=error_check),
     )
 
 
@@ -403,9 +424,10 @@ class Eq3Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     The result of running `eq3nr`: its output and the paths of the output and pickup files it writes.
 
     The paths are absolute, so they remain valid if the working directory
-    changes. They are constructed from the name of the 3i file, not found on
-    disk, so the files need not exist, for example if `eq3nr` was run with
-    `error_check=False` and failed.
+    changes. They are constructed from the name of the 3i file. Unless `eq3nr`
+    was run with `error_check=False`, the output file existed when `eq3nr`
+    returned. The pickup file need not exist, since the input file can turn it
+    off.
     """
 
     ## The `stdout` output of `eq3nr`
@@ -454,6 +476,8 @@ def eq3nr(
     @throws ValueError if a filepath is longer than `MAX_FILEPATH_BYTES` bytes once encoded
             (if `cwd` is provided, relative filepaths are checked once made
             absolute)
+    @throws FileNotFoundError if `error_check == True` and the output (3o)
+            file does not exist once the command completes
     @throws OSError if the executable cannot be executed
     """
     stdout, stderr = _run(
@@ -470,8 +494,8 @@ def eq3nr(
     return Eq3Result(
         stdout=stdout,
         stderr=stderr,
-        output_path=_output_path(threei, ".3o", cwd),
-        pickup_path=_output_path(threei, ".3p", cwd),
+        output_path=_output_path("eq3nr", threei, ".3o", cwd=cwd, error_check=error_check),
+        pickup_path=_output_path("eq3nr", threei, ".3p", cwd=cwd, required=False, error_check=error_check),
     )
 
 
@@ -480,9 +504,10 @@ class Eq6Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     The result of running `eq6`: its output and the paths of the output and pickup files it writes.
 
     The paths are absolute, so they remain valid if the working directory
-    changes. They are constructed from the name of the 6i file, not found on
-    disk, so the files need not exist, for example if `eq6` was run with
-    `error_check=False` and failed. Other files that `eq6` writes, such as the
+    changes. They are constructed from the name of the 6i file. Unless `eq6`
+    was run with `error_check=False`, the output file existed when `eq6`
+    returned. The pickup file need not exist, since the input file can turn it
+    off. Other files that `eq6` writes, such as the
     `.6tx` file, are not included.
     """
 
@@ -532,6 +557,8 @@ def eq6(
     @throws ValueError if a filepath is longer than `MAX_FILEPATH_BYTES` bytes once encoded
             (if `cwd` is provided, relative filepaths are checked once made
             absolute)
+    @throws FileNotFoundError if `error_check == True` and the output (6o)
+            file does not exist once the command completes
     @throws OSError if the executable cannot be executed
     """
     stdout, stderr = _run(
@@ -548,8 +575,8 @@ def eq6(
     return Eq6Result(
         stdout=stdout,
         stderr=stderr,
-        output_path=_output_path(sixi, ".6o", cwd),
-        pickup_path=_output_path(sixi, ".6p", cwd),
+        output_path=_output_path("eq6", sixi, ".6o", cwd=cwd, error_check=error_check),
+        pickup_path=_output_path("eq6", sixi, ".6p", cwd=cwd, required=False, error_check=error_check),
     )
 
 

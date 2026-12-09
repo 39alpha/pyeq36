@@ -36,8 +36,11 @@ result = eq3nr("cmp.d1", "nacl.3i")
 speciation = parse_eq3(result.output_path)
 ```
 
-The paths are worked out from the name of the input file, not found on disk,
-so with `error_check=False` they may name files that a failed run never wrote.
+The paths are worked out from the name of the input file. If the binary
+reports no error but its data1 or output file does not exist, the function
+raises a `FileNotFoundError`. The pickup file is not checked, since the input
+file can turn it off, so `pickup_path` may name a file that was never written.
+With `error_check=False`, no file is checked.
 The results are frozen `msgspec.Struct`s, so they can be encoded with `msgspec`,
 for example as JSON.
 

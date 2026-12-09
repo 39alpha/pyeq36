@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`eqpt`, `eq3nr` and `eq6`** return an `EqptResult`, `Eq3Result` or
   `Eq6Result` rather than a `(stdout, stderr)` tuple.
+- **`eqpt`, `eq3nr` and `eq6`** raise `FileNotFoundError` if the binary does not
+  write its data1 or output file, unless `error_check=False`.
 
 ## [v0.3.0]
 
