@@ -776,10 +776,11 @@ def run_eq6(
 
 class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
-    The result of `eq6`: the output of the binary, the parsed output file and the paths of the output and pickup files.
+    The result of `eq6`: the output of the binary, and the output and pickup files it writes, as paths and parsed.
 
     The paths are absolute, so they remain valid if the working directory
-    changes. Unlike `Eq3Output`, the pickup file is not read.
+    changes. The pickup fields are `None` if no pickup file exists once `eq6`
+    completes, and `pickup` is also `None` if it was not read.
     """
 
     ## The `stdout` output of `eq6`
@@ -792,6 +793,8 @@ class Eq6Output(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     output: Output[Eq6Step]
     ## The absolute path of the pickup (`.6p`) file, or `None` if it does not exist
     pickup_path: str | None = None
+    ## The EQ6 bottom halves read from the pickup file, one per problem, or `None`
+    pickup: tuple[RawBottomHalf, ...] | None = None
 
 
 def eq6(  # noqa: PLR0913
@@ -802,17 +805,20 @@ def eq6(  # noqa: PLR0913
     error_check: bool = True,
     cwd: str | Path | None = None,
     basename: str = "problem",
+    read_pickup: bool = True,
 ) -> Eq6Output:
     """
-    Write an EQ6 input file, run `eq6` on it and parse its output file.
+    Write an EQ6 input file, run `eq6` on it and parse the files it writes.
 
     The input is written in menu format to `{basename}.6i` in `cwd`, or the
     current working directory if `cwd` is `None`, replacing any existing file
     of that name. A single `Eq6Problem` is written as an `Eq6Input` with one
     problem. The binary is run on it with `run_eq6`, also in `cwd`, so the
     output and pickup files are `{basename}.6o` and `{basename}.6p`. The output
-    file is parsed with `eq36.outputs.eq6.parse_eq6`; the pickup file is not
-    read. A relative `data1` is interpreted relative to the current working
+    file is parsed with `eq36.outputs.eq6.parse_eq6` and, if `read_pickup` is
+    `True` and it exists, the bottom halves are read from the pickup file with
+    `eq36.outputs.pickup.RawBottomHalf.from_pickup`, dropping its top halves.
+    A relative `data1` is interpreted relative to the current working
     directory, not `cwd`.
 
     @param data1       The filepath of an EQ3/6 data1 file
@@ -826,17 +832,18 @@ def eq6(  # noqa: PLR0913
                        write the input file and run the command
     @param basename    The (keyword-only) stem of the input file, which also
                        names the files that `eq6` writes
+    @param read_pickup Whether or not to read the pickup file (keyword-only)
 
     @return An `Eq6Output` with the `stdout` and `stderr` output of the
-            command, the path to and contents of the output file, and the path
-            of the pickup file, if it exists
+            command, and the paths to and contents of the output and pickup
+            files
 
     @throws Exception any of the exceptions raised by `run_eq6`
     @throws OSError if the input file cannot be written, for example if `cwd`
             does not exist
     @throws eq36.outputs.ParserError if the output file cannot be opened, for
             example if `error_check == False` and the command did not write
-            it, or if it cannot be parsed
+            it, or if the output or pickup file cannot be parsed
 
     @note The data1 and input files are always passed to the binary as
           absolute paths, even if `cwd` is `None`, so a `ValueError` is raised
@@ -851,6 +858,7 @@ def eq6(  # noqa: PLR0913
             error_check=error_check,
             cwd=cwd,
             basename=basename,
+            read_pickup=read_pickup,
         )
 
     cwd = Path(cwd).absolute() if cwd is not None else Path.cwd()
@@ -860,6 +868,7 @@ def eq6(  # noqa: PLR0913
 
     result = run_eq6(data1, input, timeout=timeout, error_check=error_check, cwd=cwd)
     output = parse_eq6(result.output_path)
+    pickup = RawBottomHalf.from_pickup(result.pickup_path) if read_pickup and result.pickup_path is not None else None
 
     return Eq6Output(
         stdout=result.stdout,
@@ -867,6 +876,7 @@ def eq6(  # noqa: PLR0913
         output_path=result.output_path,
         pickup_path=result.pickup_path,
         output=output,
+        pickup=pickup,
     )
 
 

@@ -57,11 +57,11 @@ binary on it, and parse its output file. `eqpt` reads the data1 file. Each
 returns the `stdout`, `stderr` and paths of the result above, along with the
 parsed files:
 
-| Function | Returns      | `output`          | `pickup`                            |
-|----------|--------------|-------------------|-------------------------------------|
-| `eqpt`   | `EqptOutput` | `Data1`           | (none)                              |
-| `eq3nr`  | `Eq3Output`  | `Output[Eq3Step]` | `RawBottomHalf`s, one per problem   |
-| `eq6`    | `Eq6Output`  | `Output[Eq6Step]` | (none; the pickup file is not read) |
+| Function | Returns      | `output`          | `pickup`                          |
+|----------|--------------|-------------------|-----------------------------------|
+| `eqpt`   | `EqptOutput` | `Data1`           | (none)                            |
+| `eq3nr`  | `Eq3Output`  | `Output[Eq3Step]` | `RawBottomHalf`s, one per problem |
+| `eq6`    | `Eq6Output`  | `Output[Eq6Step]` | `RawBottomHalf`s, one per problem |
 
 For example, to solve the `solution` from the
 [Python API example](../README.md#python-api) in a temporary directory:
@@ -77,11 +77,16 @@ with TemporaryDirectory() as tmpdir:
     bottom_halves = result.pickup                   # from tmpdir/problem.3p
 ```
 
-Pass `read_pickup=False` to `eq3nr` to skip reading the pickup file; `pickup`
-is also `None` if the problem turns the pickup file off. These functions parse
-the output file even with `error_check=False`, so a run that writes no output
-raises the error from the parser (an `OSError` from `eqpt`, or a `ParserError`
-from `eq3nr` and `eq6`) rather than returning.
+The bottom halves describe the system at the end of each run, so they can
+start an EQ6 problem: those from `eq3nr` start from the solution, and those
+from `eq6` continue from where the run left off. The pickup file that EQ6
+writes is a complete input file, so only its bottom halves are kept.
+
+Pass `read_pickup=False` to `eq3nr` or `eq6` to skip reading the pickup file;
+`pickup` is also `None` if the problem turns the pickup file off. These
+functions parse the output file even with `error_check=False`, so a run that
+writes no output raises the error from the parser (an `OSError` from `eqpt`,
+or a `ParserError` from `eq3nr` and `eq6`) rather than returning.
 
 ## Working Directory
 

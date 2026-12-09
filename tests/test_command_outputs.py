@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import msgspec
 import pytest
 
 from eq36.commands import Eq3Output, Eq6Output, EqptOutput, eq3nr, eq6, eqpt
@@ -162,12 +163,14 @@ def test_eq3nr_replaces_existing_input_file(workdir: Path) -> None:
 
 @pytest.mark.parametrize("sixi", [CRISQTZ, CRISQTZ.problems[0]], ids=["input", "problem"])
 @pytest.mark.parametrize("cwd", [None, "out"], ids=["no-cwd", "cwd"])
-def test_eq6_writes_input_and_parses_output(workdir: Path, sixi: Eq6Input | Eq6Problem, cwd: str | None) -> None:
+def test_eq6_writes_input_and_parses_output_and_pickup(
+    workdir: Path, sixi: Eq6Input | Eq6Problem, cwd: str | None
+) -> None:
     """
-    Ensure that `eq6` writes the input file to `cwd`, named after `basename`, runs `eq6` on it, and parses the output.
+    Ensure that `eq6` writes the input file to `cwd`, named after `basename`, runs `eq6` on it, and parses its files.
 
-    A single problem is run as an input file with that one problem, and `basename` is passed through. The pickup file is
-    not read, and its path is given if and only if it exists.
+    A single problem is run as an input file with that one problem, and `basename` is passed through. The pickup file,
+    a complete EQ6 input file, is read into one bottom half per problem.
 
     @param workdir The working directory
     @param sixi    The EQ6 input, or a single problem
@@ -184,8 +187,47 @@ def test_eq6_writes_input_and_parses_output(workdir: Path, sixi: Eq6Input | Eq6P
     assert result.output == parse_eq6(result.output_path)
     expected_problems = len(sixi.problems) if isinstance(sixi, Eq6Input) else 1
     assert len(result.output.problems) == expected_problems
-    pickup = outdir / "crisqtz.6p"
-    assert result.pickup_path == (str(pickup) if pickup.exists() else None)
+    assert result.pickup_path == str(outdir / "crisqtz.6p")
+    assert result.pickup == RawBottomHalf.from_pickup(outdir / "crisqtz.6p")
+    assert result.pickup is not None
+    assert len(result.pickup) == expected_problems
+
+
+@pytest.mark.parametrize("sixi", [CRISQTZ, CRISQTZ.problems[0]], ids=["input", "problem"])
+def test_eq6_skips_pickup(workdir: Path, sixi: Eq6Input | Eq6Problem) -> None:
+    """
+    Ensure that `eq6` does not read the pickup file if `read_pickup` is `False`, but still gives its path.
+
+    The option is passed through when a single problem is given.
+
+    @param workdir The working directory
+    @param sixi    The EQ6 input, or a single problem
+    """
+    result = eq6("cmp.d1", sixi, timeout=60, read_pickup=False)
+
+    assert result.pickup_path == str(workdir / "problem.6p")
+    assert result.pickup is None
+
+
+def test_eq6_restarts_from_its_pickup(workdir: Path) -> None:
+    """
+    Ensure that the bottom half `eq6` reads from its pickup file can start another `eq6` run.
+
+    @param workdir The working directory
+    """
+    first = eq6("cmp.d1", CRISQTZ.problems[0], timeout=60, basename="first")
+    assert first.pickup is not None
+    (bottom_half,) = first.pickup
+
+    second = eq6(
+        "cmp.d1",
+        msgspec.structs.replace(CRISQTZ.problems[0], bottom_half=bottom_half),
+        timeout=60,
+        basename="second",
+    )
+
+    assert second.output_path == str(workdir / "second.6o")
+    assert len(second.output.problems[0].steps) > 1
 
 
 @pytest.mark.usefixtures("workdir")
