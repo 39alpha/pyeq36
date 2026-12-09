@@ -1,9 +1,12 @@
 """
-Test the EQ6 bottom half read from an EQ3NR PICKUP file, `eq36.outputs.pickup`.
+Test the EQ6 bottom halves read from a PICKUP file, `eq36.outputs.pickup`.
 
-`RawBottomHalf.from_pickup` reads a `.3p` file that is a bottom half alone, splitting it into one bottom half per
-problem. Each bottom half starts with the comment that EQ3NR writes before it: `* Start of the bottom half of the
-input file` in menu format and `* Title of previous run` in compact format.
+`RawBottomHalf.from_pickup` reads a PICKUP file into one bottom half per problem. Each bottom half starts with the
+comment written before it: `* Start of the bottom half of the input file` in menu format and `* Title of previous run`
+in compact format. An EQ3NR PICKUP file (`.3p`) is usually a bottom half alone, but is a complete EQ6 input file if its
+problem sets `iopt(19)`, as `calnacl.3p` does; an EQ6 PICKUP file (`.6p`) is always a complete EQ6 input file. In menu
+format, the top half of each problem in a complete input file is dropped. Complete input files in compact format are not
+supported.
 """
 
 from __future__ import annotations
@@ -41,6 +44,33 @@ BOTTOM_HALF_PICKUPS = [
     for path in sorted(corpus.glob("eq3nr/*/*.3p"))
     if path.name != "calnacl.3p"
 ]
+
+
+def complete_input_pickups(fmt: InputFormat) -> list[Path]:
+    """
+    List the PICKUP files of a corpus that are complete EQ6 input files: `calnacl.3p` and every `.6p` file.
+
+    @param fmt The format of the corpus
+
+    @return The paths of the files
+    """
+    corpus = CORPORA[fmt]
+    return [corpus / "eq3nr" / "hmw" / "calnacl.3p", *sorted(corpus.glob("eq6/*/*.6p"))]
+
+
+def pickup_id(path: Path) -> str:
+    """
+    Identify a PICKUP file of a corpus by its database directory and name.
+
+    @param path The path of the file
+
+    @return The identifier, such as `"cmp/crisqtz.6p"`
+    """
+    return f"{path.parent.name}/{path.name}"
+
+
+## The start of the top half of a problem in a menu-format input file
+MENU_TOP_HALF = "|------------------------------------------------------------------------------|\n| Main Title"
 
 
 def test_raw_bottom_half_fields() -> None:
@@ -103,17 +133,78 @@ def test_from_pickup_stacked_problems(fmt: InputFormat) -> None:
     assert [bottom_half.text for bottom_half in RawBottomHalf.from_pickup(path)] == expected
 
 
-@pytest.mark.parametrize("fmt", list(InputFormat))
-def test_from_pickup_rejects_complete_input(fmt: InputFormat) -> None:
+@pytest.mark.parametrize("path", complete_input_pickups(InputFormat.MENU), ids=pickup_id)
+def test_from_pickup_reads_bottom_half_of_complete_menu_input(path: Path) -> None:
     """
-    Check that `from_pickup` raises `ParserError` at line 1 for a PICKUP file that is a complete EQ6 input file.
+    Check that `from_pickup` reads the bottom half of a menu-format PICKUP file that is a complete EQ6 input file.
 
-    `calnacl.3p` sets `iopt(19)`, so its bottom half is preceded by a top half; such files are read as EQ6 input files.
+    Each corpus file holds one problem, so the result is a single bottom half: the text of the file from its marker to
+    its end, without the top half.
 
-    @param fmt The format of the file
+    @param path The PICKUP file
     """
-    path = CORPORA[fmt] / "eq3nr" / "hmw" / "calnacl.3p"
+    text = path.read_text()
+    marker = MARKERS[InputFormat.MENU]
+    assert text.startswith(MENU_TOP_HALF)
+
+    (bottom_half,) = RawBottomHalf.from_pickup(path)
+
+    assert bottom_half.format == InputFormat.MENU
+    assert bottom_half.text == text[text.index(f"\n{marker}") + 1 :]
+    assert "| Main Title" not in bottom_half.text
+
+
+def test_from_pickup_drops_top_half_of_each_stacked_problem(tmp_path: Path) -> None:
+    """
+    Check that `from_pickup` reads one bottom half per problem from stacked complete menu-format EQ6 input files.
+
+    The file stacks three complete input files, as EQ6 writes a PICKUP file for a stacked input file, so each bottom
+    half but the last is followed by the top half of the next problem, which is dropped.
+
+    @param tmp_path The pytest temporary directory fixture
+    """
+    eq6 = CORPORA[InputFormat.MENU] / "eq6" / "cmp"
+    paths = [eq6 / "crisqtz.6p", eq6 / "dedolo.6p", eq6 / "crisqtz.6p"]
+    stacked = tmp_path / "stacked.6p"
+    _ = stacked.write_text("".join(path.read_text() for path in paths))
+
+    bottom_halves = RawBottomHalf.from_pickup(stacked)
+
+    assert bottom_halves == tuple(RawBottomHalf.from_pickup(path)[0] for path in paths)
+
+
+@pytest.mark.parametrize("path", complete_input_pickups(InputFormat.COMPACT), ids=pickup_id)
+def test_from_pickup_rejects_complete_compact_input(path: Path) -> None:
+    """
+    Check that `from_pickup` raises `ParserError` at line 1 for a compact-format PICKUP file that is a complete input.
+
+    Complete input files in compact format are not supported. They do not start with a marker, and their top halves are
+    not recognized.
+
+    @param path The PICKUP file
+    """
     with pytest.raises(ParserError, match="marker not found") as excinfo:
+        _ = RawBottomHalf.from_pickup(path)
+    assert (excinfo.value.filename, excinfo.value.linenum) == (str(path), 1)
+
+
+@pytest.mark.parametrize("layout", ["top-half-alone", "trailing-top-half", "leading-top-half"])
+def test_from_pickup_rejects_top_half_without_bottom_half(tmp_path: Path, layout: str) -> None:
+    """
+    Check that `from_pickup` raises `ParserError` at line 1 if a menu-format problem has a top half but no bottom half.
+
+    The top half of `crisqtz.6p`, without its bottom half, is placed alone, after or before the complete file.
+
+    @param tmp_path The pytest temporary directory fixture
+    @param layout   Where the top half is placed: alone, after the complete file or before it
+    """
+    complete = (CORPORA[InputFormat.MENU] / "eq6" / "cmp" / "crisqtz.6p").read_text()
+    top = complete[: complete.index(f"\n{MARKERS[InputFormat.MENU]}") + 1]
+    contents = {"top-half-alone": top, "trailing-top-half": complete + top, "leading-top-half": top + complete}
+    path = tmp_path / "broken.6p"
+    _ = path.write_text(contents[layout])
+
+    with pytest.raises(ParserError, match="bottom half not found") as excinfo:
         _ = RawBottomHalf.from_pickup(path)
     assert (excinfo.value.filename, excinfo.value.linenum) == (str(path), 1)
 

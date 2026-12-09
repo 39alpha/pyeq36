@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   binary does not write its data1 or output file, unless `error_check=False`.
 - **`timeout` and `error_check`** arguments of `run_eqpt`, `run_eq3nr` and
   `run_eq6` are keyword-only, as is the new `cwd`.
+- **`RawBottomHalf.from_pickup`** reads EQ6 PICKUP files, and EQ3NR PICKUP files
+  written with `iopt(19)` set, dropping the top halves (menu format only).
 
 ## [v0.3.0]
 

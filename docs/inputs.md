@@ -63,9 +63,10 @@ Title lines are written as they are given, so keep them to 78 characters.
 
 An EQ6 problem has two halves. The top half, which `Eq6Problem` describes, sets
 up the run: the temperature and pressure, the reactants, the run parameters and
-the options. The bottom half describes the starting system, and EQ3NR writes it
-to its PICKUP file (`.3p`). `RawBottomHalf.from_pickup` reads the bottom halves
-back, one per problem, to be written unchanged:
+the options. The bottom half describes the starting system. EQ3NR writes it to
+its PICKUP file (`.3p`), and EQ6 writes the system at the end of its run to its
+own (`.6p`). `RawBottomHalf.from_pickup` reads the bottom halves back from
+either, one per problem, to be written unchanged:
 
 ```python
 from eq36.inputs import dump_eq6
@@ -85,10 +86,12 @@ with open("nacl.6i", "w") as fp:
     dump_eq6(Eq6Input(problems=(reaction,)), fp)
 ```
 
-`from_pickup` reads only PICKUP files that hold bottom halves alone, which
-EQ3NR writes when `iopt(19)` is 0, the default. A bottom half must be in the
-format the EQ6 input file is written in; writing a compact bottom half in menu
-format raises a `ValueError`.
+An EQ3NR PICKUP file holds bottom halves alone, unless `iopt(19)` is greater
+than 0, when it is a complete EQ6 input file; an EQ6 PICKUP file is always a
+complete EQ6 input file. `from_pickup` drops the top halves of a complete input
+file, but only in menu format; compact complete input files are rejected with a
+`ParserError`. A bottom half must be in the format the EQ6 input file is
+written in; writing a compact bottom half in menu format raises a `ValueError`.
 
 ## Saving Problems
 

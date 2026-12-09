@@ -261,3 +261,30 @@ def test_stacked_eq6_runs_each_problem(data1_file: Callable[[str], Path]) -> Non
     stacked = run_eq6_input(Eq6Input(problems=CRISQTZ.problems * 2), "stacked")
     assert not errors(stacked)
     assert stacked.problems == single.problems * 2
+
+
+@pytest.mark.usefixtures("workdir")
+def test_stacked_eq6_pickup_starts_eq6(data1_file: Callable[[str], Path]) -> None:
+    """
+    Check that EQ6 runs from each bottom half of the PICKUP file that EQ6 writes for a stacked input file.
+
+    The PICKUP file is a complete EQ6 input file per problem, so `RawBottomHalf.from_pickup` drops each top half. Each
+    `crisqtz` problem is run again from the bottom half its run wrote.
+
+    @param data1_file The `data1_file` fixture
+    """
+    use_database(data1_file, "cmp")
+    first = run_eq6_input(Eq6Input(problems=CRISQTZ.problems * 2), "stacked")
+    assert not errors(first)
+
+    bottom_halves = RawBottomHalf.from_pickup("stacked.6p")
+    assert len(bottom_halves) == 2
+    assert all("| Main Title" not in bottom_half.text for bottom_half in bottom_halves)
+
+    problems = tuple(
+        msgspec.structs.replace(CRISQTZ.problems[0], bottom_half=bottom_half) for bottom_half in bottom_halves
+    )
+    restarted = run_eq6_input(Eq6Input(problems=problems), "restarted")
+    assert len(restarted.problems) == 2
+    assert all(len(problem.steps) > 1 for problem in restarted.problems)
+    assert not errors(restarted)

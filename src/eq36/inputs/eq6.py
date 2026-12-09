@@ -6,7 +6,8 @@ up the run: the temperature and pressure, the reactants and their rate laws,
 the run parameters, the print and plot intervals, the option switches, the
 mineral subset suppressions, the fixed fugacities and the numerical parameters.
 The bottom half describes the starting system, which EQ3NR writes to its
-PICKUP file; it is held as raw text, `eq36.outputs.pickup.RawBottomHalf`.
+PICKUP file, as does EQ6 for the system at the end of its run; it is held as
+raw text, `eq36.outputs.pickup.RawBottomHalf`.
 """
 
 from __future__ import annotations
@@ -425,13 +426,13 @@ Eq6Pressure: TypeAlias = Eq3Pressure | PressureLinearInXi | PressureLinearInTime
 
 
 class Eq6Problem(Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """An EQ6 problem: the top half that sets up the run, and the bottom half that EQ3NR wrote."""
+    """An EQ6 problem: the top half that sets up the run, and the bottom half that EQ3NR or EQ6 wrote."""
 
     ## The main title, as free text with lines separated by newlines, `utitl1(n)`
     title: str
     ## The temperature option, `jtemp`
     temperature: Temperature
-    ## The bottom half, as the text EQ3NR wrote
+    ## The bottom half, as the text EQ3NR or EQ6 wrote
     bottom_half: RawBottomHalf
     ## The pressure option, `jpress`
     pressure: Eq6Pressure = DataFileCurve()
