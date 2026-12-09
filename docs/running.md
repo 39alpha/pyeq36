@@ -12,8 +12,34 @@ eq6("cmp.d1", "nacl.6i")    # writes nacl.6o, nacl.6p and other files
 ```
 
 Each binary writes its output files to the current working directory, named
-after its input file, and each function returns the `stdout` and `stderr` of
-the binary as bytes.
+after its input file.
+
+## Results
+
+Each function returns a result holding the `stdout` and `stderr` of the binary
+as bytes, and the absolute paths of the main files it writes:
+
+| Function | Result       | `output_path`      | `pickup_path` |
+|----------|--------------|--------------------|---------------|
+| `eqpt`   | `EqptResult` | data1 file (`.d1`) | (none)        |
+| `eq3nr`  | `Eq3Result`  | `.3o`              | `.3p`         |
+| `eq6`    | `Eq6Result`  | `.6o`              | `.6p`         |
+
+The paths can be passed straight to `read_data1`, `parse_eq3` and `parse_eq6`
+in `eq36.outputs`:
+
+```python
+from eq36 import eq3nr
+from eq36.outputs import parse_eq3
+
+result = eq3nr("cmp.d1", "nacl.3i")
+speciation = parse_eq3(result.output_path)
+```
+
+The paths are worked out from the name of the input file, not found on disk,
+so with `error_check=False` they may name files that a failed run never wrote.
+The results are frozen `msgspec.Struct`s, so they can be encoded with `msgspec`,
+for example as JSON.
 
 ## Working Directory
 
@@ -23,16 +49,18 @@ directory, not from `cwd`. For example, to run EQ3NR in a temporary directory
 and parse its output before the directory is removed:
 
 ```python
-from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from eq36 import eq3nr
 from eq36.outputs import parse_eq3
 
 with TemporaryDirectory() as tmpdir:
-    eq3nr("cmp.d1", "nacl.3i", cwd=tmpdir)  # reads ./cmp.d1 and ./nacl.3i
-    speciation = parse_eq3(Path(tmpdir) / "nacl.3o")
+    result = eq3nr("cmp.d1", "nacl.3i", cwd=tmpdir)  # reads ./cmp.d1 and ./nacl.3i
+    speciation = parse_eq3(result.output_path)        # reads tmpdir/nacl.3o
 ```
+
+The paths in the result point into `cwd`. Here they no longer exist once the
+`with` block ends, so parse the files inside it.
 
 Running each problem in its own directory also keeps runs from overwriting
 each other's output files, since the files are named after the input file.

@@ -6,15 +6,14 @@ import re
 import sys
 from enum import IntEnum
 from functools import partial
+from pathlib import Path
 from subprocess import PIPE, Popen, TimeoutExpired
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
+import msgspec
 from typing_extensions import assert_never, override
 
 from eq36.paths import get_execpath, standardize_path
-
-if TYPE_CHECKING:
-    from pathlib import Path
 
 
 class RunCode(IntEnum):
@@ -304,12 +303,54 @@ def _run(  # noqa: PLR0913
         return stdout, stderr
 
 
+def _output_path(input: str | Path, ext: str, cwd: str | Path | None) -> str:
+    """
+    Construct the absolute path of a file that an EQ3/6 binary writes.
+
+    The binaries name the files they write after their input file, replacing
+    its last extension, if any, with `ext` and dropping its directory, and
+    write them to their working directory. The path is not checked for
+    existence.
+
+    @private
+
+    @param input The input file passed to the binary
+    @param ext   The extension of the written file, including the leading
+                 `"."`
+    @param cwd   The working directory in which the binary was run, or `None`
+                 if it was run in the current working directory; a relative
+                 `cwd` is resolved against the current working directory
+
+    @return The absolute path of the written file, as a string
+    """
+    cwd = Path(cwd) if cwd is not None else Path.cwd()
+    return str(cwd.absolute() / Path(input).with_suffix(ext).name)
+
+
+class EqptResult(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """
+    The result of running `eqpt`: its output and the path of the data1 file it writes.
+
+    The path is absolute, so it remains valid if the working directory
+    changes. It is constructed from the name of the data0 file, not found on
+    disk, so the file need not exist, for example if `eqpt` was run with
+    `error_check=False` and failed.
+    """
+
+    ## The `stdout` output of `eqpt`
+    stdout: bytes
+    ## The `stderr` output of `eqpt`
+    stderr: bytes
+    ## The absolute path of the data1 (`.d1`) file
+    output_path: str
+
+
 def eqpt(
     data0: str | Path,
     timeout: float | None = None,
     error_check: bool = True,
     cwd: str | Path | None = None,
-) -> tuple[bytes, bytes]:
+) -> EqptResult:
     """
     Run `eqpt` on a data0 file.
 
@@ -322,7 +363,8 @@ def eqpt(
     @param error_check Whether or not to check the output of the command for errors
     @param cwd         An optional working directory in which to run the command
 
-    @return A tuple of the `stdout` and `stderr` output of the command
+    @return An `EqptResult` with the `stdout` and `stderr` output of the command
+            and the path of the data1 file
 
     @throws EqptError if `stdout` includes an error message and `error_check == True`
     @throws EqptError with the process' exit code if the command exits with a non-zero exit code (e.g. segfaults)
@@ -339,7 +381,7 @@ def eqpt(
             absolute)
     @throws OSError if the executable cannot be executed
     """
-    return _run(
+    stdout, stderr = _run(
         get_execpath("eqpt"),
         standardize_path(data0, cwd),
         timeout=timeout,
@@ -349,6 +391,32 @@ def eqpt(
         cwd=cwd,
     )
 
+    return EqptResult(
+        stdout=stdout,
+        stderr=stderr,
+        output_path=_output_path(data0, ".d1", cwd),
+    )
+
+
+class Eq3Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """
+    The result of running `eq3nr`: its output and the paths of the output and pickup files it writes.
+
+    The paths are absolute, so they remain valid if the working directory
+    changes. They are constructed from the name of the 3i file, not found on
+    disk, so the files need not exist, for example if `eq3nr` was run with
+    `error_check=False` and failed.
+    """
+
+    ## The `stdout` output of `eq3nr`
+    stdout: bytes
+    ## The `stderr` output of `eq3nr`
+    stderr: bytes
+    ## The absolute path of the output (`.3o`) file
+    output_path: str
+    ## The absolute path of the pickup (`.3p`) file
+    pickup_path: str
+
 
 def eq3nr(
     data1: str | Path,
@@ -356,7 +424,7 @@ def eq3nr(
     timeout: float | None = None,
     error_check: bool = True,
     cwd: str | Path | None = None,
-) -> tuple[bytes, bytes]:
+) -> Eq3Result:
     """
     Run `eq3nr` on a data1 and a 3i file.
 
@@ -370,7 +438,8 @@ def eq3nr(
     @param error_check Whether or not to check the output of the command for errors
     @param cwd         An optional working directory in which to run the command
 
-    @return A tuple of the `stdout` and `stderr` output of the command
+    @return An `Eq3Result` with the `stdout` and `stderr` output of the command
+            and the paths of the output and pickup files
 
     @throws Eq3Error if `stdout` includes an error message and `error_check == True`
     @throws Eq3Error with the process' exit code if the command exits with a non-zero exit code (e.g. segfaults)
@@ -387,7 +456,7 @@ def eq3nr(
             absolute)
     @throws OSError if the executable cannot be executed
     """
-    return _run(
+    stdout, stderr = _run(
         get_execpath("eq3nr"),
         standardize_path(data1, cwd),
         standardize_path(threei, cwd),
@@ -398,6 +467,34 @@ def eq3nr(
         cwd=cwd,
     )
 
+    return Eq3Result(
+        stdout=stdout,
+        stderr=stderr,
+        output_path=_output_path(threei, ".3o", cwd),
+        pickup_path=_output_path(threei, ".3p", cwd),
+    )
+
+
+class Eq6Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
+    """
+    The result of running `eq6`: its output and the paths of the output and pickup files it writes.
+
+    The paths are absolute, so they remain valid if the working directory
+    changes. They are constructed from the name of the 6i file, not found on
+    disk, so the files need not exist, for example if `eq6` was run with
+    `error_check=False` and failed. Other files that `eq6` writes, such as the
+    `.6tx` file, are not included.
+    """
+
+    ## The `stdout` output of `eq6`
+    stdout: bytes
+    ## The `stderr` output of `eq6`
+    stderr: bytes
+    ## The absolute path of the output (`.6o`) file
+    output_path: str
+    ## The absolute path of the pickup (`.6p`) file
+    pickup_path: str
+
 
 def eq6(
     data1: str | Path,
@@ -405,7 +502,7 @@ def eq6(
     timeout: float | None = None,
     error_check: bool = True,
     cwd: str | Path | None = None,
-) -> tuple[bytes, bytes]:
+) -> Eq6Result:
     """
     Run `eq6` on a data1 and a 6i file.
 
@@ -419,7 +516,8 @@ def eq6(
     @param error_check Whether or not to check the output of the command for errors
     @param cwd         An optional working directory in which to run the command
 
-    @return A tuple of the `stdout` and `stderr` output of the command
+    @return An `Eq6Result` with the `stdout` and `stderr` output of the command
+            and the paths of the output and pickup files
 
     @throws Eq6Error if `stdout` includes an error message and `error_check == True`
     @throws Eq6Error with the process' exit code if the command exits with a non-zero exit code (e.g. segfaults)
@@ -436,7 +534,7 @@ def eq6(
             absolute)
     @throws OSError if the executable cannot be executed
     """
-    return _run(
+    stdout, stderr = _run(
         get_execpath("eq6"),
         standardize_path(data1, cwd),
         standardize_path(sixi, cwd),
@@ -447,13 +545,23 @@ def eq6(
         cwd=cwd,
     )
 
+    return Eq6Result(
+        stdout=stdout,
+        stderr=stderr,
+        output_path=_output_path(sixi, ".6o", cwd),
+        pickup_path=_output_path(sixi, ".6p", cwd),
+    )
+
 
 __all__ = [
     "Eq3Error",
+    "Eq3Result",
     "Eq6Error",
+    "Eq6Result",
     "Eq36Error",
     "Eq36TimeoutError",
     "EqptError",
+    "EqptResult",
     "RunCode",
     "eq3nr",
     "eq6",

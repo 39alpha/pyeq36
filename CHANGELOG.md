@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   against the current working directory.
 - **`standardize_path`** in `eq36.paths`, to prepare a file path to be passed to
   a binary run in another working directory.
+- **`EqptResult`, `Eq3Result` and `Eq6Result`** in `eq36.commands`, also exported
+  from `eq36`, holding the `stdout` and `stderr` of a binary and the absolute
+  paths of the files it writes.
+
+### Changed
+
+- **`eqpt`, `eq3nr` and `eq6`** return an `EqptResult`, `Eq3Result` or
+  `Eq6Result` rather than a `(stdout, stderr)` tuple.
 
 ## [v0.3.0]
 
