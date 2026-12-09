@@ -800,3 +800,23 @@ def test_round_trip(parsed: Data1, fmt: ModuleType) -> None:
     @param fmt    The msgspec module of the serialization format
     """
     assert fmt.decode(fmt.encode(parsed), type=Data1) == parsed
+
+
+@pytest.mark.parametrize("end", ["first", "last"])
+def test_read_data1_reads_no_aqueous_species_for_empty_range(payload: Data, end: str) -> None:
+    """
+    Ensure that `read_data1` reads no aqueous species if either end of the aqueous species range is zero.
+
+    The other species are read as usual.
+
+    @param payload The payload returned by the mocked `read_raw_data1`
+    @param end     The end of the aqueous species range that is set to zero
+    """
+    expected = read_data1("fake.d1")
+    setattr(payload, f"{end}_aqueous_index", np.int32(0))
+
+    parsed = read_data1("fake.d1")
+
+    assert parsed.aqueous_species == {}
+    assert parsed.strict_basis_species == parsed.auxiliary_basis_species == {}
+    assert (parsed.minerals, parsed.liquids, parsed.gases) == (expected.minerals, expected.liquids, expected.gases)
