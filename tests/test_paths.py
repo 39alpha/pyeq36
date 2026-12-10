@@ -328,7 +328,7 @@ def test_get_lib_raises_if_not_a_directory(monkeypatch: pytest.MonkeyPatch, tmp_
     with pytest.raises(NotADirectoryError, match="is not a directory") as excinfo:
         _ = get_lib()
 
-    assert str((tmp_path / "lib").resolve()) in str(excinfo.value)
+    assert excinfo.value.filename == str((tmp_path / "lib").resolve())
 
 
 ## The suffix of shared libraries on the current platform
@@ -720,7 +720,7 @@ def test_standardize_path_ignores_ansi_code_page_on_other_platforms(
     monkeypatch.chdir(workdir)
     monkeypatch.setattr(sys, "platform", "linux")
 
-    assert standardize_path("ok.d1", "out") == (Path.cwd() / "ok.d1").as_posix()
+    assert standardize_path("ok.d1", "out") == str(Path.cwd() / "ok.d1")
 
 
 @pytest.mark.parametrize(
