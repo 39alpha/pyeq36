@@ -80,3 +80,6 @@ class RawBottomHalf(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=T
             msg = "bottom half not found"
             raise ParserError(msg, filename=file, linenum=1)
         return tuple(halves)
+
+
+__all__ = ["RawBottomHalf"]
