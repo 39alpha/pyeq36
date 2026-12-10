@@ -42,10 +42,12 @@ the line where parsing failed.
 
 ## Other Files
 
-`Data1.from_file` reads a data file produced by `eqpt` (`.d1`): its elements,
-species, minerals, liquids, gases, solid solutions and temperature-pressure
-curve.
+`read_data1` reads a data file produced by `eqpt` (`.d1`) into a `Data1`: its
+elements, species, minerals, liquids, gases, solid solutions and
+temperature-pressure curve. The file is read by the `libpyeq36` shared library,
+which cannot open the same file from two threads at once, so read a data file
+from one thread at a time.
 
 `RawBottomHalf.from_pickup`, in `eq36.outputs.pickup`, reads the bottom halves
-of EQ6 input files from an EQ3NR PICKUP file (`.3p`), as described in
-[Writing Input Files](inputs.md#eq6-problems).
+of EQ6 input files from an EQ3NR PICKUP file (`.3p`) or an EQ6 one (`.6p`), as
+described in [Writing Input Files](inputs.md#eq6-problems).

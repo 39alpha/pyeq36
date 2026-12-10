@@ -103,7 +103,8 @@ print(parse_eq3("nacl.3o").problems[0].steps[0].aqueous_properties.ionic_strengt
 For more, see:
 
 - [Running EQ3/6 from Python](docs/running.md): the `eqpt`, `eq3nr` and `eq6`
-  functions and their errors;
+  functions and their errors, the runners that write input files and parse
+  output files, and their asynchronous versions;
 - [Writing Input Files](docs/inputs.md): EQ3NR and EQ6 problems, and starting
   EQ6 from the PICKUP file that EQ3NR writes;
 - [Reading Output Files](docs/outputs.md): parsing EQ3NR and EQ6 output files

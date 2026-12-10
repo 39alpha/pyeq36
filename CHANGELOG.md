@@ -36,9 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   write its data1 or output file, unless `error_check=False`.
 - **`timeout` and `error_check`** arguments of `eqpt`, `eq3nr` and `eq6` are
   keyword-only, as is the new `cwd`.
-- **`libpyeq36`** is loaded when a data1 file is first read, rather than when
-  `eq36.lib` is imported, and a failure to load it raises a `RuntimeError`
-  rather than an `ImportError`.
+- **`libpyeq36`** is loaded when a data1 file is first read, by the new `Lib` in
+  `eq36.lib`, rather than when `eq36.lib` is imported, and a failure to load it
+  raises a `RuntimeError` rather than an `ImportError`.
 - **`RawBottomHalf.from_pickup`** reads EQ6 PICKUP files, and EQ3NR PICKUP files
   written with `iopt(19)` set, dropping the top halves (menu format only).
 

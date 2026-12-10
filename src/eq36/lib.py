@@ -418,6 +418,12 @@ def read_raw_data1(filename: str | Path) -> Data:
     @throws ctypes.ArgumentError if a native subroutine is called with an
             invalid argument, which indicates a bug in this module
 
+    @note Different files can be read from several threads at once, but the
+          same file cannot: Fortran cannot open a file that is already open
+          on another unit, so a read of a file that another thread is reading
+          raises an `OSError` with `errno.EIO`, as though the file could not be
+          opened.
+
     @todo This function is long enough to need `noqa: PLR0915`; consider
           splitting allocation and the `indata` call into helpers.
     """

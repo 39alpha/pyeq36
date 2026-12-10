@@ -850,6 +850,9 @@ def read_data1(filename: str | Path) -> Data1:
             solution, or the activity coefficient model, is invalid; the
             message is that of the underlying `ValueError`, prefixed with
             the filename
+
+    @note The same file cannot be read from several threads at once (see
+          `eq36.lib.read_raw_data1`).
     """
     filename = Path(filename)
     try:
