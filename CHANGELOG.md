@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a binary run in another working directory.
 - **`check_filepath`** in `eq36.paths`, to check that a path exists and,
   optionally, is a directory.
+- **`as_posix`** in `eq36.paths`, to separate the directories of a path with `/`
+  on Windows, as the binaries expect.
 - **`EqptResult`, `Eq3Result` and `Eq6Result`** in `eq36.commands`, also exported
   from `eq36`, holding the `stdout` and `stderr` of a binary and the absolute
   paths of the files it writes; the pickup path is `None` if there is no pickup.
@@ -43,11 +45,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   raises a `RuntimeError` rather than an `ImportError`.
 - **`RawBottomHalf.from_pickup`** reads EQ6 PICKUP files, and EQ3NR PICKUP files
   written with `iopt(19)` set, dropping the top halves (menu format only).
+- **`get_bin` and `get_lib`** raise `NotADirectoryError` with `errno.ENOTDIR` and
+  the path, rather than with a message alone.
 
 ### Fixed
 
 - **`eqpt`, `eq3nr` and `eq6`** on Windows pass file paths to the binaries with
   `/` separators, so the binaries write their outputs to their working directory.
+- **Reading Output Files** guide named `Data1.from_file`, removed in v0.3.0,
+  rather than `read_data1`.
 
 ## [v0.3.0]
 
