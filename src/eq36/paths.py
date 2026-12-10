@@ -72,7 +72,8 @@ def get_bin() -> Path:
     @throws FileNotFoundError  if `EQ36_BIN` cannot be expanded or resolved,
             e.g. it begins with `~` and the home directory cannot be
             determined
-    @throws NotADirectoryError if the path exists but is not a directory
+    @throws NotADirectoryError with `errno.ENOTDIR` and the path if the path
+            exists but is not a directory
     """
     path_override = os.getenv("EQ36_BIN")
     if path_override:
@@ -106,7 +107,8 @@ def get_lib() -> Path:
     @return The resolved path to the `lib` directory
 
     @throws FileNotFoundError  if the directory does not exist
-    @throws NotADirectoryError if the path exists but is not a directory
+    @throws NotADirectoryError with `errno.ENOTDIR` and the path if the path
+            exists but is not a directory
     """
     lib_path = (Path(__file__).parent / "lib").resolve()
 
