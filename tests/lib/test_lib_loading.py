@@ -11,13 +11,17 @@ from __future__ import annotations
 import ctypes
 import errno
 import importlib
+import shutil
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn
 
 import pytest
 
 from eq36 import lib, paths
+from eq36.outputs.data1 import Data1, read_data1
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -284,3 +288,120 @@ def test_failed_load_is_retried(monkeypatch: pytest.MonkeyPatch) -> None:
     _ = native.open_data1
 
     assert library.lookups == {"__pyeq36_data1_MOD_openin": 1}
+
+
+## The number of threads that use a `Lib` for the first time at once
+THREADS = 8
+
+## The symbols of each subroutine of a `Lib`, by the name of its property
+SUBROUTINES = {
+    "open_data1": "__pyeq36_data1_MOD_openin",
+    "close_data1": "__pyeq36_data1_MOD_closein",
+    "read_header": "__pyeq36_data1_MOD_indath",
+    "read_body": "__pyeq36_data1_MOD_indata",
+}
+
+
+def run_at_once(task: Callable[[], object], threads: int = THREADS) -> list[object]:
+    """
+    Run a task in several threads, released together by a barrier so that they overlap as much as possible.
+
+    @param task    The task to run in each thread
+    @param threads The number of threads
+
+    @return The result of each thread, or the exception it raised
+    """
+    barrier = threading.Barrier(threads)
+
+    def run() -> object:
+        _ = barrier.wait()
+        try:
+            return task()
+        except Exception as err:
+            return err
+
+    def run_one(_index: int) -> object:
+        return run()
+
+    with ThreadPoolExecutor(threads) as pool:
+        return list(pool.map(run_one, range(threads)))
+
+
+@pytest.mark.parametrize("attempt", range(20))
+def test_concurrent_first_use_loads_working_subroutines(monkeypatch: pytest.MonkeyPatch, attempt: int) -> None:
+    """
+    Ensure that threads using a new `Lib` for the first time at once all get working subroutines from one library.
+
+    `functools.cached_property` does not lock, so on a free-threaded build several threads may load the library, or
+    look up a subroutine, at once. Every thread must get each subroutine, at its address in the library, with its
+    argument types set, and every load must return the same underlying library. The race is not deterministic, so it is
+    attempted several times.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param attempt     The number of the attempt (unused)
+    """
+    _ = attempt
+    loads: list[ctypes.CDLL] = []
+    lock = threading.Lock()
+    real_cdll = lib.CDLL
+
+    def cdll(name: str) -> ctypes.CDLL:
+        library = real_cdll(name)
+        with lock:
+            loads.append(library)
+        return library
+
+    monkeypatch.setattr(lib, "CDLL", cdll)
+    native = lib.Lib()
+
+    def use() -> dict[str, tuple[int | None, bool]]:
+        subroutines = {name: getattr(native, name) for name in SUBROUTINES}
+        return {
+            name: (ctypes.cast(subroutine, ctypes.c_void_p).value, bool(subroutine.argtypes))
+            for name, subroutine in subroutines.items()
+        }
+
+    results = run_at_once(use)
+
+    assert [result for result in results if isinstance(result, Exception)] == []
+    assert loads
+    assert len({library._handle for library in loads}) == 1  # noqa: SLF001
+    expected = {
+        name: (ctypes.cast(loads[0][symbol], ctypes.c_void_p).value, True) for name, symbol in SUBROUTINES.items()
+    }
+    assert all(result == expected for result in results)
+
+
+@pytest.mark.parametrize("attempt", range(3))
+def test_concurrent_first_reads_of_distinct_files(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, attempt: int
+) -> None:
+    """
+    Ensure that threads reading distinct data1 files at once, with a library not yet loaded, read them correctly.
+
+    The module's `Lib` is replaced with a new one, so the threads' first reads load the library and its subroutines at
+    once. Each thread reads its own copy of `cmp.d1`, and every result must match a sequential read made afterwards.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory for the copies of the data1 file
+    @param attempt     The number of the attempt (unused)
+    """
+    _ = attempt
+    source = Path(__file__).parent.parent.parent / "eq36" / "test" / "data" / "eqpt" / "cmp.d1"
+    copies = [tmp_path / f"copy{n}.d1" for n in range(THREADS)]
+    for copy in copies:
+        _ = shutil.copy(source, copy)
+    monkeypatch.setattr(lib, "_libeq36", lib.Lib())
+    files = iter(copies)
+    files_lock = threading.Lock()
+
+    def read() -> Data1:
+        with files_lock:
+            path = next(files)
+        return read_data1(path)
+
+    results = run_at_once(read)
+
+    assert [result for result in results if isinstance(result, Exception)] == []
+    expected = read_data1(source)
+    assert all(result == expected for result in results)
