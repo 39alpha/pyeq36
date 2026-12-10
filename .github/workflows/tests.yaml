@@ -48,11 +48,11 @@ jobs:
           - { os: macos-15-intel, python-version: '3.14' }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: fortran-lang/setup-fortran@1f630c95fa9e0c941248f52e4674260139020365 # v1.11.0
+      - uses: fortran-lang/setup-fortran@0d5f20c1e84319e4c7da0a09888010d43f6c3f6b # v1.11.2
         with:
           compiler: ${{ matrix.toolchain.compiler }}
           version: ${{ matrix.toolchain.version }}
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv python install ${{ matrix.python-version }}
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
         with:
@@ -78,11 +78,11 @@ jobs:
       # uv only selects a free-threaded interpreter when one is requested
       UV_PYTHON: ${{ matrix.python-version }}
     steps:
-      - uses: fortran-lang/setup-fortran@1f630c95fa9e0c941248f52e4674260139020365 # v1.11.0
+      - uses: fortran-lang/setup-fortran@0d5f20c1e84319e4c7da0a09888010d43f6c3f6b # v1.11.2
         with:
           compiler: ${{ matrix.toolchain.compiler }}
           version: ${{ matrix.toolchain.version }}
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv python install ${{ matrix.python-version }}
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
         with:
