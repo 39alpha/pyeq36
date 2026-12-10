@@ -160,6 +160,59 @@ Running each problem in its own directory keeps the binaries from writing to
 the same files. If the task awaiting a binary is stopped with `Task.cancel`,
 the binary is killed.
 
+The `eq36.async_runners` module does the same for the functions in
+`eq36.runners`: its `eqpt`, `eq3nr`, `eq6` and `chain` take the same arguments
+and return the same results, but await the binaries. They write the input
+files and parse the output and pickup files with `asyncio.to_thread`; only
+`eqpt` reads its data1 file in the event loop, which blocks it briefly. `chain`
+runs its problems one after another, since each needs the pickup file of the
+one before it, but separate chains can run at once:
+
+```python
+import asyncio
+
+from eq36.async_runners import chain
+
+
+async def main():
+    return await asyncio.gather(
+        chain("cmp.d1", solution, reaction, cwd="first"),
+        chain("cmp.d1", other_solution, reaction, cwd="second"),
+    )
+```
+
+### Performance
+
+Most of the time of a run is spent in the binary, and the binaries run in
+parallel, so running problems concurrently is much faster than running them
+one after another, on any Python. With the GIL, though, only one thread runs
+Python code at a time, so the output files are parsed one at a time and the
+event loop waits its turn while they are. On a free-threaded Python (3.14t or
+later), the files are also parsed in parallel and the event loop stays
+responsive. For example, on one 20-thread laptop, 16 EQ6 runs that each write
+a 12 MB output file took about 46 s one after another, 13 s concurrently with
+the GIL and 9.5 s concurrently on a free-threaded Python.
+
+Running more binaries at once than you have processor cores does not make
+them finish sooner. To limit how many run at once, await them behind an
+`asyncio.Semaphore`:
+
+```python
+import asyncio
+
+from eq36.async_runners import eq3nr
+
+
+async def main(problems, limit=8):
+    semaphore = asyncio.Semaphore(limit)
+
+    async def run(n, problem):
+        async with semaphore:
+            return await eq3nr("cmp.d1", problem, basename=f"problem_{n:02d}")
+
+    return await asyncio.gather(*(run(n, p) for n, p in enumerate(problems, 1)))
+```
+
 ## Errors
 
 If a binary reports an error, or exits with a non-zero exit code, the function

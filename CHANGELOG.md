@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   starting each EQ6 problem from the pickup file of the problem before it.
 - **`eq36.async_commands`** module, with asynchronous `eqpt`, `eq3nr` and `eq6`
   that take the same arguments, and return the same results, as the commands.
+- **`eq36.async_runners`** module, with asynchronous versions of the functions in
+  `eq36.runners`, which parse the files the binaries write in threads.
+- **Free-threaded Python** (3.14t and later) is supported and tested in CI.
 
 ### Changed
 
