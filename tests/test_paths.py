@@ -4,13 +4,14 @@ import errno
 import os
 import re
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
 from eq36 import paths
 from eq36.paths import (
     MAX_FILEPATH_BYTES,
+    as_posix,
     check_filepath_compatibility,
     get_bin,
     get_execpath,
@@ -554,9 +555,11 @@ def test_standardize_path_without_cwd_returns_filepath_unchanged(filepath: str |
     """
     Ensure that `standardize_path` returns the filepath unchanged, as a string, if no `cwd` is provided.
 
+    On Windows, the directories are separated by `/` rather than a backslash (see `as_posix`).
+
     @param filepath The filepath to standardize
     """
-    assert standardize_path(filepath) == str(filepath)
+    assert standardize_path(filepath) == Path(filepath).as_posix()
 
 
 @pytest.mark.parametrize("cwd", ["out", Path("out"), Path("out").absolute()])
@@ -564,11 +567,13 @@ def test_standardize_path_returns_absolute_filepath_unchanged(tmp_path: Path, cw
     """
     Ensure that `standardize_path` returns an absolute filepath unchanged, as a string, if a `cwd` is provided.
 
+    On Windows, the directories are separated by `/` rather than a backslash (see `as_posix`).
+
     @param tmp_path A temporary directory containing the filepath
     @param cwd      The working directory in which the filepath will be used
     """
     filepath = tmp_path / "dir" / "ok.d1"
-    assert standardize_path(filepath, cwd) == str(filepath)
+    assert standardize_path(filepath, cwd) == filepath.as_posix()
 
 
 @pytest.mark.parametrize("filepath", ["ok.d1", Path("dir", "ok.d1"), Path("..", "ok.d1")])
@@ -587,7 +592,7 @@ def test_standardize_path_resolves_against_callers_working_directory(
     @param cwd         The working directory in which the filepath will be used
     """
     monkeypatch.chdir(tmp_path)
-    expected = str(Path.cwd() / filepath)
+    expected = (Path.cwd() / filepath).as_posix()
 
     assert standardize_path(filepath, cwd) == expected
     assert standardize_path(filepath, Path(cwd).absolute()) == expected
@@ -608,7 +613,7 @@ def test_standardize_path_does_not_resolve_symlinks(monkeypatch: pytest.MonkeyPa
         pytest.skip(f"cannot create a symbolic link: {err}")
     monkeypatch.chdir(tmp_path)
 
-    assert standardize_path(Path("link", "ok.d1"), "out") == str(Path.cwd() / "link" / "ok.d1")
+    assert standardize_path(Path("link", "ok.d1"), "out") == (Path.cwd() / "link" / "ok.d1").as_posix()
 
 
 def test_standardize_path_accepts_maximum_length_once_absolute(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -620,7 +625,7 @@ def test_standardize_path_accepts_maximum_length_once_absolute(monkeypatch: pyte
     """
     monkeypatch.chdir(tmp_path)
     filepath = "a" * (MAX_FILEPATH_BYTES - len(str(Path.cwd())) - 4) + ".d1"
-    expected = str(Path.cwd() / filepath)
+    expected = (Path.cwd() / filepath).as_posix()
 
     assert len(expected) == MAX_FILEPATH_BYTES
     assert standardize_path(filepath, "out") == expected
@@ -672,7 +677,7 @@ def test_standardize_path_raises_for_unencodable_filepath(
         _ = standardize_path(filepath, "out")
 
     assert f"failed to standardize path {str(filepath)!r}" in str(excinfo.value)
-    assert excinfo.value.object == str(Path.cwd() / filepath)
+    assert excinfo.value.object == (Path.cwd() / filepath).as_posix()
     assert isinstance(excinfo.value.__cause__, UnicodeEncodeError)
 
 
@@ -714,4 +719,73 @@ def test_standardize_path_ignores_ansi_code_page_on_other_platforms(
     monkeypatch.chdir(workdir)
     monkeypatch.setattr(sys, "platform", "linux")
 
-    assert standardize_path("ok.d1", "out") == str(Path.cwd() / "ok.d1")
+    assert standardize_path("ok.d1", "out") == (Path.cwd() / "ok.d1").as_posix()
+
+
+@pytest.mark.parametrize(
+    ("filepath", "expected"),
+    [
+        ("ok.d1", "ok.d1"),
+        ("dir\\ok.d1", "dir/ok.d1"),
+        ("C:\\work\\run 1\\ok.d1", "C:/work/run 1/ok.d1"),
+        ("C:/work\\mixed/ok.d1", "C:/work/mixed/ok.d1"),
+        ("\\\\server\\share\\ok.d1", "//server/share/ok.d1"),
+    ],
+)
+def test_as_posix_uses_forward_slashes_on_windows(
+    monkeypatch: pytest.MonkeyPatch, filepath: str, expected: str
+) -> None:
+    """
+    Ensure that `as_posix` separates directories with `/` on Windows, since the binaries only recognize `/`.
+
+    Windows is simulated by reporting it as the platform and parsing paths with `PureWindowsPath`, so that the test runs
+    on any platform.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param filepath    A Windows filepath
+    @param expected    The filepath with its directories separated by `/`
+    """
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(paths, "Path", PureWindowsPath)
+
+    assert as_posix(filepath) == expected
+
+
+@pytest.mark.parametrize("filepath", ["ok.d1", "dir\\ok.d1", Path("dir", "ok.d1")])
+def test_as_posix_leaves_filepaths_unchanged_on_other_platforms(
+    monkeypatch: pytest.MonkeyPatch, filepath: str | Path
+) -> None:
+    """
+    Ensure that `as_posix` returns the filepath unchanged, as a string, on platforms other than Windows.
+
+    A backslash is an ordinary character in a file name on these platforms, so it is kept.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param filepath    The filepath
+    """
+    monkeypatch.setattr(sys, "platform", "linux")
+
+    assert as_posix(filepath) == str(filepath)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("win"), reason="paths are only separated by `\\` on Windows")
+@pytest.mark.parametrize("cwd", [None, "out"], ids=["no-cwd", "cwd"])
+def test_standardize_path_uses_forward_slashes_on_windows(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cwd: str | None
+) -> None:
+    """
+    Ensure that `standardize_path` separates directories with `/` on Windows, with or without a `cwd`.
+
+    With a `cwd`, the filepath is made absolute, which on Windows separates its directories with backslashes again, so
+    the result must still be converted.
+
+    @param monkeypatch The pytest monkeypatch fixture
+    @param tmp_path    A temporary directory to use as the caller's working directory
+    @param cwd         The working directory in which the filepath will be used, or `None`
+    """
+    monkeypatch.chdir(tmp_path)
+
+    result = standardize_path(Path("dir", "ok.d1"), cwd)
+
+    assert "\\" not in result
+    assert result == ("dir/ok.d1" if cwd is None else (Path.cwd() / "dir" / "ok.d1").as_posix())

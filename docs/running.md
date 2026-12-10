@@ -232,3 +232,8 @@ paths are passed to the binary as absolute paths, so a short relative path can
 still be rejected if the current working directory is deeply nested. On Windows,
 they also reject file names that the ANSI code page cannot represent, which
 Windows would otherwise silently replace with a different name.
+
+On Windows, the functions pass file paths to the binaries with their
+directories separated by `/` rather than backslashes. The binaries only
+recognize `/`, and would otherwise write their output files beside the input
+file rather than in the working directory.

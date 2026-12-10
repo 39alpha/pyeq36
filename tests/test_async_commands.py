@@ -158,7 +158,7 @@ async def test_commands_pass_absolute_paths_with_cwd(
     _ = await command(*args, cwd="out")
 
     passed, options = run_args[0]
-    assert passed[1:] == tuple(str(Path.cwd() / arg) for arg in args)
+    assert passed[1:] == tuple((Path.cwd() / arg).as_posix() for arg in args)
     assert options["cwd"] == "out"
     assert options["fname"] == args[-1]
 

@@ -213,6 +213,26 @@ def check_filepath_compatibility(filepath: str | Path) -> str:
     return filepath
 
 
+def as_posix(filepath: str | Path) -> str:
+    """
+    Separate the directories of a filepath with `/` on Windows, as the EQ3/6 binaries expect.
+
+    The binaries name the files they write after their input files, and find
+    the directory of an input file by its last `/`. On Windows, a filepath
+    separated by backslashes would make them write their files beside the
+    input file rather than in their working directory, so the backslashes are
+    replaced; Windows accepts either. On other platforms, the filepath is
+    returned unchanged, since a backslash is an ordinary character in a file
+    name there.
+
+    @param filepath The filepath
+
+    @return The filepath as a string, with its directories separated by `/` on
+            Windows
+    """
+    return str(Path(filepath).as_posix() if sys.platform.startswith("win") else filepath)
+
+
 def standardize_path(filepath: str | Path, cwd: str | Path | None = None) -> str:
     """
     Prepare a filepath to be passed to an EQ3/6 binary run in the working directory `cwd`.
@@ -222,8 +242,9 @@ def standardize_path(filepath: str | Path, cwd: str | Path | None = None) -> str
     joining it to the caller's working directory, without resolving symbolic
     links, so that the binary finds the same file regardless of its working
     directory. Absolute filepaths, and any filepath if `cwd` is `None`, are
-    returned unchanged. In every case, the result is checked with
-    `check_filepath_compatibility`.
+    returned unchanged, except that on Windows the directories of every
+    result are separated by `/` (see `as_posix`). In every case, the result is
+    checked with `check_filepath_compatibility`.
 
     @param filepath The filepath to prepare
     @param cwd      The working directory in which the binary will be run, or
@@ -247,9 +268,9 @@ def standardize_path(filepath: str | Path, cwd: str | Path | None = None) -> str
     filepath = Path(filepath)
 
     if cwd is None or filepath.is_absolute():
-        return check_filepath_compatibility(filepath)
+        return check_filepath_compatibility(as_posix(filepath))
 
-    stdpath = str(filepath.absolute())
+    stdpath = as_posix(filepath.absolute())
     try:
         return check_filepath_compatibility(stdpath)
     except UnicodeEncodeError as err:
@@ -262,6 +283,7 @@ def standardize_path(filepath: str | Path, cwd: str | Path | None = None) -> str
 
 __all__ = [
     "MAX_FILEPATH_BYTES",
+    "as_posix",
     "check_filepath_compatibility",
     "get_bin",
     "get_execpath",

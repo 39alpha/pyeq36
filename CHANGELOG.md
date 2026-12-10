@@ -42,6 +42,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`RawBottomHalf.from_pickup`** reads EQ6 PICKUP files, and EQ3NR PICKUP files
   written with `iopt(19)` set, dropping the top halves (menu format only).
 
+### Fixed
+
+- **`eqpt`, `eq3nr` and `eq6`** on Windows pass file paths to the binaries with
+  `/` separators, so the binaries write their outputs to their working directory.
+
 ## [v0.3.0]
 
 ### Added

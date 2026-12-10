@@ -477,7 +477,7 @@ def test_commands_pass_absolute_paths_with_cwd(
 
     assert len(run_args) == 1
     passed, options = run_args[0]
-    assert passed[1:] == tuple(str(Path.cwd() / arg) for arg in args)
+    assert passed[1:] == tuple((Path.cwd() / arg).as_posix() for arg in args)
     assert options["cwd"] == cwd
     assert options["fname"] == args[-1]
 
@@ -504,7 +504,7 @@ def test_commands_pass_absolute_files_unchanged_with_cwd(
     _ = command(*files, cwd="out")
 
     assert len(run_args) == 1
-    assert run_args[0][0][1:] == tuple(str(file) for file in files)
+    assert run_args[0][0][1:] == tuple(file.as_posix() for file in files)
 
 
 @pytest.mark.parametrize("run", RUNS, ids=lambda run: run.executable)
