@@ -587,7 +587,7 @@ class Eq6Result(msgspec.Struct, frozen=True, kw_only=True, omit_defaults=True):
     ## The absolute path of the output (`.6o`) file
     output_path: str
     ## The absolute path of the pickup (`.6p`) file, or `None` if it does not exist
-    pickup_path: str | None
+    pickup_path: str | None = None
 
 
 def eq6(
