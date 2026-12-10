@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 from pathlib import Path
 from typing import TYPE_CHECKING, TypeAlias, cast
 
@@ -567,20 +568,25 @@ def test_commands_read_files_relative_to_caller_with_symlinked_cwd(
         assert (target / f"test{extension}").is_file()
 
 
+@pytest.mark.usefixtures("popen_args")
 @pytest.mark.parametrize(
-    ("cwd", "error_type"),
-    [("missing", FileNotFoundError), ("file", NotADirectoryError)],
+    ("cwd", "error_type", "error_number"),
+    [("missing", FileNotFoundError, errno.ENOENT), ("file", NotADirectoryError, errno.ENOTDIR)],
 )
 def test_commands_raise_for_invalid_cwd(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cwd: str, error_type: type[OSError]
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cwd: str, error_type: type[OSError], error_number: int
 ) -> None:
     """
-    Ensure that `eqpt` raises an `OSError`, naming `cwd`, if `cwd` is not an existing directory.
+    Ensure that `eqpt` raises an `OSError`, naming `cwd`, before starting a process, if `cwd` is not a directory.
 
-    @param monkeypatch The pytest monkeypatch fixture
-    @param tmp_path    A temporary directory to use as the caller's working directory
-    @param cwd         The (invalid) working directory in which to run the command
-    @param error_type  The type of error that should be raised
+    `cwd` is checked before the binary is started, so the error is the same on every platform. Starting a process would
+    raise `ProcessStartedError` instead.
+
+    @param monkeypatch  The pytest monkeypatch fixture
+    @param tmp_path     A temporary directory to use as the caller's working directory
+    @param cwd          The (invalid) working directory in which to run the command
+    @param error_type   The type of error that should be raised
+    @param error_number The `errno` of the error
     """
     monkeypatch.chdir(tmp_path)
     (tmp_path / "file").touch()
@@ -589,7 +595,7 @@ def test_commands_raise_for_invalid_cwd(
         _ = eqpt("data0", cwd=cwd)
 
     assert not isinstance(excinfo.value, Eq36Error)
-    assert excinfo.value.filename == cwd
+    assert (excinfo.value.errno, excinfo.value.filename) == (error_number, cwd)
 
 
 @pytest.mark.parametrize(

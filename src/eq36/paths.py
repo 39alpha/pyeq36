@@ -13,6 +13,34 @@ import sys
 from pathlib import Path
 
 
+def check_filepath(filepath: str | Path, *, is_dir: bool = False) -> None:
+    """
+    Ensure that a filepath exists, and optionally that it is a directory.
+
+    Any kind of file satisfies the check unless `is_dir` is `True`. The
+    commands use this to check their working directory before starting a
+    binary, since the errors that a process raises for an invalid working
+    directory differ between platforms.
+
+    @param filepath The filepath to check
+    @param is_dir   Whether the filepath must be a directory (keyword-only)
+
+    @throws FileNotFoundError with `errno.ENOENT` and the filepath if the
+            filepath does not exist
+    @throws NotADirectoryError with `errno.ENOTDIR` and the filepath if `is_dir`
+            is `True` and the filepath is not a directory
+    """
+    filepath = Path(filepath)
+
+    if not filepath.exists():
+        msg = "filepath does not exist"
+        raise FileNotFoundError(errno.ENOENT, msg, str(filepath))
+
+    if is_dir and not filepath.is_dir():
+        msg = "filepath is not a directory"
+        raise NotADirectoryError(errno.ENOTDIR, msg, str(filepath))
+
+
 def remove_exe(path: Path) -> Path:
     """
     Remove the `.exe` suffix, if any, from a path.
@@ -64,7 +92,7 @@ def get_bin() -> Path:
     if not bin_path.is_dir():
         from_source = " from EQ36_BIN" if path_override else ""
         msg = f"{bin_path}{from_source} is not a directory"
-        raise NotADirectoryError(msg)
+        raise NotADirectoryError(errno.ENOTDIR, msg, str(bin_path))
     return bin_path
 
 
@@ -86,8 +114,8 @@ def get_lib() -> Path:
         msg = "lib path does not exist"
         raise FileNotFoundError(errno.ENOENT, msg, str(lib_path))
     if not lib_path.is_dir():
-        msg = f"{lib_path} is not a directory"
-        raise NotADirectoryError(msg)
+        msg = "lib path is not a directory"
+        raise NotADirectoryError(errno.ENOTDIR, msg, str(lib_path))
     return lib_path
 
 
@@ -284,6 +312,7 @@ def standardize_path(filepath: str | Path, cwd: str | Path | None = None) -> str
 __all__ = [
     "MAX_FILEPATH_BYTES",
     "as_posix",
+    "check_filepath",
     "check_filepath_compatibility",
     "get_bin",
     "get_execpath",

@@ -8,8 +8,9 @@ would; the rest run the binaries on the EQ3/6 test data, in a temporary working 
 from __future__ import annotations
 
 import asyncio
+import errno
 from pathlib import Path
-from typing import TYPE_CHECKING, TypeAlias, cast
+from typing import TYPE_CHECKING, NoReturn, TypeAlias, cast
 
 import pytest
 
@@ -348,3 +349,41 @@ async def test_commands_run_concurrently(monkeypatch: pytest.MonkeyPatch, tmp_pa
     assert [result.output_path for result in results] == [str(outdir / "test.3o") for outdir in outdirs]
     assert all(b"Normal exit" in result.stdout for result in results)
     assert not (tmp_path / "test.3o").exists()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("cwd", "error_type", "error_number"),
+    [("missing", FileNotFoundError, errno.ENOENT), ("file", NotADirectoryError, errno.ENOTDIR)],
+)
+async def test_commands_raise_for_invalid_cwd(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cwd: str, error_type: type[OSError], error_number: int
+) -> None:
+    """
+    Ensure that `eqpt` raises an `OSError`, naming `cwd`, before starting a process, if `cwd` is not a directory.
+
+    `cwd` is checked before the binary is started, so the error is the same on every platform.
+
+    @param monkeypatch  The pytest monkeypatch fixture
+    @param tmp_path     A temporary directory to use as the caller's working directory
+    @param cwd          The (invalid) working directory in which to run the command
+    @param error_type   The type of error that should be raised
+    @param error_number The `errno` of the error
+    """
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "file").touch()
+    started: list[object] = []
+
+    async def create_subprocess_exec(*args: object, **_kwargs: object) -> NoReturn:
+        started.append(args)
+        msg = "a process was started"
+        raise AssertionError(msg)
+
+    monkeypatch.setattr(asyncio.subprocess, "create_subprocess_exec", create_subprocess_exec)
+
+    with pytest.raises(error_type) as excinfo:
+        _ = await eqpt("data0", cwd=cwd)
+
+    assert not isinstance(excinfo.value, Eq36Error)
+    assert (excinfo.value.errno, excinfo.value.filename) == (error_number, cwd)
+    assert started == []

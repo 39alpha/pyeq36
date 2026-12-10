@@ -12,6 +12,7 @@ from eq36 import paths
 from eq36.paths import (
     MAX_FILEPATH_BYTES,
     as_posix,
+    check_filepath,
     check_filepath_compatibility,
     get_bin,
     get_execpath,
@@ -789,3 +790,55 @@ def test_standardize_path_uses_forward_slashes_on_windows(
 
     assert "\\" not in result
     assert result == ("dir/ok.d1" if cwd is None else (Path.cwd() / "dir" / "ok.d1").as_posix())
+
+
+@pytest.mark.parametrize("path_type", [str, Path])
+@pytest.mark.parametrize(("name", "is_dir"), [("file", False), ("dir", False), ("dir", True)])
+def test_check_filepath_accepts_existing_paths(
+    tmp_path: Path, name: str, path_type: type[str | Path], *, is_dir: bool
+) -> None:
+    """
+    Ensure that `check_filepath` accepts an existing file or directory, and a directory if `is_dir` is `True`.
+
+    @param tmp_path  A temporary directory containing the paths
+    @param name      The name of the path to check, either a file or a directory
+    @param path_type The type of the path, either `str` or `Path`
+    @param is_dir    Whether the path must be a directory
+    """
+    (tmp_path / "file").touch()
+    (tmp_path / "dir").mkdir()
+
+    check_filepath(path_type(tmp_path / name), is_dir=is_dir)
+
+
+@pytest.mark.parametrize("is_dir", [False, True])
+def test_check_filepath_raises_if_missing(tmp_path: Path, *, is_dir: bool) -> None:
+    """
+    Ensure that `check_filepath` raises `FileNotFoundError`, with `errno.ENOENT` and the path, if the path is missing.
+
+    Existence is checked first, so a missing path raises `FileNotFoundError` even if it must be a directory.
+
+    @param tmp_path A temporary directory in which the path is missing
+    @param is_dir   Whether the path must be a directory
+    """
+    missing = tmp_path / "missing"
+
+    with pytest.raises(FileNotFoundError) as excinfo:
+        check_filepath(missing, is_dir=is_dir)
+
+    assert (excinfo.value.errno, excinfo.value.filename) == (errno.ENOENT, str(missing))
+
+
+def test_check_filepath_raises_if_not_a_directory(tmp_path: Path) -> None:
+    """
+    Ensure that `check_filepath` raises `NotADirectoryError`, with `errno.ENOTDIR` and the path, for a file if `is_dir`.
+
+    @param tmp_path A temporary directory containing the file
+    """
+    file = tmp_path / "file"
+    file.touch()
+
+    with pytest.raises(NotADirectoryError) as excinfo:
+        check_filepath(file, is_dir=True)
+
+    assert (excinfo.value.errno, excinfo.value.filename) == (errno.ENOTDIR, str(file))

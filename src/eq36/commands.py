@@ -14,7 +14,7 @@ from typing import Any
 import msgspec
 from typing_extensions import assert_never, override
 
-from eq36.paths import get_execpath, standardize_path
+from eq36.paths import check_filepath, get_execpath, standardize_path
 
 
 class RunCode(IntEnum):
@@ -325,6 +325,9 @@ def _run(  # noqa: PLR0913
     @throws NotADirectoryError if `cwd` is not a directory
     @throws OSError if the command cannot be executed
     """
+    if cwd is not None:
+        check_filepath(cwd, is_dir=True)
+
     with Popen([cmd, *args], stdout=PIPE, stderr=PIPE, cwd=cwd) as process:
         try:
             stdout, stderr = process.communicate(timeout=timeout)

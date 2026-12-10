@@ -29,7 +29,7 @@ from eq36.commands import (
     _output_path,
     _timeout_guard,
 )
-from eq36.paths import get_execpath, standardize_path
+from eq36.paths import check_filepath, get_execpath, standardize_path
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -79,6 +79,9 @@ async def _run(  # noqa: PLR0913
     @throws asyncio.CancelledError if `cancel` is called on the task awaiting
             the command, once the command has been killed
     """
+    if cwd is not None:
+        check_filepath(cwd, is_dir=True)
+
     process = await asyncio.subprocess.create_subprocess_exec(
         str(cmd),
         *args,
