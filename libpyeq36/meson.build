@@ -1,7 +1,7 @@
 project(
   'pyeq36',
   'fortran',
-  version: '0.3.0',
+  version: '0.4.0',
   meson_version: '>= 0.60',
   default_options: [
     'fortran_std=f2008',

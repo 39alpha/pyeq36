@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.4.0]
+
 ### Added
 
 - **`cwd`** argument to `eqpt`, `eq3nr` and `eq6`, the directory in which to run
