@@ -95,8 +95,6 @@ class RawBottomHalf(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=T
         tops = []
         if fmt is InputFormat.MENU:
             for pos in _starts(text, "| Main Title"):
-                if pos == 0:
-                    continue
                 prev = text.rfind("\n", 0, pos - 1) + 1
                 if SEPARATOR.fullmatch(text, prev, pos):
                     tops.append(prev)
