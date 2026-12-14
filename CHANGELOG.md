@@ -42,18 +42,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   optionally, is a directory.
 - **`as_posix`** in `eq36.paths`, to separate the directories of a path with `/`
   on Windows, as the binaries expect.
-- **`EqptResult`, `Eq3Result` and `Eq6Result`** in `eq36.commands`, also exported
-  from `eq36`, holding the `stdout` and `stderr` of a binary and the absolute
-  paths of the files it writes; the pickup path is `None` if there is no pickup.
-- **`eq36.runners`** module, whose `eqpt`, `eq3nr` and `eq6` write the input file
-  (for EQ3NR and EQ6), run the binary and parse what it writes, returning an
-  `EqptOutput`, `Eq3Output` or `Eq6Output`.
+- **`EqptResult`, `Eq3Result` and `Eq6Result`** in `eq36.commands`, also
+  exported from `eq36`, holding the `stdout` and `stderr` of a binary and the
+  absolute paths of the files it writes; the pickup path is `None` if there is
+  no pickup.
+- **`eq36.runners`** module, whose `eqpt`, `eq3nr` and `eq6` write the input
+  file (for EQ3NR and EQ6), run the binary and parse what it writes, returning
+  an `EqptOutput`, `Eq3Output` or `Eq6Output`.
 - **`chain`** in `eq36.runners`, to run a sequence of EQ3NR and EQ6 problems,
   starting each EQ6 problem from the pickup file of the problem before it.
 - **`eq36.async_commands`** module, with asynchronous `eqpt`, `eq3nr` and `eq6`
   that take the same arguments, and return the same results, as the commands.
-- **`eq36.async_runners`** module, with asynchronous versions of the functions in
-  `eq36.runners`, which parse the files the binaries write in threads.
+- **`eq36.async_runners`** module, with asynchronous versions of the functions
+  in `eq36.runners`, which parse the files the binaries write in threads.
 - **Free-threaded Python** (3.14t and later) is supported and tested in CI.
 
 ### Changed
@@ -69,13 +70,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   raises a `RuntimeError` rather than an `ImportError`.
 - **`RawBottomHalf.from_pickup`** reads EQ6 PICKUP files, and EQ3NR PICKUP files
   written with `iopt(19)` set, dropping the top halves (menu format only).
-- **`get_bin` and `get_lib`** raise `NotADirectoryError` with `errno.ENOTDIR` and
-  the path, rather than with a message alone.
+- **`get_bin` and `get_lib`** raise `NotADirectoryError` with `errno.ENOTDIR`
+  and the path, rather than with a message alone.
 
 ### Fixed
 
 - **`eqpt`, `eq3nr` and `eq6`** on Windows pass file paths to the binaries with
-  `/` separators, so the binaries write their outputs to their working directory.
+  `/` separators, so the binaries write their outputs to their working
+  directory.
 - **Reading Output Files** guide named `Data1.from_file`, removed in v0.3.0,
   rather than `read_data1`.
 
