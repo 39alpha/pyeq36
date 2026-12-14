@@ -281,8 +281,6 @@ def parse(
 
     @throws ParserError if `file` is a path to a file that does not exist
     @throws ParserError if a problem cannot be parsed (see `parse_problem`)
-
-    @todo A `str` is always treated as a path, never as the content of the output.
     """
     try:
         if isinstance(file, (str, Path)):
