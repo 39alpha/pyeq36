@@ -14,7 +14,7 @@ import msgspec
 import numpy as np
 import pytest
 
-from eq36.lib import Data, Data1Error
+from eq36.lib import Data1Error, RawData
 from eq36.outputs import data1
 from eq36.outputs.data1 import (
     AqueousSpecies,
@@ -61,9 +61,9 @@ OTHER_WEIGHTS = [
 
 
 @pytest.fixture
-def payload(mocker: MockerFixture) -> Data:
+def payload(mocker: MockerFixture) -> RawData:
     """
-    Construct a small `Data` payload and make `eq36.outputs.data1.read_raw_data1` return it.
+    Construct a small `RawData` payload and make `eq36.outputs.data1.read_raw_data1` return it.
 
     The payload contains the basis (and aqueous) species `H+`, the minerals
     `Calcite`, `EM1` and `EM2`, the liquid `H2O(l)`, the gas `CO2(g)` and the
@@ -75,7 +75,7 @@ def payload(mocker: MockerFixture) -> Data:
 
     @return The payload
     """
-    data = Data(
+    data = RawData(
         activity_model=b"SEDH    ",
         min_temperature=np.float64(0.0),
         max_temperature_range=np.array([5.0, 10.0]),
@@ -115,7 +115,7 @@ def payload(mocker: MockerFixture) -> Data:
 
 
 @pytest.fixture
-def parsed(payload: Data) -> Data1:
+def parsed(payload: RawData) -> Data1:
     """
     Parse the unmodified `payload` with `read_data1`.
 
@@ -281,7 +281,7 @@ def test_read_data1_reads_aqueous_species(parsed: Data1) -> None:
     ids=["strict", "auxiliary", "not-in-basis", "unmatched-basis-entry"],
 )
 def test_read_data1_classifies_basis_role(
-    payload: Data,
+    payload: RawData,
     reaction_range: tuple[int, int],
     num_basis_species: int,
     basis_species_indices: list[int],
@@ -354,7 +354,7 @@ def test_read_data1_reads_solid_solutions(parsed: Data1) -> None:
     ],
 )
 def test_read_data1_returns_no_species_for_zero_range(
-    payload: Data,
+    payload: RawData,
     category: str,
     start: str,
     stop: str,
@@ -378,7 +378,7 @@ def test_read_data1_returns_no_species_for_zero_range(
     assert getattr(read_data1("fake.d1"), category) == {}
 
 
-def test_read_data1_returns_no_solid_solutions_for_zero_range(payload: Data) -> None:
+def test_read_data1_returns_no_solid_solutions_for_zero_range(payload: RawData) -> None:
     """
     Ensure that `read_data1` constructs no solid solutions for a data file with neither gases nor solid solutions.
 
@@ -400,7 +400,7 @@ def test_read_data1_returns_no_solid_solutions_for_zero_range(payload: Data) -> 
     assert read_data1("fake.d1").solid_solutions == {}
 
 
-def test_read_data1_reads_only_basis_species(payload: Data) -> None:
+def test_read_data1_reads_only_basis_species(payload: RawData) -> None:
     """
     Ensure that `read_data1` reads the basis species of a data file in which every species is a basis species.
 
@@ -424,7 +424,7 @@ def test_read_data1_reads_only_basis_species(payload: Data) -> None:
     assert parsed.solid_solutions == {}
 
 
-def give_composition(payload: Data, index: int, counts: list[float]) -> None:
+def give_composition(payload: RawData, index: int, counts: list[float]) -> None:
     """
     Give a species of the payload a composition of `H` and `O`, appended to the composition arrays.
 
@@ -438,7 +438,7 @@ def give_composition(payload: Data, index: int, counts: list[float]) -> None:
     payload.composition_ranges[:, index] = [start, start + 1]
 
 
-def test_read_data1_keeps_fractional_mineral_counts(payload: Data) -> None:
+def test_read_data1_keeps_fractional_mineral_counts(payload: RawData) -> None:
     """
     Ensure that `read_data1` keeps a mineral's fractional counts, as Python `float`s.
 
@@ -455,7 +455,7 @@ def test_read_data1_keeps_fractional_mineral_counts(payload: Data) -> None:
     [(4, "liquids", "H2O(l)"), (5, "gases", "CO2(g)")],
     ids=["liquid", "gas"],
 )
-def test_read_data1_reads_integral_counts_as_int(payload: Data, index: int, category: str, name: str) -> None:
+def test_read_data1_reads_integral_counts_as_int(payload: RawData, index: int, category: str, name: str) -> None:
     """
     Ensure that `read_data1` stores the whole-number counts of a liquid or gas as Python `int`s.
 
@@ -475,7 +475,7 @@ def test_read_data1_reads_integral_counts_as_int(payload: Data, index: int, cate
     [(0, "H+"), (4, "H2O(l)"), (5, "CO2(g)")],
     ids=["aqueous", "liquid", "gas"],
 )
-def test_read_data1_rejects_fractional_integral_counts(payload: Data, index: int, name: str) -> None:
+def test_read_data1_rejects_fractional_integral_counts(payload: RawData, index: int, name: str) -> None:
     """
     Ensure that `read_data1` raises a `Data1Error`, naming the file, for a fractional count of an integral species.
 
@@ -500,7 +500,7 @@ def test_read_data1_rejects_fractional_integral_counts(payload: Data, index: int
     ids=["null-only", "null-first", "null-last"],
 )
 def test_read_data1_skips_null_element(
-    payload: Data,
+    payload: RawData,
     composition_element_indices: list[int],
     composition_counts: list[float],
     expected: dict[str, int],
@@ -530,7 +530,7 @@ def test_read_data1_skips_null_element(
     [(b"SEDH    ", "SEDH"), (b"Pitzer  ", "Pitzer")],
     ids=["sedh", "pitzer"],
 )
-def test_read_data1_reads_activity_model(payload: Data, raw: bytes, expected: str) -> None:
+def test_read_data1_reads_activity_model(payload: RawData, raw: bytes, expected: str) -> None:
     """
     Ensure that `read_data1` records the activity coefficient model keystring, stripped of its blank padding.
 
@@ -551,7 +551,7 @@ def test_read_data1_reads_activity_model(payload: Data, raw: bytes, expected: st
     ],
     ids=["unknown", "blank", "non-ascii"],
 )
-def test_read_data1_rejects_invalid_activity_model(payload: Data, raw: bytes, match: str) -> None:
+def test_read_data1_rejects_invalid_activity_model(payload: RawData, raw: bytes, match: str) -> None:
     """
     Ensure that `read_data1` raises a `Data1Error`, naming the file once, for an unknown or non-ASCII activity model.
 
@@ -599,7 +599,7 @@ def test_decode_rejects_unknown_activity_model(parsed: Data1) -> None:
     ],
     ids=["element-name", "species-name", "aqueous-species-name", "end-member-name", "solid-solution-name"],
 )
-def test_read_data1_rejects_non_ascii_names(payload: Data, field: str, index: int, value: bytes) -> None:
+def test_read_data1_rejects_non_ascii_names(payload: RawData, field: str, index: int, value: bytes) -> None:
     """
     Ensure that `read_data1` raises a `Data1Error`, naming the file once, if a name is not ASCII.
 
@@ -626,7 +626,7 @@ def test_read_data1_rejects_non_ascii_names(payload: Data, field: str, index: in
     ids=["negative-molar-mass", "nan-molar-mass", "negative-count", "nan-end-member-molar-mass", "discontinuous-curve"],
 )
 def test_read_data1_wraps_invalid_contents(
-    payload: Data, field: str, index: int | tuple[int, int], value: float, match: str
+    payload: RawData, field: str, index: int | tuple[int, int], value: float, match: str
 ) -> None:
     """
     Ensure that `read_data1` raises a `Data1Error`, prefixed with the filename, if a constructed object is invalid.
@@ -803,7 +803,7 @@ def test_round_trip(parsed: Data1, fmt: ModuleType) -> None:
 
 
 @pytest.mark.parametrize("end", ["first", "last"])
-def test_read_data1_reads_no_aqueous_species_for_empty_range(payload: Data, end: str) -> None:
+def test_read_data1_reads_no_aqueous_species_for_empty_range(payload: RawData, end: str) -> None:
     """
     Ensure that `read_data1` reads no aqueous species if either end of the aqueous species range is zero.
 

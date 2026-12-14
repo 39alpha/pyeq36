@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, TypeVar
 from msgspec import Struct
 from msgspec.structs import force_setattr
 
-from eq36.lib import Data, Data1Error, read_raw_data1
+from eq36.lib import Data1Error, RawData, read_raw_data1
 from eq36.polynomials import PiecewisePolynomial, Polynomial
 
 if TYPE_CHECKING:
@@ -317,7 +317,7 @@ class SolidSolution(Struct, frozen=True, kw_only=True, omit_defaults=True):
         return float(molar_mass)
 
 
-def _make_elements(data: Data, filename: Path) -> tuple[dict[str, float], list[str]]:
+def _make_elements(data: RawData, filename: Path) -> tuple[dict[str, float], list[str]]:
     """
     Construct the elements of a data1 file.
 
@@ -341,7 +341,7 @@ def _make_elements(data: Data, filename: Path) -> tuple[dict[str, float], list[s
     return elements, element_names
 
 
-def _composition(data: Data, element_names: list[str], species_index: int) -> dict[str, float]:
+def _composition(data: RawData, element_names: list[str], species_index: int) -> dict[str, float]:
     """
     Construct the elemental composition of a species.
 
@@ -368,7 +368,7 @@ def _composition(data: Data, element_names: list[str], species_index: int) -> di
     return {element_names[k - 1]: float(n) for j, n in zip(indices, counts, strict=True) if (k := int(j)) != 0}
 
 
-def _basis_type(data: Data, species_index: int, basis_indices: set[int]) -> BasisType | None:
+def _basis_type(data: RawData, species_index: int, basis_indices: set[int]) -> BasisType | None:
     """
     Determine whether a species is a strict or auxiliary basis species.
 
@@ -396,7 +396,7 @@ def _basis_type(data: Data, species_index: int, basis_indices: set[int]) -> Basi
     return BasisType.AUXILIARY
 
 
-def _make_aqueous_species(data: Data, element_names: list[str], filename: Path) -> dict[str, AqueousSpecies]:
+def _make_aqueous_species(data: RawData, element_names: list[str], filename: Path) -> dict[str, AqueousSpecies]:
     """
     Construct the aqueous species of a data1 file.
 
@@ -449,7 +449,7 @@ def _make_aqueous_species(data: Data, element_names: list[str], filename: Path) 
     return aqueous_species
 
 
-def _make_mineral_species(data: Data, element_names: list[str], filename: Path) -> dict[str, Mineral]:
+def _make_mineral_species(data: RawData, element_names: list[str], filename: Path) -> dict[str, Mineral]:
     """
     Construct the minerals of a data1 file.
 
@@ -490,7 +490,7 @@ def _make_mineral_species(data: Data, element_names: list[str], filename: Path) 
 
 
 def _make_simple_species(
-    data: Data,
+    data: RawData,
     first_last: tuple[np.int32, np.int32],
     element_names: list[str],
     factory: Callable[..., SpeciesT],
@@ -543,7 +543,7 @@ def _make_simple_species(
     return result
 
 
-def _make_liquid_species(data: Data, element_names: list[str], filename: Path) -> dict[str, Liquid]:
+def _make_liquid_species(data: RawData, element_names: list[str], filename: Path) -> dict[str, Liquid]:
     """
     Construct the liquids of a data1 file (see `_make_simple_species`).
 
@@ -570,7 +570,7 @@ def _make_liquid_species(data: Data, element_names: list[str], filename: Path) -
     )
 
 
-def _make_gas_species(data: Data, element_names: list[str], filename: Path) -> dict[str, Gas]:
+def _make_gas_species(data: RawData, element_names: list[str], filename: Path) -> dict[str, Gas]:
     """
     Construct the gases of a data1 file (see `_make_simple_species`).
 
@@ -591,7 +591,7 @@ def _make_gas_species(data: Data, element_names: list[str], filename: Path) -> d
     return _make_simple_species(data, (data.first_gas_index, data.last_gas_index), element_names, Gas, filename)
 
 
-def _make_solid_solutions(data: Data, filename: Path) -> dict[str, SolidSolution]:
+def _make_solid_solutions(data: RawData, filename: Path) -> dict[str, SolidSolution]:
     """
     Construct the solid solutions of a data1 file.
 

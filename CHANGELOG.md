@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **`Reactant`** requires an `affinity` and a `relative_rate`.
+- **`eq36.lib.Data`** is renamed `RawData`, the raw contents of a data1 file as
+  `read_raw_data1` returns them.
 - **`RawBottomHalf.from_pickup`** reads PICKUP files several times faster, by
   scanning for line starts rather than splitting with regular expressions.
 

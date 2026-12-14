@@ -314,7 +314,7 @@ class Data1Error(ValueError):
 
 
 @dataclass
-class Data:
+class RawData:
     """
     Provide a loosely structured datatype representing the contents of a data1 file.
 
@@ -322,8 +322,6 @@ class Data:
     Arrays are sized by the allocation sizes read from the header rather than
     by the number of entries actually read, so they may have trailing
     zero/blank entries. Index fields are 1-based, as in Fortran.
-
-    @todo Rename this to something more descriptive.
     """
 
     ## The activity coefficient model keystring, blank-padded to 8 bytes (`udakey`), such as
@@ -391,7 +389,7 @@ class Data:
     last_solid_solution_index: np.int32
 
 
-def read_raw_data1(filename: str | Path) -> Data:
+def read_raw_data1(filename: str | Path) -> RawData:
     """
     Read a data1 file.
 
@@ -399,8 +397,8 @@ def read_raw_data1(filename: str | Path) -> Data:
     determine the array allocation sizes, the arrays are allocated
     (Fortran-ordered) and the body is read with `indata`. Once the file has
     been opened, it is closed after reading, whether or not an error occurred.
-    Most of the data read is discarded; only the subset described by `Data` is
-    returned.
+    Most of the data read is discarded; only the subset described by `RawData`
+    is returned.
 
     @param filename The path to the data1 file
 
@@ -745,7 +743,7 @@ def read_raw_data1(filename: str | Path) -> Data:
     finally:
         _libeq36.close_data1(data1)
 
-    return Data(
+    return RawData(
         activity_model=udakey.raw,
         min_temperature=np.float64(tdamin.value),
         max_temperature_range=tempcu,
@@ -777,7 +775,7 @@ def read_raw_data1(filename: str | Path) -> Data:
 
 
 __all__ = [
-    "Data",
     "Data1Error",
+    "RawData",
     "read_raw_data1",
 ]

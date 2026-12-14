@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 
-from eq36.lib import Data, read_raw_data1
+from eq36.lib import RawData, read_raw_data1
 from tests.ansi import NON_ASCII, requires_non_ascii
 from tests.eqpt_reference import D1F, DATA_DIR, NAME_WIDTH, REL_10SF, TOL_3DP, TOL_5DP, Species
 
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 
 @pytest.fixture(scope="module")
-def data(database: str) -> Data:
+def data(database: str) -> RawData:
     """
     Read the database's data1 file with `read_raw_data1`.
 
@@ -59,7 +59,7 @@ def species_range(first: np.int32, last: np.int32) -> slice:
     return slice(int(first) - 1, int(last))
 
 
-def test_reads_elements(data: Data, d1f: D1F) -> None:
+def test_reads_elements(data: RawData, d1f: D1F) -> None:
     """
     Ensure that the element names and atomic weights are read, in order.
 
@@ -70,7 +70,7 @@ def test_reads_elements(data: Data, d1f: D1F) -> None:
     assert data.atomic_weights.tolist() == pytest.approx(list(d1f.elements.values()), abs=TOL_5DP)
 
 
-def test_reads_minimum_temperature(data: Data, d1f: D1F) -> None:
+def test_reads_minimum_temperature(data: RawData, d1f: D1F) -> None:
     """
     Ensure that the nominal minimum temperature is read.
 
@@ -80,7 +80,7 @@ def test_reads_minimum_temperature(data: Data, d1f: D1F) -> None:
     assert data.min_temperature == pytest.approx(d1f.temperature_limits[0], abs=TOL_3DP)
 
 
-def test_reads_range_maxima(data: Data, d1f: D1F) -> None:
+def test_reads_range_maxima(data: RawData, d1f: D1F) -> None:
     """
     Ensure that the maximum temperature of each temperature range is read.
 
@@ -90,7 +90,7 @@ def test_reads_range_maxima(data: Data, d1f: D1F) -> None:
     assert data.max_temperature_range.tolist() == pytest.approx(d1f.range_maxima, abs=TOL_3DP)
 
 
-def test_reads_pressure_coefficients(data: Data, d1f: D1F) -> None:
+def test_reads_pressure_coefficients(data: RawData, d1f: D1F) -> None:
     """
     Ensure that the pressure polynomial coefficients of each range are read, padded with zeros.
 
@@ -102,7 +102,7 @@ def test_reads_pressure_coefficients(data: Data, d1f: D1F) -> None:
     assert data.pressure_coefficients.T.tolist() == [pytest.approx(c, rel=REL_10SF) for c in expected]
 
 
-def assert_species(data: Data, first: np.int32, last: np.int32, expected: list[Species]) -> None:
+def assert_species(data: RawData, first: np.int32, last: np.int32, expected: list[Species]) -> None:
     """
     Assert that a range of species has the expected names, molecular weights and charges, in order.
 
@@ -120,7 +120,7 @@ def assert_species(data: Data, first: np.int32, last: np.int32, expected: list[S
     assert data.charges[species].tolist() == pytest.approx([s.charge for s in expected])
 
 
-def test_reads_aqueous_species(data: Data, d1f: D1F) -> None:
+def test_reads_aqueous_species(data: RawData, d1f: D1F) -> None:
     """
     Ensure that the aqueous species are read, in order.
 
@@ -130,7 +130,7 @@ def test_reads_aqueous_species(data: Data, d1f: D1F) -> None:
     assert_species(data, data.first_aqueous_index, data.last_aqueous_index, d1f.aqueous)
 
 
-def test_reads_minerals(data: Data, d1f: D1F) -> None:
+def test_reads_minerals(data: RawData, d1f: D1F) -> None:
     """
     Ensure that the pure minerals are read, in order.
 
@@ -140,7 +140,7 @@ def test_reads_minerals(data: Data, d1f: D1F) -> None:
     assert_species(data, data.first_mineral_index, data.last_mineral_index, d1f.minerals)
 
 
-def test_reads_water_as_only_liquid(data: Data, d1f: D1F) -> None:
+def test_reads_water_as_only_liquid(data: RawData, d1f: D1F) -> None:
     """
     Ensure that water, the first aqueous species, is (cloned as) the only pure liquid.
 
@@ -150,7 +150,7 @@ def test_reads_water_as_only_liquid(data: Data, d1f: D1F) -> None:
     assert_species(data, data.first_liquid_index, data.last_liquid_index, d1f.aqueous[:1])
 
 
-def test_reads_gases(data: Data, d1f: D1F) -> None:
+def test_reads_gases(data: RawData, d1f: D1F) -> None:
     """
     Ensure that the gas species are read, in order.
 
@@ -160,7 +160,7 @@ def test_reads_gases(data: Data, d1f: D1F) -> None:
     assert_species(data, data.first_gas_index, data.last_gas_index, d1f.gases)
 
 
-def test_reads_solid_solution_end_members(data: Data, d1f: D1F) -> None:
+def test_reads_solid_solution_end_members(data: RawData, d1f: D1F) -> None:
     """
     Ensure that the solid-solution end members are read, in order, with their solid solution as the phase name.
 
@@ -176,7 +176,7 @@ def test_reads_solid_solution_end_members(data: Data, d1f: D1F) -> None:
 
 
 @requires_non_ascii
-def test_reads_file_with_non_ascii_path(tmp_path: Path, database: str, data: Data) -> None:
+def test_reads_file_with_non_ascii_path(tmp_path: Path, database: str, data: RawData) -> None:
     """
     Ensure that a data1 file is read the same way through a path containing non-ASCII characters.
 
@@ -194,7 +194,7 @@ def test_reads_file_with_non_ascii_path(tmp_path: Path, database: str, data: Dat
 
     copied = read_raw_data1(path)
 
-    for field in dataclasses.fields(Data):
+    for field in dataclasses.fields(RawData):
         np.testing.assert_array_equal(getattr(copied, field.name), getattr(data, field.name), err_msg=field.name)
 
 
