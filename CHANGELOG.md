@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **`Reactant`** requires an `affinity` and a `relative_rate`.
+- **`RawBottomHalf.from_pickup`** reads PICKUP files several times faster, by
+  scanning for line starts rather than splitting with regular expressions.
 
 ## [v0.4.0]
 

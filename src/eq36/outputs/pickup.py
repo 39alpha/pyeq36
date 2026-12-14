@@ -1,6 +1,7 @@
 """Read EQ6 bottom halves from EQ3NR and EQ6 PICKUP files."""
 
 import re
+from bisect import bisect_right
 from pathlib import Path
 
 from msgspec import Struct
@@ -12,12 +13,34 @@ from eq36.outputs.exceptions import ParserError
 ## The start of each problem's top half in a menu-format input file
 MENU_TOP_HALF = re.compile(r"^\|-+\|\n\| Main Title", flags=re.MULTILINE)
 
+## The separator line before `| Main Title` at the start of a menu-format top half
+SEPARATOR = re.compile(r"\|-+\|\n")
+
 
 ## The comment that starts each bottom half in a PICKUP file, by format
 PICKUP_MARKERS = {
     InputFormat.MENU: "* Start of the bottom half of the input file",
     InputFormat.COMPACT: "* Title of previous run",
 }
+
+
+def _starts(text: str, needle: str) -> list[int]:
+    """
+    Find the lines of a text that start with a string.
+
+    @private
+
+    @param text   The text to search
+    @param needle The string to look for at the start of each line
+
+    @return The index in the text of the start of each line that starts with
+            the string, in increasing order
+    """
+    out, pos = [0] if text.startswith(needle) else [], 0
+    while (pos := text.find("\n" + needle, pos)) != -1:
+        pos += 1
+        out.append(pos)
+    return out
 
 
 class RawBottomHalf(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=True):
@@ -68,18 +91,20 @@ class RawBottomHalf(Struct, frozen=True, kw_only=True, tag=True, omit_defaults=T
             raise ParserError(msg, filename=file, linenum=1)
 
         marker = PICKUP_MARKERS[fmt]
-        parts = re.split(f"^(?={re.escape(marker)})", text, flags=re.MULTILINE)[1:]
-
-        halves: list[Self] = []
-        for part in parts:
-            part_text = part[: top.start()] if fmt is InputFormat.MENU and (top := MENU_TOP_HALF.search(part)) else part
-            halves.append(cls(format=fmt, text=part_text))
-
-        tops = len(MENU_TOP_HALF.findall(text)) if fmt is InputFormat.MENU else 0
-        if not halves or (tops and tops != len(halves)):
+        bottoms = _starts(text, marker)
+        tops = []
+        if fmt is InputFormat.MENU:
+            for pos in _starts(text, "| Main Title"):
+                if pos == 0:
+                    continue
+                prev = text.rfind("\n", 0, pos - 1) + 1
+                if SEPARATOR.fullmatch(text, prev, pos):
+                    tops.append(prev)
+        if not bottoms or (tops and len(tops) != len(bottoms)):
             msg = "bottom half not found"
             raise ParserError(msg, filename=file, linenum=1)
-        return tuple(halves)
+        ends = sorted(tops + bottoms[1:] + [len(text)])
+        return tuple(cls(format=fmt, text=text[start : ends[bisect_right(ends, start)]]) for start in bottoms)
 
 
 __all__ = ["RawBottomHalf"]

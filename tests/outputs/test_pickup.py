@@ -11,14 +11,17 @@ supported.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING
 
 import msgspec
 import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
 
 from eq36.format import InputFormat
 from eq36.outputs.exceptions import ParserError
-from eq36.outputs.pickup import RawBottomHalf
+from eq36.outputs.pickup import RawBottomHalf, _starts
 from tests.outputs.helpers import DATA_DIR
 
 if TYPE_CHECKING:
@@ -71,6 +74,27 @@ def pickup_id(path: Path) -> str:
 
 ## The start of the top half of a problem in a menu-format input file
 MENU_TOP_HALF = "|------------------------------------------------------------------------------|\n| Main Title"
+
+
+@given(
+    text=st.text(alphabet="ab\n", max_size=40),
+    needle=st.text(alphabet="ab", min_size=1, max_size=3),
+)
+@example(text="ab\nab", needle="ab")
+@example(text="aab\nb\nab", needle="ab")
+@example(text="\n\nab\n", needle="ab")
+@example(text="abab\n", needle="ab")
+def test_starts_finds_line_starts(text: str, needle: str) -> None:
+    """
+    Check that `_starts` finds exactly the lines that start with the needle, as a multiline regex would.
+
+    Occurrences of the needle that do not start a line, including repeats within a line, are not reported.
+
+    @param text   The text to search
+    @param needle The string to look for at the start of each line
+    """
+    expected = [match.start() for match in re.finditer(f"^{re.escape(needle)}", text, flags=re.MULTILINE)]
+    assert _starts(text, needle) == expected
 
 
 def test_raw_bottom_half_fields() -> None:
@@ -171,6 +195,54 @@ def test_from_pickup_drops_top_half_of_each_stacked_problem(tmp_path: Path) -> N
     bottom_halves = RawBottomHalf.from_pickup(stacked)
 
     assert bottom_halves == tuple(RawBottomHalf.from_pickup(path)[0] for path in paths)
+
+
+@pytest.mark.parametrize("fmt", list(InputFormat))
+def test_from_pickup_ignores_marker_within_line(tmp_path: Path, fmt: InputFormat) -> None:
+    """
+    Check that `from_pickup` splits only before a marker that starts a line, not one that appears within a line.
+
+    @param tmp_path The pytest temporary directory fixture
+    @param fmt      The format of the file
+    """
+    marker = MARKERS[fmt]
+    text = f"{marker}\nfirst  {marker}\n{marker}\nsecond\n"
+    path = tmp_path / "inline.3p"
+    _ = path.write_text(text)
+
+    bottom_halves = RawBottomHalf.from_pickup(path)
+
+    assert [bottom_half.text for bottom_half in bottom_halves] == [
+        f"{marker}\nfirst  {marker}\n",
+        f"{marker}\nsecond\n",
+    ]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        pytest.param("| Main Title\n", id="no-separator"),
+        pytest.param("|----|\n  | Main Title\n", id="indented-title"),
+        pytest.param("x|----|\n| Main Title\n", id="separator-within-line"),
+        pytest.param("||\n| Main Title\n", id="separator-without-dashes"),
+    ],
+)
+def test_from_pickup_keeps_text_that_is_not_a_top_half(tmp_path: Path, line: str) -> None:
+    """
+    Check that `from_pickup` keeps `| Main Title` text in a menu-format bottom half unless it starts a top half.
+
+    A top half starts with a line of dashes between two bars, then a line that starts with `| Main Title`.
+
+    @param tmp_path The pytest temporary directory fixture
+    @param line     Text that resembles, but does not start, a top half
+    """
+    text = f"{MARKERS[InputFormat.MENU]}\n{line}end\n"
+    path = tmp_path / "lookalike.3p"
+    _ = path.write_text(text)
+
+    (bottom_half,) = RawBottomHalf.from_pickup(path)
+
+    assert bottom_half.text == text
 
 
 @pytest.mark.parametrize("path", complete_input_pickups(InputFormat.COMPACT), ids=pickup_id)
