@@ -108,9 +108,10 @@ or a `ParserError` from `eq3nr` and `eq6`) rather than returning.
 ## Working Directory
 
 Pass `cwd` to run a binary in another directory, which is where it writes its
-output files. Relative input paths are still read from the current working
-directory, not from `cwd`. For example, to run EQ3NR in a temporary directory
-and parse its output before the directory is removed:
+output files. The directory must already exist; if it does not, a
+`FileNotFoundError` is raised. Relative input paths are still read from the
+current working directory, not from `cwd`. For example, to run EQ3NR in a
+temporary directory and parse its output before the directory is removed:
 
 ```python
 from tempfile import TemporaryDirectory
@@ -170,11 +171,14 @@ one before it, but separate chains can run at once:
 
 ```python
 import asyncio
+from pathlib import Path
 
 from eq36.async_runners import chain
 
 
 async def main():
+    for name in ("first", "second"):
+        Path(name).mkdir(exist_ok=True)
     return await asyncio.gather(
         chain("cmp.d1", solution, reaction, cwd="first"),
         chain("cmp.d1", other_solution, reaction, cwd="second"),
