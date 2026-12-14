@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.5.0]
+
 ### Added
 
 - **`overall_affinity`** of `Eq6Step`, the affinity (in kcal) of the overall
