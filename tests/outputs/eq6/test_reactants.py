@@ -74,7 +74,7 @@ REACTANT_SUMMARY = ["\n", "\n", REACTANT_COLUMNS, "\n", *REACTANT_ROWS, "\n", "\
 
 def test_read_reactants() -> None:
     """
-    Ensure that `read_reactants` reads the table of reactants and their masses, and nothing after them.
+    Ensure that `read_reactants` reads the table of reactants, their masses and the overall affinity.
 
     The lines with `=` in the tables after the masses are not read as masses.
     """
@@ -83,17 +83,23 @@ def test_read_reactants() -> None:
         "reactants": REACTANTS,
         "reactant_mass_remaining": 25.74,
         "reactant_mass_destroyed": -2.0017e-1,
+        "overall_affinity": 2.2461,
     }
 
 
 def test_read_reactants_of_none_table() -> None:
     """
-    Ensure that `read_reactants` returns no reactants, and masses of zero, if the table is `None`.
+    Ensure that `read_reactants` returns no reactants, and zero masses and affinity, if the table is `None`.
 
-    EQ6 prints no masses after a `None` table.
+    EQ6 prints neither the masses nor the overall affinity after a `None` table.
     """
     output = read_reactants(reactants_section("\n", REACTANT_COLUMNS, "\n", "  None\n", "\n"))
-    assert output == {"reactants": [], "reactant_mass_remaining": 0.0, "reactant_mass_destroyed": 0.0}
+    assert output == {
+        "reactants": [],
+        "reactant_mass_remaining": 0.0,
+        "reactant_mass_destroyed": 0.0,
+        "overall_affinity": 0.0,
+    }
 
 
 @pytest.mark.parametrize(
@@ -123,6 +129,15 @@ def test_read_reactants_rejects_unknown_units() -> None:
         _ = read_reactants(reactants_section(*lines))
 
 
+def test_read_reactants_rejects_unknown_affinity_units() -> None:
+    """Ensure that `read_reactants` raises a `ParserError`, at its line, for an overall affinity not in kcal."""
+    lines = [*REACTANT_SUMMARY, "\n", "\n", *(line.replace(" kcal.", " kJ") for line in RATE_LINES)]
+    linenum = 100 + 1 + len(lines)
+    message = f"expected Affinity of the overall irreversible reaction in ['kcal.'] at line {linenum}"
+    with pytest.raises(ParserError, match=re.escape(message)):
+        _ = read_reactants(reactants_section(*lines))
+
+
 ## The lines of the masses of the reactants in an EQ6 output, by key, and their values
 MASS_PATTERNS = {
     "reactant_mass_remaining": re.compile(r"^\s+Mass remaining=\s*(\S+) grams$"),
@@ -130,13 +145,17 @@ MASS_PATTERNS = {
 }
 
 
+## The line of the overall affinity of the reactants in an EQ6 output, and its value
+AFFINITY_PATTERN = re.compile(r"^\s+Affinity of the overall irreversible reaction=\s*(\S+) kcal\.$")
+
+
 def read_reactants_table(lines: list[str]) -> tuple[list[Reactant], dict[str, float]] | None:
     """
-    Read the table of reactants and their masses of a step of an EQ6 output independently of the parser.
+    Read the reactants, their masses and the overall affinity of an EQ6 step independently of the parser.
 
     @param lines The lines of the step
 
-    @return The reactants and their masses, by key, or `None` if the step has no reactant summary
+    @return The reactants, and their masses and overall affinity by key, or `None` if the step has no reactant summary
     """
     start = next((i for i, line in enumerate(lines) if "--- Reactant Summary ---" in line), None)
     if start is None:
@@ -146,7 +165,7 @@ def read_reactants_table(lines: list[str]) -> tuple[list[Reactant], dict[str, fl
     column = next(i for i, line in enumerate(section) if line.rstrip().endswith("Delta mass, g"))
     first = next(i for i in range(column + 1, len(section)) if section[i].strip())
     if section[first].strip() == "None":
-        return [], dict.fromkeys(MASS_PATTERNS, 0.0)
+        return [], dict.fromkeys([*MASS_PATTERNS, "overall_affinity"], 0.0)
     reactants: list[Reactant] = []
     for line in section[first:]:
         if not line.strip():
@@ -162,13 +181,18 @@ def read_reactants_table(lines: list[str]) -> tuple[list[Reactant], dict[str, fl
         for line in section
         if (match := pattern.match(line.rstrip("\n")))
     }
+    masses["overall_affinity"] = next(
+        float(match[1]) for line in section if (match := AFFINITY_PATTERN.match(line.rstrip("\n")))
+    )
     return reactants, masses
 
 
 @pytest.mark.parametrize("output", OUTPUTS)
 def test_parse_eq6_reads_reactants(output: str) -> None:
     """
-    Ensure that `parse_eq6` reads the reactants and their masses of each step, and none for a step without a summary.
+    Ensure that `parse_eq6` reads the reactant summary of each step, and none for a step without a summary.
+
+    The reactant summary comprises the reactants, their masses and the overall affinity.
 
     @param output The path of the output file, relative to `DATA_DIR`
     """
@@ -178,6 +202,7 @@ def test_parse_eq6_reads_reactants(output: str) -> None:
             assert step.reactants is None
             assert step.reactant_mass_remaining is None
             assert step.reactant_mass_destroyed is None
+            assert step.overall_affinity is None
             continue
         reactants, masses = expected
         assert step.reactants is not None
@@ -186,4 +211,5 @@ def test_parse_eq6_reads_reactants(output: str) -> None:
             assert msgspec.structs.astuple(got)[1:] == pytest.approx(msgspec.structs.astuple(want)[1:], rel=1e-12)
         got_masses = {"reactant_mass_remaining": step.reactant_mass_remaining}
         got_masses["reactant_mass_destroyed"] = step.reactant_mass_destroyed
+        got_masses["overall_affinity"] = step.overall_affinity
         assert got_masses == pytest.approx(masses, rel=1e-12)

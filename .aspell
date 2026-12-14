@@ -1,4 +1,4 @@
-personal_ws-1.1 en 23 
+personal_ws-1.1 en 24 
 CI
 Changelog
 Dependabot
@@ -17,6 +17,7 @@ enum
 formatter
 geochemical
 json
+kcal
 linter
 parametrized
 piecewise

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`overall_affinity`** of `Eq6Step`, the affinity (in kcal) of the overall
+  irreversible reaction from the reactant summary; zero if there are no
+  reactants.
+
 ## [v0.4.0]
 
 ### Added

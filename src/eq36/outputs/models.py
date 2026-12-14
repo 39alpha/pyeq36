@@ -436,6 +436,7 @@ class Eq6Step(Struct, frozen=True, kw_only=True, omit_defaults=True, tag=True):
     reactants: list[Reactant] | None = None
     reactant_mass_remaining: float | None = None
     reactant_mass_destroyed: float | None = None
+    overall_affinity: float | None = None
     elemental_composition: list[Element] | None = None
     numerical_composition: list[Element] | None = None
     sensible_composition: list[Element] | None = None

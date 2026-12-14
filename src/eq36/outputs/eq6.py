@@ -80,12 +80,13 @@ class ReactantData(TypedDict, closed=True, total=True):
     """
     The data read by `read_reactants`.
 
-    The masses are in grams.
+    The masses are in grams and the overall affinity is in kcal.
     """
 
     reactants: ReadOnly[list[Reactant]]
     reactant_mass_remaining: ReadOnly[float]
     reactant_mass_destroyed: ReadOnly[float]
+    overall_affinity: ReadOnly[float]
 
 
 class Eq6SensibleCompositionData(TypedDict, closed=True, total=True):
@@ -166,6 +167,7 @@ class Eq6Data(TypedDict, closed=True, total=False):
     reactants: ReadOnly[list[Reactant]]
     reactant_mass_remaining: ReadOnly[float]
     reactant_mass_destroyed: ReadOnly[float]
+    overall_affinity: ReadOnly[float]
     elemental_composition: ReadOnly[list[Element]]
     numerical_composition: ReadOnly[list[Element]]
     sensible_composition: ReadOnly[list[Element]]
@@ -272,16 +274,25 @@ def read_reactants(section: Section[S]) -> ReactantData:
     Read the "Reactant Summary" section.
 
     The table of reactants is followed by the mass of reactants remaining and
-    destroyed. If there are no reactants, the masses are taken to be zero.
+    destroyed, the tables of the affinities and rates of the reactants, and the
+    affinity of the overall irreversible reaction. The tables of affinities and
+    rates are skipped. If there are no reactants, the masses and the overall
+    affinity are taken to be zero.
 
     @param section The section to read
 
-    @return The reactants in the order in which they appear, and the mass (in
-            grams) of reactants remaining and destroyed
+    @return The reactants in the order in which they appear, the mass (in
+            grams) of reactants remaining and destroyed, and the affinity (in
+            kcal) of the overall irreversible reaction
 
     @throws ParserError if the table cannot be read (see `read_basic_table`)
     @throws ParserError if the mass remaining or the mass destroyed is not found
     @throws ParserError if the masses cannot be read (see `read_properties_block`)
+    @throws ParserError if the overall affinity cannot be read (see
+                        `read_properties_block`)
+
+    @note If the overall affinity is not found, an `IndexError` is raised
+          rather than a `ParserError`.
     """
     _, table_stop, table = read_basic_table(
         section,
@@ -291,14 +302,29 @@ def read_reactants(section: Section[S]) -> ReactantData:
     )
 
     if not table:
-        return {"reactants": [], "reactant_mass_remaining": 0.0, "reactant_mass_destroyed": 0.0}
+        return {
+            "reactants": [],
+            "reactant_mass_remaining": 0.0,
+            "reactant_mass_destroyed": 0.0,
+            "overall_affinity": 0.0,
+        }
 
-    _, mass_change_props = read_properties_block(section, table_stop + 1, REACTANT_MASS_CHANGE_PROPS)
+    mass_change_stop, mass_change_props = read_properties_block(section, table_stop + 1, REACTANT_MASS_CHANGE_PROPS)
 
     missing_props = sorted({prop.key for prop in REACTANT_MASS_CHANGE_PROPS} - set(mass_change_props))
     if missing_props:
         msg = f"failed to find mass change properties: {missing_props!r}"
         raise ParserError(msg, section.filename, linenum=section.start + table_stop + 1)
+
+    start = mass_change_stop + 1
+    while not section.lines[start].strip().startswith("Affinity of the overall") and start < len(section.lines):
+        start += 1
+
+    _, affinity_props = read_properties_block(
+        section,
+        start,
+        [Property("overall_affinity", "Affinity of the overall irreversible reaction", units=["kcal."])],
+    )
 
     return {
         "reactants": [
@@ -313,6 +339,7 @@ def read_reactants(section: Section[S]) -> ReactantData:
         ],
         "reactant_mass_remaining": mass_change_props["reactant_mass_remaining"],
         "reactant_mass_destroyed": mass_change_props["reactant_mass_destroyed"],
+        "overall_affinity": affinity_props.get("overall_affinity", 0.0),
     }
 
 
@@ -375,6 +402,11 @@ def read_more_precise_masses(section: Section[S]) -> MorePreciseAqueousPhaseMass
 
     @throws ParserError if any of the masses are not found
     @throws ParserError if the masses cannot be read (see `read_properties_block`)
+    @throws ParserError if the overall affinity cannot be read (see
+                        `read_properties_block`)
+
+    @note If the overall affinity is not found, an `IndexError` is raised
+          rather than a `ParserError`.
     """
     _, props = read_properties_block(section, 1, MORE_PRECISE_MASSES_PROPS)
     missing_props = sorted({prop.key for prop in MORE_PRECISE_MASSES_PROPS} - set(props))
