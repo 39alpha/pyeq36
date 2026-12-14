@@ -297,10 +297,18 @@ class Eq6Conditions(Struct, frozen=True, kw_only=True, omit_defaults=True):
 
 class Reactant(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
-    The amount of a reactant remaining, and its change since the start of the run.
+    The amount of a reactant remaining, its change since the start of the run, and its affinity and rates.
 
     The `moles` and `delta_moles` are in moles, and the `mass` and `delta_mass`
-    in grams.
+    in grams. The `affinity` is in kcal/mol, and is `inf` if EQ6 reports it as
+    infinite, as for a reactant without thermodynamic data. The
+    `relative_rate` is in moles per mole of reaction progress. Affinities and
+    rates are positive in the forward direction (destruction) and negative in
+    the reverse direction (formation).
+
+    The `rate_mol_per_s` (in mol/s), the `rate_mol_per_s_cm2` (in mol/s/cm2)
+    and the `surface_area` (in cm2) are only reported in reaction
+    progress/time mode, and are `None` otherwise.
     """
 
     name: str
@@ -308,6 +316,11 @@ class Reactant(Struct, frozen=True, kw_only=True, omit_defaults=True):
     delta_moles: float
     mass: float
     delta_mass: float
+    affinity: float
+    relative_rate: float
+    rate_mol_per_s: float | None = None
+    rate_mol_per_s_cm2: float | None = None
+    surface_area: float | None = None
 
 
 class MorePreciseAqueousPhaseMasses(Struct, frozen=True, kw_only=True, omit_defaults=True):

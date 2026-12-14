@@ -89,9 +89,7 @@ def corpus(fmt: InputFormat, pattern: str) -> list[Path]:
     ("parse", "pattern"),
     [pytest.param(parse_eq3, "*.3o", id="parse_eq3"), pytest.param(parse_eq6, "*.6o", id="parse_eq6")],
 )
-def test_output_parsers_are_thread_safe(
-    parse: Callable[[Path], object], pattern: str, fmt: InputFormat
-) -> None:
+def test_output_parsers_are_thread_safe(parse: Callable[[Path], object], pattern: str, fmt: InputFormat) -> None:
     """
     Check that parsing output files concurrently in threads gives the same results as parsing each alone.
 

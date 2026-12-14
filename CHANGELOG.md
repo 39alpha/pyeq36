@@ -11,7 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`overall_affinity`** of `Eq6Step`, the affinity (in kcal) of the overall
   irreversible reaction from the reactant summary; zero if there are no
-  reactants.
+  reactants, and `inf` if EQ6 reports it as infinite.
+- **`affinity` and `relative_rate`** of `Reactant`, read from the reactant
+  summary of EQ6 outputs, along with `rate_mol_per_s`, `rate_mol_per_s_cm2` and
+  `surface_area` in reaction progress/time mode.
+
+### Changed
+
+- **`Reactant`** requires an `affinity` and a `relative_rate`.
 
 ## [v0.4.0]
 

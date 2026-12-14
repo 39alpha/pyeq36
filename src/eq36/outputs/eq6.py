@@ -70,6 +70,23 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 
+## The value that EQ6 prints for an infinite affinity, such as that of a reactant without thermodynamic data
+INF_SENTINEL = 9999999.0
+
+
+def _inf_guard(value: float) -> float:
+    """
+    Replace the value that EQ6 prints for an infinite affinity with infinity.
+
+    @private
+
+    @param value The value as read from the output
+
+    @return `inf` if the `value` is `INF_SENTINEL`, otherwise the `value`
+    """
+    return value if value != INF_SENTINEL else float("inf")
+
+
 class Eq6ConditionsData(TypedDict, closed=True, total=True):
     """The data read from the prolog of an EQ6 step by `read_eq6_conditions`."""
 
@@ -80,7 +97,8 @@ class ReactantData(TypedDict, closed=True, total=True):
     """
     The data read by `read_reactants`.
 
-    The masses are in grams and the overall affinity is in kcal.
+    The masses are in grams and the overall affinity is in kcal. An overall
+    affinity of `inf` indicates that EQ6 reported it as infinite.
     """
 
     reactants: ReadOnly[list[Reactant]]
@@ -268,16 +286,74 @@ REACTANT_MASS_CHANGE_PROPS = [
     Property("reactant_mass_destroyed", "Mass destroyed", ["g", "grams"]),
 ]
 
+OVERALL_AFFINITY_PROPS = [
+    Property("overall_affinity", "Affinity of the overall irreversible reaction", units=["kcal."]),
+]
+
+
+def read_reactant_details(
+    section: Section[S],
+    start: int,
+    table_name: str,
+    columns: list[str],
+    reactants: dict[str, dict[str, float]],
+) -> int:
+    """
+    Read a table of details of the reactants and merge them into the reactants.
+
+    The table is the first block of non-blank lines at or after `start`, with
+    one row per reactant. The values of each row are added to the entry of
+    `reactants` with the same name, which is modified in place.
+
+    @param section    The section to read
+    @param start      The index of the line of the section at which to start searching for the table
+    @param table_name The name of the table, used in error messages
+    @param columns    The names of the columns of values
+    @param reactants  The values read so far, keyed by reactant name
+
+    @return The index of the line at which the table ends
+
+    @throws ParserError if the table cannot be read (see `read_table_block`)
+    @throws ParserError if a reactant in `reactants` is not in the table
+    @throws ParserError if a reactant in the table is not in `reactants`
+    """
+    table_start = block_begin(section.lines, start)
+    table_stop, details = read_table_block(section, table_start, columns)
+
+    missing_reactants = sorted(set(reactants) - {r for r, _ in details})
+    if missing_reactants:
+        msg = f"failed to find {table_name} for reactants: {missing_reactants!r}"
+        raise ParserError(msg, section.filename, linenum=section.start + table_start + 1)
+
+    extra_reactants = sorted({r for r, _ in details} - set(reactants))
+    if extra_reactants:
+        msg = f"found reactants in {table_name} table that are missing from mass table: {extra_reactants!r}"
+        raise ParserError(msg, section.filename, linenum=section.start + table_start + 1)
+
+    for name, props in details:
+        reactants[name].update(props)
+
+    return table_stop
+
 
 def read_reactants(section: Section[S]) -> ReactantData:
     """
     Read the "Reactant Summary" section.
 
     The table of reactants is followed by the mass of reactants remaining and
-    destroyed, the tables of the affinities and rates of the reactants, and the
-    affinity of the overall irreversible reaction. The tables of affinities and
-    rates are skipped. If there are no reactants, the masses and the overall
-    affinity are taken to be zero.
+    destroyed, one or more tables of the details of each reactant, and the
+    affinity of the overall irreversible reaction. The details depend on the
+    kinetic mode of the run:
+
+    - In reaction progress mode, a single table gives the affinity and relative
+      rate of each reactant.
+    - In reaction progress/time mode, one table gives the relative rate and the
+      rates of each reactant, and a second gives the affinity and surface area.
+      The table of rate constants that follows is skipped.
+
+    The details are added to the reactants; those that are not reported are
+    `None`. Affinities that EQ6 reports as infinite are `inf`. If there are no
+    reactants, the masses and the overall affinity are taken to be zero.
 
     @param section The section to read
 
@@ -288,11 +364,15 @@ def read_reactants(section: Section[S]) -> ReactantData:
     @throws ParserError if the table cannot be read (see `read_basic_table`)
     @throws ParserError if the mass remaining or the mass destroyed is not found
     @throws ParserError if the masses cannot be read (see `read_properties_block`)
+    @throws ParserError if the table of rates is not found after the masses
+    @throws ParserError if a table of details cannot be read (see
+                        `read_reactant_details`)
+    @throws ParserError if the table of affinities and surface areas is not
+                        found after the table of rates in reaction
+                        progress/time mode
+    @throws ParserError if the overall affinity is not found
     @throws ParserError if the overall affinity cannot be read (see
                         `read_properties_block`)
-
-    @note If the overall affinity is not found, an `IndexError` is raised
-          rather than a `ParserError`.
     """
     _, table_stop, table = read_basic_table(
         section,
@@ -316,15 +396,51 @@ def read_reactants(section: Section[S]) -> ReactantData:
         msg = f"failed to find mass change properties: {missing_props!r}"
         raise ParserError(msg, section.filename, linenum=section.start + table_stop + 1)
 
-    start = mass_change_stop + 1
-    while not section.lines[start].strip().startswith("Affinity of the overall") and start < len(section.lines):
-        start += 1
+    header_line = section.lines[mass_change_stop].strip() if mass_change_stop < len(section.lines) else None
+    if header_line is None or not header_line.endswith("Rate"):
+        msg = "failed to find reactant rates table"
+        raise ParserError(msg, section.filename, linenum=section.start + mass_change_stop + 1)
 
-    _, affinity_props = read_properties_block(
-        section,
-        start,
-        [Property("overall_affinity", "Affinity of the overall irreversible reaction", units=["kcal."])],
-    )
+    reactants: dict[str, dict[str, float]] = dict(table)
+    if header_line.endswith("Rel. Rate"):
+        table_stop = read_reactant_details(
+            section,
+            mass_change_stop + 2,
+            "rates",
+            ["affinity", "relative_rate"],
+            reactants,
+        )
+    else:
+        table_stop = read_reactant_details(
+            section,
+            mass_change_stop + 2,
+            "rates",
+            ["relative_rate", "rate_mol_per_s", "rate_mol_per_s_cm2"],
+            reactants,
+        )
+
+        table_start = block_begin(section.lines, table_stop + 1)
+        header_line = section.lines[table_start].strip() if table_start < len(section.lines) else None
+        if header_line is None or not (header_line.startswith("Reactant") and header_line.endswith("Surface Area")):
+            msg = "failed to find reactant affinities table"
+            raise ParserError(msg, section.filename, linenum=section.start + table_start + 1)
+
+        table_stop = read_reactant_details(
+            section,
+            table_start + 2,
+            "affinities",
+            ["affinity", "surface_area"],
+            reactants,
+        )
+
+    while table_stop < len(section.lines) and not section.lines[table_stop].strip().startswith("Affinity of"):
+        table_stop += 1
+
+    _, affinity_props = read_properties_block(section, table_stop, OVERALL_AFFINITY_PROPS)
+
+    if not affinity_props:
+        msg = "failed to find overall affinity"
+        raise ParserError(msg, section.filename, linenum=section.start + table_stop + 1)
 
     return {
         "reactants": [
@@ -334,12 +450,17 @@ def read_reactants(section: Section[S]) -> ReactantData:
                 delta_moles=props["delta_moles"],
                 mass=props["mass"],
                 delta_mass=props["delta_mass"],
+                affinity=_inf_guard(props["affinity"]),
+                relative_rate=props["relative_rate"],
+                rate_mol_per_s=props.get("rate_mol_per_s"),
+                rate_mol_per_s_cm2=props.get("rate_mol_per_s_cm2"),
+                surface_area=props.get("surface_area"),
             )
-            for name, props in table
+            for name, props in reactants.items()
         ],
         "reactant_mass_remaining": mass_change_props["reactant_mass_remaining"],
         "reactant_mass_destroyed": mass_change_props["reactant_mass_destroyed"],
-        "overall_affinity": affinity_props.get("overall_affinity", 0.0),
+        "overall_affinity": _inf_guard(affinity_props["overall_affinity"]),
     }
 
 

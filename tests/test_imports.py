@@ -67,13 +67,15 @@ def test_gil_stays_disabled() -> None:
     interpreter, so that the modules the test suite has already imported cannot hide an extension that enables the GIL.
     """
     data1 = Path(__file__).parent.parent / "eq36" / "test" / "data" / "eqpt" / "cmp.d1"
-    script = "; ".join([
-        "import sys",
-        f"import {', '.join(MODULES)}",
-        "import eq36.async_commands, eq36.async_runners, eq36.lib, eq36.outputs.data1",
-        f"eq36.outputs.data1.read_data1({str(data1)!r})",
-        "print(sys._is_gil_enabled())",
-    ])
+    script = "; ".join(
+        [
+            "import sys",
+            f"import {', '.join(MODULES)}",
+            "import eq36.async_commands, eq36.async_runners, eq36.lib, eq36.outputs.data1",
+            f"eq36.outputs.data1.read_data1({str(data1)!r})",
+            "print(sys._is_gil_enabled())",
+        ]
+    )
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=False)
 
     assert result.returncode == 0, result.stderr
