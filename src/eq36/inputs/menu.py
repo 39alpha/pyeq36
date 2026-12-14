@@ -1170,6 +1170,8 @@ def render_eq3(eq3: Eq3Input) -> str:
     @param eq3 The input file
 
     @return The text of the file, with a newline after every line
+
+    @throws ValueError if a value to be written is not finite
     """
     return "\n".join(line for problem in eq3.problems for line in eq3_problem_lines(problem)) + "\n"
 
@@ -2096,6 +2098,7 @@ def render_eq6(eq6: Eq6Input) -> str:
 
     @throws ValueError if a problem's bottom half is raw text in compact format,
             naming the first such problem
+    @throws ValueError if a value to be written is not finite
     """
     for n, problem in enumerate(eq6.problems, 1):
         if isinstance(problem.bottom_half, RawBottomHalf) and problem.bottom_half.format != InputFormat.MENU:

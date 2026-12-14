@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`RawBottomHalf.from_pickup`** reads PICKUP files several times faster, by
   scanning for line starts rather than splitting with regular expressions.
 
+### Fixed
+
+- **Writing input files** with a value that is not finite, such as `nan` or
+  `inf`, raises a `ValueError` naming the value, rather than an unrelated error.
+
 ## [v0.4.0]
 
 ### Added

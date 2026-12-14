@@ -5,6 +5,8 @@ The renderers use these to reproduce the output of the Fortran writers
 (`wr3d8`, `wr6d8`) exactly.
 """
 
+import math
+
 
 def format_e(value: float, w: int, d: int) -> str:
     """
@@ -16,8 +18,14 @@ def format_e(value: float, w: int, d: int) -> str:
 
     @return The formatted value, right-justified in `w` columns
 
+    @throws ValueError if `value` is not finite, since EQ3/6 cannot read it back
+
     @todo Fill the field with `*` when the value does not fit, as Fortran does.
     """
+    if not math.isfinite(value):
+        msg = f"value ({value!r}) is not finite"
+        raise ValueError(msg)
+
     formatted = f"{value:.{d}E}"
     if len(formatted) > formatted.index("E") + 4:
         formatted = formatted.replace("E", "")
@@ -35,8 +43,14 @@ def format_g(value: float, w: int, d: int) -> str:
 
     @return The formatted value, right-justified in `w` columns
 
+    @throws ValueError if `value` is not finite, since EQ3/6 cannot read it back
+
     @todo Fill the field with `*` when the value does not fit, as Fortran does.
     """
+    if not math.isfinite(value):
+        msg = f"value ({value!r}) is not finite"
+        raise ValueError(msg)
+
     if value == 0.0:
         decimals = d - 1
     else:

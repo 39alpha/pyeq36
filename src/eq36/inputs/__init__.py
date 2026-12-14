@@ -28,6 +28,7 @@ def dumps_eq3(eq3: Eq3Input, fmt: InputFormat = InputFormat.MENU) -> str:
 
     @throws NotImplementedError if `fmt` is `InputFormat.COMPACT`, which is not
             yet supported
+    @throws ValueError if a value to be written is not finite
     """
     if fmt == InputFormat.MENU:
         from eq36.inputs.menu import render_eq3
@@ -52,6 +53,8 @@ def dump_eq3(eq3: Eq3Input, fp: SupportsWrite[str], fmt: InputFormat = InputForm
 
     @throws NotImplementedError if `fmt` is `InputFormat.COMPACT`, which is not
             yet supported; nothing is written
+    @throws ValueError if a value to be written is not finite; nothing is
+            written
     """
     _ = fp.write(dumps_eq3(eq3, fmt))
 
@@ -72,6 +75,7 @@ def dumps_eq6(eq6: Eq6Input, fmt: InputFormat = InputFormat.MENU) -> str:
             yet supported
     @throws ValueError if a problem's bottom half is raw text in a format other
             than `fmt`
+    @throws ValueError if a value to be written is not finite
     """
     if fmt == InputFormat.MENU:
         from eq36.inputs.menu import render_eq6
@@ -99,6 +103,8 @@ def dump_eq6(eq6: Eq6Input, fp: SupportsWrite[str], fmt: InputFormat = InputForm
             yet supported; nothing is written
     @throws ValueError if a problem's bottom half is raw text in a format other
             than `fmt`; nothing is written
+    @throws ValueError if a value to be written is not finite; nothing is
+            written
     """
     _ = fp.write(dumps_eq6(eq6, fmt))
 

@@ -10,12 +10,16 @@ from __future__ import annotations
 
 import math
 import re
+from typing import TYPE_CHECKING
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
 from eq36.inputs.fortran import format_e, format_g, format_i, format_l
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 ## A Fortran real: a mantissa followed by an exponent introduced by `E` or, for three-digit exponents, a bare sign
 FORTRAN_REAL = re.compile(r"^\s*(?P<mantissa>-?\d+\.\d*)(?:E?(?P<exponent>[-+]\d+))?\s*$")
@@ -155,6 +159,22 @@ def test_format_g_12_5(value: float, expected: str) -> None:
     @param expected The output of gfortran
     """
     assert format_g(value, 12, 5) == expected
+
+
+@pytest.mark.parametrize("formatter", [format_e, format_g], ids=["e", "g"])
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf], ids=["nan", "inf", "-inf"])
+def test_format_rejects_non_finite(formatter: Callable[[float, int, int], str], value: float) -> None:
+    """
+    Check that `format_e` and `format_g` raise a `ValueError`, naming the value, for a value that is not finite.
+
+    Fortran cannot write such a value in a form that EQ3/6 reads back: their number reader reads a field without
+    digits as zero.
+
+    @param formatter The function to format the value with
+    @param value     The value to format
+    """
+    with pytest.raises(ValueError, match=re.escape(f"value ({value!r}) is not finite")):
+        _ = formatter(value, 12, 5)
 
 
 @pytest.mark.parametrize(

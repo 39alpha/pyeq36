@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+import math
+import re
 from typing import TYPE_CHECKING
 
 import msgspec
@@ -10,6 +12,7 @@ import pytest
 
 from eq36.format import InputFormat
 from eq36.inputs import dump_eq3, dump_eq6, dumps_eq3, dumps_eq6
+from eq36.inputs.eq3 import Eq3Input
 from eq36.inputs.eq6 import Eq6Input
 from eq36.inputs.menu import render_eq3, render_eq6
 from eq36.outputs.pickup import RawBottomHalf
@@ -41,6 +44,15 @@ def test_dump_eq3_writes_dumps_eq3() -> None:
     fp = io.StringIO()
     assert dump_eq3(J13WSF, fp) is None
     assert fp.getvalue() == dumps_eq3(J13WSF)
+
+
+def test_dump_eq3_rejects_non_finite_values() -> None:
+    """Check that `dump_eq3` raises a `ValueError` for a value that is not finite, and writes nothing."""
+    problem = msgspec.structs.replace(J13WSF.problems[0], temperature=math.nan)
+    fp = io.StringIO()
+    with pytest.raises(ValueError, match=re.escape("value (nan) is not finite")):
+        dump_eq3(Eq3Input(problems=(problem,)), fp)
+    assert fp.getvalue() == ""
 
 
 def test_dump_eq3_to_file_matches_corpus(tmp_path: Path) -> None:
