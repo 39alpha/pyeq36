@@ -118,7 +118,9 @@ class RedoxProperties(Struct, frozen=True, kw_only=True, omit_defaults=True):
     The pH and, if reported, other redox properties of the solution on a given pH scale.
 
     The `Eh` is in volts and the `Ah` in kcal; `Eh`, `pe` and `Ah` are `None` if
-    they are not reported, e.g. because the redox state is not defined.
+    they are not reported, because the redox state is not defined. On a scale
+    that EQ3/6 cannot compute, such as the NBS scale when no Cl- is present,
+    the `pe` is `None` and the other values are `nan`.
     """
 
     scale: str
@@ -161,7 +163,12 @@ class ElectricalBalanceTotals(Struct, frozen=True, kw_only=True, omit_defaults=T
 
 
 class AqueousSpecies(Struct, frozen=True, kw_only=True, omit_defaults=True):
-    """The concentration and activity of an aqueous species."""
+    """
+    The concentration and activity of an aqueous species.
+
+    The `log_molality` and `log_activity` are `-inf` if EQ3/6 reports them as
+    the logarithm of zero, as for the `O2(g)` pseudo-species.
+    """
 
     name: str
     molality: float
@@ -191,7 +198,8 @@ class RedoxReaction(Struct, frozen=True, kw_only=True, omit_defaults=True):
 
     The `couple` is either the pair of species as named in the output, or
     `"DEFAULT"` for the default redox constraint. The `Eh` is in volts and the
-    `Ah` in kcal.
+    `Ah` in kcal. If the redox state is not defined, all of the values are
+    `nan`.
     """
 
     couple: str | tuple[str, str]
@@ -240,7 +248,10 @@ class EndMemberSaturation(PhaseSaturation, frozen=True, kw_only=True, omit_defau
     The saturation state and composition of an end member of a solid solution.
 
     The `x` is the mole fraction of the end member in the solid solution and
-    `log_lambda` is the base-10 logarithm of its activity coefficient.
+    `log_lambda` is the base-10 logarithm of its activity coefficient. The
+    `log_qk` and `affinity` are `-inf` if EQ3/6 reports them as negatively
+    infinite, as for an end member whose log K is unknown, and the
+    `log_activity` is `-inf` if EQ3/6 reports it as the logarithm of zero.
     """
 
     x: float
@@ -254,7 +265,9 @@ class SolidSolutionProductPhase(PhaseSaturation, frozen=True, kw_only=True, omit
     The saturation state and composition of a solid solution.
 
     The `model` is the solid solution model as named in the output, e.g.
-    `"Ideal solution"`.
+    `"Ideal solution"`. The `log_qk` and `affinity` are `-inf` if EQ3/6 reports
+    them as negatively infinite, as when the solid solution's composition is
+    unknown.
     """
 
     model: str
@@ -284,8 +297,9 @@ class Eq6Conditions(Struct, frozen=True, kw_only=True, omit_defaults=True):
     The physical conditions of an EQ6 step.
 
     The `xi` is the reaction progress (in moles), the `temperature` is in degrees
-    Celsius and the `pressure` is in bars. The `time` is only provided if the
-    output reports it.
+    Celsius and the `pressure` is in bars. The `log_xi` is `-inf` when `xi` is
+    zero, as at the start of a run. The `time` is only provided if the output
+    reports it.
     """
 
     xi: float
@@ -355,7 +369,8 @@ class SimpleSolidPhase(Struct, frozen=True, kw_only=True, omit_defaults=True):
     """
     A simple solid phase, such as an end member or pure solid.
 
-    The `mass` is in grams and the `volume` in cubic centimeters.
+    The `mass` is in grams and the `volume` in cubic centimeters. The
+    `log_moles` is `-inf` if EQ6 reports it as the logarithm of zero.
     """
 
     name: str

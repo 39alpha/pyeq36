@@ -24,12 +24,14 @@ from eq36.outputs.models import (
 )
 from eq36.outputs.sections import CAPTURE_HEADER_PATTERN, Header, S, Section
 from eq36.outputs.text import (
+    NEG_INF_SENTINELS,
     Property,
     Table,
     Value,
     block_begin,
     block_end,
     field_as_float,
+    inf_guard,
     read_basic_table,
     read_properties_block,
     read_table_block,
@@ -436,7 +438,8 @@ def read_ph(section: Section[S]) -> tuple[int, list[RedoxProperties], float | No
 
     If the section's header line contains `"Eh"`, the table provides the pH, Eh,
     pe- and Ah on each scale; otherwise it provides only the pH. The table is
-    followed by the optional pcH and pHCl.
+    followed by the optional pcH and pHCl. A pe- that EQ3/6 reports as its
+    sentinel for an undefined value is read as `None`.
 
     @param section The section to read
 
@@ -463,9 +466,9 @@ def read_ph(section: Section[S]) -> tuple[int, list[RedoxProperties], float | No
     redox_properties = [
         RedoxProperties(
             scale=scale,
-            ph=redox_props["pH"],
+            ph=ph if (ph := redox_props["pH"]) not in NEG_INF_SENTINELS else float("nan"),
             Eh=redox_props.get("Eh"),
-            pe=redox_props.get("pe-"),
+            pe=pe if (pe := redox_props.get("pe-")) not in NEG_INF_SENTINELS else None,
             Ah=redox_props.get("Ah"),
         )
         for scale, redox_props in table
@@ -575,6 +578,9 @@ def read_aqueous_species(section: Section[S]) -> AqueousSpeciesData:
     """
     Read the "Distribution of Aqueous Solute Species" section.
 
+    A log molality or log activity that EQ3/6 reports as the logarithm of zero
+    is read as `-inf`.
+
     @param section The section to read
 
     @return The aqueous species in the order in which they appear; the list is
@@ -594,9 +600,9 @@ def read_aqueous_species(section: Section[S]) -> AqueousSpeciesData:
             AqueousSpecies(
                 name=name,
                 molality=props["molality"],
-                log_molality=props["log_molality"],
+                log_molality=inf_guard(props["log_molality"]),
                 log_gamma=props["log_gamma"],
-                log_activity=props["log_activity"],
+                log_activity=inf_guard(props["log_activity"]),
             )
             for name, props in table
         ],
@@ -666,7 +672,9 @@ def read_redox_reactions(section: Section[S]) -> RedoxReactionsData:
     Read the "Aqueous Redox Reactions" section.
 
     Each row of the table is named either by a redox couple, i.e. a pair of
-    species separated by a `/`, or `DEFAULT`.
+    species separated by a `/`, or `DEFAULT`. A pe- that EQ3/6 reports as its
+    sentinel for an undefined value is read as `nan`, and a sentinel log fO2 is
+    read as `-inf`.
 
     @param section The section to read
 
@@ -689,7 +697,15 @@ def read_redox_reactions(section: Section[S]) -> RedoxReactionsData:
         if not isinstance(couple, str) and len(couple) != 2:  # noqa: PLR2004
             msg = f"redox couple {name!r} does not have exactly one '/' separator"
             raise ParserError(msg, section.filename, linenum=section.start + table_start + i + 1)
-        redox_reactions.append(RedoxReaction(couple=couple, **props))
+        redox_reactions.append(
+            RedoxReaction(
+                couple=couple,
+                Eh=props["Eh"],
+                pe=pe if (pe := props["pe"]) not in NEG_INF_SENTINELS else float("nan"),
+                Ah=props["Ah"],
+                log_fo2=inf_guard(props["log_fo2"]),
+            )
+        )
     return {"redox_reactions": redox_reactions}
 
 
@@ -785,7 +801,8 @@ def read_solid_solution(section: Section[S]) -> SolidSolutionProductPhase:
     members (following a line that ends with `"Log activity"`), and a table of
     saturation states (following a line that ends with `"State"`). The first
     row of the saturation table is the solid solution itself, and the remaining
-    rows are its end members.
+    rows are its end members. A log Q/K, affinity or end member log activity
+    that EQ3/6 reports as infinite is read as `inf` or `-inf`.
 
     @param section The subsection to read
 
@@ -832,13 +849,13 @@ def read_solid_solution(section: Section[S]) -> SolidSolutionProductPhase:
     end_members: list[EndMemberSaturation] = [
         EndMemberSaturation(
             name=em.name,
-            log_qk=em.log_qk,
-            affinity=em.affinity,
+            log_qk=inf_guard(em.log_qk),
+            affinity=inf_guard(em.affinity),
             saturation_state=em.saturation_state,
             x=(props := end_member_props[em.name])["x"],
             log_x=props["log_x"],
             log_lambda=props["log_lambda"],
-            log_activity=props["log_activity"],
+            log_activity=inf_guard(props["log_activity"]),
         )
         for em in table[1:]
     ]
@@ -846,8 +863,8 @@ def read_solid_solution(section: Section[S]) -> SolidSolutionProductPhase:
     return SolidSolutionProductPhase(
         name=section.header_text,
         model=model,
-        log_qk=phase_sat.log_qk,
-        affinity=phase_sat.affinity,
+        log_qk=inf_guard(phase_sat.log_qk),
+        affinity=inf_guard(phase_sat.affinity),
         saturation_state=phase_sat.saturation_state,
         end_members=end_members,
     )

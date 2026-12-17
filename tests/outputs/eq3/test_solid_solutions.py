@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from typing import TYPE_CHECKING, cast
 
@@ -255,6 +256,37 @@ def test_read_hypothetical_solid_solution_saturations(trailing: int) -> None:
         output.get("hypothetical_solid_solution_saturation_states"),
         SOLID_SOLUTIONS,
     )
+
+
+## A solid solution whose phase and first end member have the sentinel for negative infinity as their log Q/K and
+## affinity, as `prtsso` writes them (formats 1130 and 1160), for example if the log K of the end member is unknown
+INFINITE_LINES = block(
+    "biotite-ss",
+    "Ideal solution",
+    BIOTITE_LINES[6:8],
+    [
+        " biotite-ss                   -9999999.0000   -9999999.0000\n",
+        "   annite                     -9999999.0000   -9999999.0000\n",
+        "   phlogopite                      -58.3379       -126.3048\n",
+    ],
+)
+
+
+def test_read_hypothetical_solid_solution_saturations_reads_infinite_affinities() -> None:
+    """
+    Ensure that `read_hypothetical_solid_solution_saturations` reads the sentinel log Q/K and affinity as `-inf`.
+
+    The sentinel is read as negative infinity for both the solid solution and its end member, and the other end member
+    is read as printed.
+    """
+    output = read_hypothetical_solid_solution_saturations(solid_solutions_section(*LEADING_LINES, *INFINITE_LINES))
+    (solution,) = output.get("hypothetical_solid_solution_saturation_states")
+    assert (solution.log_qk, solution.affinity) == (-math.inf, -math.inf)
+    assert solution.saturation_state is U
+    annite, phlogopite = solution.end_members
+    assert (annite.log_qk, annite.affinity) == (-math.inf, -math.inf)
+    assert annite.saturation_state is U
+    assert (phlogopite.log_qk, phlogopite.affinity) == (-58.3379, -126.3048)
 
 
 @pytest.mark.parametrize("model", MODELS)

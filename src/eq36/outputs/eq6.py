@@ -59,6 +59,7 @@ from eq36.outputs.text import (
     Property,
     block_begin,
     indented_block_begin,
+    inf_guard,
     read_basic_table,
     read_indented_table_block,
     read_properties_block,
@@ -68,23 +69,6 @@ from eq36.outputs.text import (
 if TYPE_CHECKING:
     import io
     from pathlib import Path
-
-
-## The value that EQ6 prints for an infinite affinity, such as that of a reactant without thermodynamic data
-INF_SENTINEL = 9999999.0
-
-
-def _inf_guard(value: float) -> float:
-    """
-    Replace the value that EQ6 prints for an infinite affinity with infinity.
-
-    @private
-
-    @param value The value as read from the output
-
-    @return `inf` if the `value` is `INF_SENTINEL`, otherwise the `value`
-    """
-    return value if value != INF_SENTINEL else float("inf")
 
 
 class Eq6ConditionsData(TypedDict, closed=True, total=True):
@@ -236,7 +220,8 @@ def read_eq6_conditions(section: Section[S]) -> Eq6ConditionsData:
     """
     Read the physical conditions from the prolog of an EQ6 step.
 
-    The time point values must either all be present or all be absent.
+    The time point values must either all be present or all be absent. A log
+    Xi that EQ6 reports as the logarithm of zero is read as `-inf`.
 
     @param section The prolog section of an EQ6 step
 
@@ -273,7 +258,7 @@ def read_eq6_conditions(section: Section[S]) -> Eq6ConditionsData:
     return {
         "conditions": Eq6Conditions(
             xi=props["xi"],
-            log_xi=props["log_xi"],
+            log_xi=inf_guard(props["log_xi"]),
             temperature=props["temperature"],
             pressure=props["pressure"],
             time=time,
@@ -450,7 +435,7 @@ def read_reactants(section: Section[S]) -> ReactantData:
                 delta_moles=props["delta_moles"],
                 mass=props["mass"],
                 delta_mass=props["delta_mass"],
-                affinity=_inf_guard(props["affinity"]),
+                affinity=inf_guard(props["affinity"]),
                 relative_rate=props["relative_rate"],
                 rate_mol_per_s=props.get("rate_mol_per_s"),
                 rate_mol_per_s_cm2=props.get("rate_mol_per_s_cm2"),
@@ -460,7 +445,7 @@ def read_reactants(section: Section[S]) -> ReactantData:
         ],
         "reactant_mass_remaining": mass_change_props["reactant_mass_remaining"],
         "reactant_mass_destroyed": mass_change_props["reactant_mass_destroyed"],
-        "overall_affinity": _inf_guard(affinity_props["overall_affinity"]),
+        "overall_affinity": inf_guard(affinity_props["overall_affinity"]),
     }
 
 
@@ -637,7 +622,8 @@ def read_solid_phases(section: Section[S]) -> tuple[list[SolidPhase], SolidMassB
     The table of phases follows the first line that ends with `"Volume, cm3"`.
     Phases are indented by one space, and the end members of a solid solution
     are indented by three spaces and follow the solid solution. The table may be
-    followed by the solid mass balance (see `read_solid_mass_balance`).
+    followed by the solid mass balance (see `read_solid_mass_balance`). A log
+    moles that EQ6 reports as the logarithm of zero is read as `-inf`.
 
     @param section The section to read
 
@@ -675,7 +661,19 @@ def read_solid_phases(section: Section[S]) -> tuple[list[SolidPhase], SolidMassB
             groups.extend((name, props, None) for name, props in phase_data)
         elif indent == END_MEMBER_INDENT and groups:
             name, props, end_members = groups[-1]
-            end_members = [*(end_members or []), *(SimpleSolidPhase(name=name, **props) for name, props in phase_data)]
+            end_members = [
+                *(end_members or []),
+                *(
+                    SimpleSolidPhase(
+                        name=name,
+                        log_moles=inf_guard(props["log_moles"]),
+                        moles=props["moles"],
+                        mass=props["mass"],
+                        volume=props["volume"],
+                    )
+                    for name, props in phase_data
+                ),
+            ]
             groups[-1] = (name, props, end_members)
         elif indent == END_MEMBER_INDENT:
             msg = f"end_member {phase_data[0][0]!r} does not follow a solid phase"
@@ -689,7 +687,10 @@ def read_solid_phases(section: Section[S]) -> tuple[list[SolidPhase], SolidMassB
     return [
         SolidPhase(
             name=name,
-            **props,
+            log_moles=inf_guard(props["log_moles"]),
+            moles=props["moles"],
+            mass=props["mass"],
+            volume=props["volume"],
             end_members=end_members,
         )
         for name, props, end_members in groups

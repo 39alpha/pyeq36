@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Infinite values** in EQ3/6 outputs, printed as `9999999.`, `-9999999.` or
+  `-99999.`, are read as `inf` or `-inf`, for example the log Xi of the first
+  EQ6 step and the log moles of absent solid phases.
+- **Undefined pH and pe-** are read as `nan` (or `None` for the pe- in
+  `RedoxProperties`), rather than as the sentinel `-99999`.
+
 ## [v0.5.0]
 
 ### Added
