@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import replace
 from typing import TYPE_CHECKING, cast
@@ -61,6 +62,45 @@ def test_read_eq3_ph_reads_pch_and_phcl(pch: float | None, phcl: float | None) -
     """
     output = cast("dict[str, object]", read_eq3_ph(ph_section(pch=pch, phcl=phcl)))
     assert_ph_extras_match(output, {"pch": pch, "phcl": phcl})
+
+
+def test_read_eq3_ph_reads_undefined_nbs_row() -> None:
+    """
+    Ensure that `read_eq3_ph` reads an NBS row that `gpheh` could not compute, with redox defined, as undefined.
+
+    Without Cl- in the model, `gpheh` sets the NBS pH, Eh, pe- and Ah to -99999. The pH, Eh and Ah overflow their
+    fields and are read as NaN, and the pe- is printed as `-9.9999E+04` and read as `None`.
+    """
+    nbs_row = " NBS pH scale              ********   ********    -9.9999E+04  **********\n"
+    section = ph_section(redox=True)
+    lines = [nbs_row if line.startswith(" NBS pH scale") else line for line in section.lines]
+    output = cast("dict[str, object]", read_eq3_ph(replace(section, lines=lines)))
+    nbs, mesmer = cast("list[RedoxProperties]", output["redox_properties"])
+    assert nbs.scale == "NBS pH scale"
+    assert math.isnan(nbs.ph)
+    assert nbs.Eh is not None
+    assert math.isnan(nbs.Eh)
+    assert nbs.pe is None
+    assert nbs.Ah is not None
+    assert math.isnan(nbs.Ah)
+    assert_redox_properties_list_match([mesmer], expected_redox_properties(redox=True, model_scale=False)[1:])
+
+
+def test_read_eq3_ph_reads_undefined_nbs_ph_without_redox() -> None:
+    """
+    Ensure that `read_eq3_ph` reads an NBS pH that `gpheh` could not compute, without redox, as NaN.
+
+    Without Cl- in the model, `gpheh` sets the NBS pH to -99999., which fits its field when redox is not defined.
+    """
+    nbs_row = "      NBS pH scale               -99999.0000\n"
+    section = ph_section(redox=False)
+    lines = [nbs_row if line.startswith("      NBS pH scale") else line for line in section.lines]
+    output = cast("dict[str, object]", read_eq3_ph(replace(section, lines=lines)))
+    nbs, mesmer = cast("list[RedoxProperties]", output["redox_properties"])
+    assert nbs.scale == "NBS pH scale"
+    assert math.isnan(nbs.ph)
+    assert (nbs.Eh, nbs.pe, nbs.Ah) == (None, None, None)
+    assert_redox_properties_list_match([mesmer], expected_redox_properties(redox=False, model_scale=False)[1:])
 
 
 def test_read_eq3_ph_rejects_empty_table() -> None:

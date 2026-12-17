@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from typing import TYPE_CHECKING
 
@@ -55,6 +56,11 @@ COUPLES = [
 NOTE_LINES = ["\n", "    Couples required to satisfy the default redox constraint are not listed.\n", "\n"]
 
 
+## The row of the default redox state as `prtrdx` writes it when redox is not defined: the Eh, log fO2 and Ah overflow
+## their fields, and the pe- is the sentinel for negative infinity
+UNDEFINED_DEFAULT_LINE = " DEFAULT                            *******   -9.9999E+04  ********  ********\n"
+
+
 def redox_section(*lines: str) -> Section[Eq3Data]:
     """
     Build an aqueous redox reactions section, starting at index 100.
@@ -85,6 +91,20 @@ def test_read_redox_reactions(lines: list[str], expected: list[RedoxReaction], t
     output = read_redox_reactions(redox_section(*COLUMN_LINES, *lines, *trailing))
     assert list(output) == ["redox_reactions"]
     assert_redox_reactions_match(output.get("redox_reactions"), expected)
+
+
+def test_read_redox_reactions_of_undefined_default() -> None:
+    """
+    Ensure that `read_redox_reactions` reads every value of a default redox state that is not defined as NaN.
+
+    EQ3NR prints the table even if redox is not defined. The overflowed fields are read as NaN, and so is the sentinel
+    pe-, rather than negative infinity.
+    """
+    output = read_redox_reactions(redox_section(*COLUMN_LINES, UNDEFINED_DEFAULT_LINE, *NOTE_LINES))
+    (default,) = output.get("redox_reactions")
+    assert default.couple == "DEFAULT"
+    for field in ("Eh", "pe", "log_fo2", "Ah"):
+        assert math.isnan(getattr(default, field)), field
 
 
 @pytest.mark.parametrize(

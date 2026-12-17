@@ -19,9 +19,9 @@ from eq36.outputs.eq6 import (
 from eq36.outputs.exceptions import ParserError
 from eq36.outputs.models import SimpleSolidPhase, SolidMassBalance, SolidPhase
 from tests.outputs.helpers import (
-    FORTRAN_EXPONENT,
     header_text,
     make_section,
+    read_float,
 )
 from tests.outputs.test_eq6 import OUTPUTS, step_lines
 
@@ -259,7 +259,7 @@ def read_solid_phases_table(lines: list[str], header: str) -> list[SolidPhase] |
         if not line.strip() or line.strip() == "None" or line.strip().endswith("Volume, cm3"):
             continue
         name, *values = line.rsplit(maxsplit=4)
-        log_moles, moles, mass, volume = (float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values)
+        log_moles, moles, mass, volume = (read_float(value) for value in values)
         row = phase(name.strip(), (log_moles, moles, mass, volume))
         if len(line) - len(line.lstrip()) == 1:
             groups.append((row, []))

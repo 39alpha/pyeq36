@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from typing import TYPE_CHECKING
 
@@ -32,7 +33,7 @@ COLUMN_LINES = [
 ]
 
 ## Rows of the distribution of aqueous species, as `prtaqs` writes them (format 1020), in order of decreasing
-## molality, with three-digit exponents and the sentinel row of `O2(g)`
+## molality, with three-digit exponents and the row of `O2(g)`, whose log molality is the sentinel for negative infinity
 ROW_LINES = [
     " Na+                        5.6662E-03      -2.2467      -0.0390      -2.2857\n",
     " B(OH)3(aq)                 4.4326E-02      -1.3533       0.0000      -1.3533\n",
@@ -51,7 +52,7 @@ SPECIES = [
     AqueousSpecies(
         name="S5-2", molality=7.4327e-320, log_molality=-319.1289, log_gamma=-0.2320, log_activity=-319.3609
     ),
-    AqueousSpecies(name="O2(g)", molality=0.0, log_molality=-99999.0, log_gamma=0.0, log_activity=-3.0),
+    AqueousSpecies(name="O2(g)", molality=0.0, log_molality=-math.inf, log_gamma=0.0, log_activity=-3.0),
 ]
 
 ## The note that follows the table when species are cut off (format 1030)
@@ -79,7 +80,8 @@ def test_read_aqueous_species(trailing: list[str]) -> None:
     Ensure that `read_aqueous_species` reads each species, in the order printed, however the table ends.
 
     The table is followed by a note if species are cut off, by a blank line if all are listed, and by nothing if none
-    are cut off despite a cut-off. Values may have three-digit exponents, and the sentinel row of `O2(g)` is kept.
+    are cut off despite a cut-off. Values may have three-digit exponents, and the row of `O2(g)` is kept, with its
+    sentinel log molality read as `-inf`.
 
     @param trailing The lines that follow the table
     """

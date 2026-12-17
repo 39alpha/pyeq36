@@ -16,6 +16,12 @@ if TYPE_CHECKING:
 FORTRAN_FLOAT_RE: re.Pattern[str] = re.compile(r"([-\+]?\d+(\.\d+)?)([-\+]\d+)")
 NUMERIC_FALLBACK_RE: re.Pattern[str] = re.compile(r"[0-9Ee\+\.-]+")
 
+## The value that EQ3/6 prints for positive infinity
+POS_INF_SENTINEL = 9999999.0
+
+## The values that EQ3/6 prints for negative infinity: the logarithm of zero, `-99999.`, and `-9999999.`
+NEG_INF_SENTINELS = frozenset([-99999.0, -9999999.0])
+
 Table: TypeAlias = list[tuple[str, dict[str, float]]]
 
 
@@ -463,6 +469,22 @@ def read_indented_table_block(
     return start, stop, table
 
 
+def inf_guard(value: float) -> float:
+    """
+    Replace a value that EQ3/6 prints for an infinite value with +/-infinity.
+
+    @param value The value as read from the output
+
+    @return `inf` if the `value` is `POS_INF_SENTINEL`, `-inf` if the `value` is
+            one of `NEG_INF_SENTINELS`, and the `value` otherwise.
+    """
+    if value == POS_INF_SENTINEL:
+        return float("inf")
+    if value in NEG_INF_SENTINELS:
+        return float("-inf")
+    return value
+
+
 __all__ = [
     "Property",
     "Table",
@@ -471,6 +493,7 @@ __all__ = [
     "block_end",
     "field_as_float",
     "indented_block_begin",
+    "inf_guard",
     "read_basic_table",
     "read_indented_table_block",
     "read_properties_block",

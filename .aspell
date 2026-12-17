@@ -1,4 +1,4 @@
-personal_ws-1.1 en 24 
+personal_ws-1.1 en 30 
 CI
 Changelog
 Dependabot
@@ -7,10 +7,13 @@ EQ
 Fortran
 Github
 Jarek
+MessagePack
 PyEQ
+PyYAML
 Pyrefly
 USDOE
 Wolery
+YAML
 docstring
 docstrings
 enum
@@ -20,6 +23,9 @@ json
 kcal
 linter
 parametrized
+parsers
+pe
 piecewise
+redox
 submodule
 typechecker

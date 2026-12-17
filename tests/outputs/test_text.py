@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import string
 
@@ -19,6 +20,7 @@ from eq36.outputs.text import (
     field_as_float,
     indented_block_begin,
     indented_block_end,
+    inf_guard,
     property_block_end,
     read_basic_table,
     read_indented_table_block,
@@ -29,6 +31,51 @@ from eq36.outputs.text import (
 from tests.outputs.helpers import (
     section_of,
 )
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(9999999.0, math.inf), (-99999.0, -math.inf), (-9999999.0, -math.inf)],
+    ids=["positive", "log-of-zero", "negative"],
+)
+def test_inf_guard_reads_sentinels(value: float, expected: float) -> None:
+    """
+    Ensure that `inf_guard` replaces each value that EQ3/6 prints for an infinite value with the infinity it stands for.
+
+    @param value    The sentinel
+    @param expected The infinity that the sentinel stands for
+    """
+    assert inf_guard(value) == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [0.0, -2.69897, 99999.0, -99999.5, 9999998.0, -9999999.5, 1.0e38, -1.0e38],
+    ids=["zero", "ordinary", "tab-file-cap", "near-log-of-zero", "near-positive", "near-negative", "huge", "-huge"],
+)
+def test_inf_guard_keeps_other_values(value: float) -> None:
+    """
+    Ensure that `inf_guard` returns any value other than a sentinel unchanged, including values close to a sentinel.
+
+    @param value The value
+    """
+    assert inf_guard(value) == value
+
+
+@given(st.floats(allow_nan=False).filter(lambda value: value not in {9999999.0, -99999.0, -9999999.0}))
+def test_inf_guard_is_identity_off_sentinels(value: float) -> None:
+    """
+    Ensure that `inf_guard` returns every finite or infinite value other than a sentinel unchanged.
+
+    @param value The value
+    """
+    assert inf_guard(value) == value
+
+
+def test_inf_guard_keeps_nan() -> None:
+    """Ensure that `inf_guard` returns NaN, the value of an overflowed field, as NaN."""
+    assert math.isnan(inf_guard(math.nan))
+
 
 ## Fortran-style formats in which EQ3/6 writes floating-point values.
 FLOAT_FORMATS = ["{:.5E}", "{:.6g}", "{:.4f}"]

@@ -12,7 +12,7 @@ from eq36.outputs.exceptions import ParserError
 from eq36.outputs.models import Eq6Conditions, Timepoint
 from eq36.outputs.sections import Header, Section
 from tests.outputs.helpers import (
-    FORTRAN_EXPONENT,
+    read_float,
     read_lines,
 )
 from tests.outputs.test_eq6 import OUTPUTS, step_lines
@@ -151,7 +151,7 @@ def read_conditions_table(lines: list[str]) -> dict[str, float]:
     for line in lines:
         for key, pattern in CONDITION_LINES.items():
             if key not in conditions and (match := pattern.match(line.rstrip("\n"))):
-                conditions[key] = float(FORTRAN_EXPONENT.sub(r"E\1", match[1]))
+                conditions[key] = read_float(match[1])
     return conditions
 
 

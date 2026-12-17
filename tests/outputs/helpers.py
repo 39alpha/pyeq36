@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import math
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -605,6 +606,29 @@ def assert_alkalinity_matches(alkalinity: Alkalinity, expected: Alkalinity) -> N
 ## A Fortran exponent written without its `E`, e.g. `1.234-100`
 FORTRAN_EXPONENT = re.compile(r"(?<=\d)([-+]\d{3})$")
 
+## A field holding the value that EQ3/6 prints for negative infinity, `-99999.` (the log of zero) or `-9999999.`, in any
+## fixed-point format
+NEG_INF_FIELD = re.compile(r"^-(99999|9999999)\.0*$")
+
+## A field holding the value that EQ3/6 prints for positive infinity, `9999999.`, in any fixed-point format
+POS_INF_FIELD = re.compile(r"^9999999\.0*$")
+
+
+def read_float(field: str) -> float:
+    """
+    Read a numeric field of an EQ3/6 output independently of the parser, reading the infinity sentinels as `inf`.
+
+    @param field The field to read
+
+    @return `-inf` or `inf` if the field is a sentinel for negative or positive infinity, otherwise its value
+    """
+    if NEG_INF_FIELD.match(field):
+        return -math.inf
+    if POS_INF_FIELD.match(field):
+        return math.inf
+    return float(FORTRAN_EXPONENT.sub(r"E\1", field))
+
+
 ## The headers of the mean ionic properties sections, by the key of the properties in the output
 MEAN_IONIC_HEADERS = {
     "stoichiometric_mean_ionic_props": "Stoichiometric Mean Ionic Properties",
@@ -645,9 +669,7 @@ def read_species_table(lines: list[str]) -> list[AqueousSpecies]:
         if not line.strip():
             break
         name, *values = line.split()
-        molality, log_molality, log_gamma, log_activity = (
-            float(FORTRAN_EXPONENT.sub(r"E\1", value)) for value in values
-        )
+        molality, log_molality, log_gamma, log_activity = (read_float(value) for value in values)
         species.append(
             AqueousSpecies(
                 name=name,
