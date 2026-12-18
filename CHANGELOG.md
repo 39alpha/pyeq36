@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.6.0]
+
 ### Fixed
 
 - **Infinite values** in EQ3/6 outputs, printed as `9999999.`, `-9999999.` or
