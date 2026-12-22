@@ -25,7 +25,7 @@ jobs:
           just-version: 1.58.0
       - name: Install Graphviz and fonts
         run: sudo apt-get update && sudo apt-get install -y graphviz fonts-liberation
-      - uses: ssciwr/doxygen-install@fa3e94d34131d3990b6b8ba939ab982964aa3758 # v2.0.3
+      - uses: ssciwr/doxygen-install@fd93124e8e362a6d3d5729760a200a5478a6b0e1 # v2.0.4
       - run: doxygen --version
       - run: just docs
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
